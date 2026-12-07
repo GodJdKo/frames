@@ -83,3 +83,13 @@ Everything stays on your computer: `~/Library/Application Support/Frames` on Mac
 - `mac/`: SwiftUI app. `./scripts/install.sh` ([notes](mac/README.md))
 - `windows/`: Electron app. `npm install`, then `npm run dev` ([notes](windows/README.md))
 - Every push builds both apps. Pushing a tag such as `v1.0.1` publishes them on the [Releases page](https://github.com/fuckofflee/frames/releases).
+
+## Third-party software
+
+The **Windows** app includes [FFmpeg](https://ffmpeg.org) to make video exports. You don't need to install anything. The Mac app does not include it.
+
+- Build: 6.1.1 "essentials" by [gyan.dev](https://www.gyan.dev/ffmpeg/builds/), packaged by [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static)
+- Licence: [GNU General Public License, version 3](https://www.gnu.org/licenses/gpl-3.0.html). A copy is installed beside `ffmpeg.exe`
+- Source code: [FFmpeg at commit e38092ef93](https://github.com/FFmpeg/FFmpeg/commit/e38092ef93). The build's libraries are listed in `ffmpeg.exe.README`, also installed beside it
+
+Frames runs FFmpeg as a separate program. FFmpeg is the property of its authors, and Frames is not affiliated with them.
