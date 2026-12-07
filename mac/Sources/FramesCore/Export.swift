@@ -7,8 +7,8 @@ public enum ExportError: LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .nothingToExport: "There's nothing in this section to export yet."
-        case .failed: "The export couldn't be created."
+        case .nothingToExport: String(localized: "There's nothing in this section to export yet.")
+        case .failed: String(localized: "The export couldn't be created.")
         }
     }
 }

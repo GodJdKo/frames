@@ -5,8 +5,8 @@ public enum BackupError: LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .unreadable: "That file isn't a readable Frames project backup."
-        case .tool: "The backup file couldn't be written or opened."
+        case .unreadable: String(localized: "That file isn't a readable Frames project backup.")
+        case .tool: String(localized: "The backup file couldn't be written or opened.")
         }
     }
 }

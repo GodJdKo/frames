@@ -124,11 +124,11 @@ public enum ArenaError: LocalizedError, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case .unauthorized: "Are.na refused access. Check your token in Settings."
-        case .notFound: "That channel wasn't found, or it's private."
-        case .rateLimited: "Are.na's request limit was reached. Wait a minute and try again."
-        case .notMedia: "That link isn't an image or video."
-        case .failed(let code): "Are.na returned an error (\(code))."
+        case .unauthorized: String(localized: "Are.na refused access. Check your token in Settings.")
+        case .notFound: String(localized: "That channel wasn't found, or it's private.")
+        case .rateLimited: String(localized: "Are.na's request limit was reached. Wait a minute and try again.")
+        case .notMedia: String(localized: "That link isn't an image or video.")
+        case .failed(let code): String(localized: "Are.na returned an error (\(String(code))).")
         }
     }
 }

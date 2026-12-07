@@ -5,3 +5,6 @@ release/
 .build/
 build/Frames.app
 mac/build/
+
+# Local before/after copies and screenshots
+windows/parity/

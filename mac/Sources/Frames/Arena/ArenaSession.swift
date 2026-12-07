@@ -46,7 +46,7 @@ final class ArenaSession {
         do {
             let me = try await ArenaClient(token: candidate).me()
             if save && !TokenKeychain.write(candidate) {
-                problem = "Connected, but the token couldn't be saved to your Keychain."
+                problem = String(localized: "Connected, but the token couldn't be saved to your Keychain.")
             } else {
                 problem = nil
             }

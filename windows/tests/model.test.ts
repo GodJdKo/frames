@@ -1,5 +1,10 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import { resolveLanguage, setLanguage, tr } from '../src/shared/i18n'
+import table from '../src/shared/translations.json'
+import { sameAddress, websiteFrom } from '../src/shared/web'
+import { roundedShape } from '../src/shared/shape'
+import { hexToHsb, hsbToHex } from '../src/shared/colour'
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
 import {
   AssetRef, addProject, addSection, boardInsert, boardMove, boardRemove, deleteSection, edit, emptyLibrary, emptyMoodboard, emptyStoryboard,
   kindOf, moodboardOf, newProject, paletteAdd, paletteMove, paletteOf, paletteSlots, parseTags, projectAddToPalette, renewIdentifiers,
@@ -9,6 +14,7 @@ import {
 import {
   align, autoArrange, boardLayout, distribute, drawStroke, eraseAt, expandGroups, group, gridMetrics, layoutFrameAt, layoutInsertion,
   layoutSlot, placement, rect, resizeTurned, rx, ry, rw, rh, snapRect, turnedBounds, ungroup, addSpecimens, arrangeLines, itemBounds, zoomed, toCanvas,
+  onScreen, toStored, transfer,
 } from '../src/shared/board'
 import { arenaBlockID, arenaSlug, pinterestCandidates, isPinPage, arenaMedia } from '../src/shared/web'
 
@@ -224,5 +230,92 @@ describe('sections from a list', () => {
     expect(p.sections[0].id).toBe(keep)
     expect(edit(emptyLibrary(), l => { l.version = 2 }).version).toBe(2)
     expect(moodboardOf(p.sections[0])).toBeTruthy()
+  })
+})
+
+describe('the saved view position', () => {
+  it('is measured from the middle of the window, as on the Mac', () => {
+    // A new board's {0,0} puts the canvas origin in the middle.
+    expect(onScreen({ offset: [0, 0], scale: 1 }, [800, 600]).offset).toEqual([400, 300])
+    const v = { offset: [-30, 12] as [number, number], scale: 2 }
+    expect(toStored(onScreen(v, [1000, 700]), [1000, 700])).toEqual(v)
+  })
+})
+
+describe('copying and moving between sections', () => {
+  const setup = () => {
+    const lib = emptyLibrary()
+    addProject(lib, 'p', [{ name: 'Mood', kind: 'moodboard' }, { name: 'Board', kind: 'storyboard' }])
+    const [mood, board] = lib.projects[0].sections
+    const picture = item(0, 0)
+    const note = { id: uuid(), content: { text: { _0: 'hi', _1: 'small' as const } }, frame: rect(0, 0, 10, 10), note: '' }
+    moodboardOf(mood)!.items.push(picture, note)
+    const address = (s: { id: string }) => ({ project: lib.projects[0].id, section: s.id })
+    return { lib, mood, board, ids: new Set([picture.id, note.id]), address }
+  }
+  it('moves pictures to a storyboard and leaves text behind', () => {
+    const { lib, mood, board, ids, address } = setup()
+    expect(transfer(lib, ids, address(mood), address(board), true)).toBe(1)
+    expect(storyboardOf(board)!.frames).toHaveLength(1)
+    expect(moodboardOf(mood)!.items).toHaveLength(1)
+  })
+  it('brings a frame and its sketch to a moodboard as one group', () => {
+    const { lib, mood, board, address } = setup()
+    const frame = { id: uuid(), asset: ref(), note: '', showsWholeImage: false, strokes: [{ id: uuid(), tool: 'pen' as const, color: '#000000', width: 0.01, points: [[0, 0], [1, 1]] as [number, number][] }] }
+    storyboardOf(board)!.frames.push(frame)
+    expect(transfer(lib, new Set([frame.id]), address(board), address(mood), false)).toBe(1)
+    const added = moodboardOf(mood)!.items.slice(-2)
+    expect(added[0].groupID).toBeTruthy()
+    expect(added[1].groupID).toBe(added[0].groupID)
+    expect(storyboardOf(board)!.frames).toHaveLength(1)
+  })
+})
+
+describe('the colour wheel', () => {
+  it('turns hex into hue, saturation and brightness and back', () => {
+    expect(hexToHsb('#FF0000')).toEqual({ h: 0, s: 1, b: 1 })
+    expect(hsbToHex({ h: 240, s: 1, b: 1 })).toBe('#0000FF')
+    for (const hex of ['#000000', '#FFFFFF', '#8C8C8C', '#C2FA13', '#E8508B', '#2B6BE4']) expect(hsbToHex(hexToHsb(hex))).toBe(hex)
+  })
+})
+
+describe('the rounded window on Windows 10', () => {
+  it('cuts the four corners and nothing else', () => {
+    const rects = roundedShape(100, 60, 10)
+    expect(rects.reduce((n, r) => n + r.height, 0)).toBe(60)
+    const top = rects.find(r => r.y === 0)!, bottom = rects.find(r => r.y === 59)!
+    expect(top.x).toBeGreaterThan(3)
+    expect(bottom).toEqual({ ...top, y: 59 })
+    expect(rects[0]).toEqual({ x: 0, y: 10, width: 100, height: 40 })
+  })
+})
+
+describe('adding a website to favourites', () => {
+  it('accepts a bare address and names it', () => {
+    expect(websiteFrom(' cosmos.so ')).toEqual({ url: 'https://cosmos.so/', name: 'Cosmos' })
+    expect(sameAddress('https://cosmos.so/', 'https://www.cosmos.so')).toBe(true)
+    expect(sameAddress('https://cosmos.so/', 'https://cosmos.so/a')).toBe(false)
+    expect(websiteFrom('https://www.savee.it/pop')).toEqual({ url: 'https://www.savee.it/pop', name: 'Savee' })
+  })
+  it('refuses words and other kinds of link', () => {
+    for (const bad of ['', 'cosmos', 'two words.com', 'file:///c:/x.txt', 'javascript:alert(1)']) expect(websiteFrom(bad)).toBeUndefined()
+  })
+})
+
+describe('languages', () => {
+  const used = () => ['renderer', 'main', 'shared'].flatMap(d => readdirSync(`src/${d}`).filter(f => /\.tsx?$/.test(f))
+    .flatMap(f => [...readFileSync(`src/${d}/${f}`, 'utf8').matchAll(/\btr\('((?:[^'\\]|\\.)*)'/g)].map(m => m[1].replace(/\\'/g, "'").replace(/\\n/g, '\n'))))
+  it('has all four translations, with the same gaps to fill, for every text the app shows', () => {
+    const missing = [...new Set(used())].filter(k => !(k in table))
+    expect(missing).toEqual([])
+    const gaps = (s: string) => (s.match(/\{\d\}/g) ?? []).sort().join()
+    for (const [key, list] of Object.entries(table as Record<string, string[]>)) for (const text of list) expect(gaps(text), key).toBe(gaps(key))
+  })
+  it('follows the computer, and falls back to English', () => {
+    expect(resolveLanguage('system', 'fr-FR')).toBe('fr')
+    expect(resolveLanguage('system', 'ja-JP')).toBe('en')
+    expect(resolveLanguage('de', 'fr-FR')).toBe('de')
+    setLanguage('es'); expect(tr('Add to {0}', 'X')).toBe('Añadir a X')
+    setLanguage('en'); expect(tr('Add to {0}', 'X')).toBe('Add to X')
   })
 })

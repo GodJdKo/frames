@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n'
 import { useSyncExternalStore } from 'react'
 import {
   Library, Project, BoardSection, addProject, edit as editCopy, emptyLibrary, moodboardOf, selectedProject, selectedSection,
@@ -35,7 +36,7 @@ export async function flush() {
   clearTimeout(saveTimer)
   if (!dirty || !state.ready) return
   dirty = false
-  try { await window.studio.saveLibrary(state.lib) } catch (e) { warn(`Changes could not be saved: ${(e as Error).message}`) }
+  try { await window.studio.saveLibrary(state.lib) } catch (e) { warn(tr('Changes could not be saved: {0}', (e as Error).message)) }
 }
 window.addEventListener('beforeunload', () => { void flush() })
 window.addEventListener('blur', () => { void flush() })

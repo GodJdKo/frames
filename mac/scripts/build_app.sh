@@ -2,17 +2,21 @@
 # Builds Frames.app into ./build
 set -euo pipefail
 cd "$(dirname "$0")/.."
-swift build -c release
+# ARCHS is empty for a quick build for this Mac; the GitHub build passes both processor types.
+swift build -c release ${ARCHS:-}
 APP=build/Frames.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
-cp "$(swift build -c release --show-bin-path)/Frames" "$APP/Contents/MacOS/Frames"
+cp "$(swift build -c release ${ARCHS:-} --show-bin-path)/Frames" "$APP/Contents/MacOS/Frames"
+bash scripts/strings.sh "$APP/Contents/Resources"
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>CFBundleName</key><string>Frames</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>fr</string><string>es</string><string>de</string><string>it</string></array>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleIdentifier</key><string>local.frames.app</string>
   <key>CFBundleExecutable</key><string>Frames</string>

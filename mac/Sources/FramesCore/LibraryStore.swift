@@ -205,7 +205,7 @@ public final class LibraryStore {
             try repository.save(library)
             isDirty = false
         } catch {
-            warning = "Changes could not be saved: \(error.localizedDescription)"
+            warning = String(localized: "Changes could not be saved: \(error.localizedDescription)")
         }
     }
 }

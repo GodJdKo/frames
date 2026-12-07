@@ -39,7 +39,7 @@ enum FileActions {
     static func restore(store: LibraryStore) {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [UTType(filenameExtension: ProjectBackup.fileExtension) ?? .zip]
-        panel.message = "Choose a Frames project backup. It's added as a new project."
+        panel.message = String(localized: "Choose a Frames project backup. It's added as a new project.")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         open(url, store: store)
     }
@@ -47,14 +47,14 @@ enum FileActions {
     static func exportVideo(_ board: Storyboard, name: String, store: LibraryStore) {
         guard store.activity == nil, let url = save("\(name).mp4", type: .mpeg4Movie) else { return }
         let (assets, thumbnails) = (store.assets, store.thumbnails)
-        store.activity = "Exporting video…"
+        store.activity = String(localized: "Exporting video…")
         Task {
             do {
                 try await Task.detached(priority: .userInitiated) {
                     try await VideoExporter.export(board, to: url, assets: assets, thumbnails: thumbnails)
                 }.value
                 NSWorkspace.shared.activateFileViewerSelecting([url])
-            } catch { store.warning = "The video couldn't be exported: \(error.localizedDescription)" }
+            } catch { store.warning = String(localized: "The video couldn't be exported: \(error.localizedDescription)") }
             store.activity = nil
         }
     }
@@ -85,7 +85,7 @@ enum FileActions {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("frames-send-\(UUID().uuidString)")
         let safe = project.name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
         let url = folder.appendingPathComponent("\(safe.isEmpty ? "Project" : safe).\(ProjectBackup.fileExtension)")
-        store.activity = "Preparing project…"
+        store.activity = String(localized: "Preparing project…")
         Task {
             do {
                 try await Task.detached(priority: .userInitiated) {
@@ -95,7 +95,7 @@ enum FileActions {
                 store.activity = nil
                 guard let service = NSSharingService(named: .sendViaAirDrop), service.canPerform(withItems: [url]) else {
                     NSWorkspace.shared.activateFileViewerSelecting([url])
-                    store.warning = "AirDrop isn't available. The project file is shown in the Finder so you can send it another way."
+                    store.warning = String(localized: "AirDrop isn't available. The project file is shown in the Finder so you can send it another way.")
                     return
                 }
                 service.perform(withItems: [url])
@@ -132,7 +132,7 @@ enum FileActions {
             }
             return added
         } catch {
-            store.warning = "A blank frame couldn't be made."
+            store.warning = String(localized: "A blank frame couldn't be made.")
             return nil
         }
     }
@@ -146,7 +146,7 @@ enum FileActions {
             do {
                 let track = try await assets.importSoundtrack(at: url)
                 store.editStoryboard(section, in: project) { $0.soundtrack = track }
-            } catch { store.warning = "That audio file couldn't be used. Try MP3, M4A, WAV or AIFF." }
+            } catch { store.warning = String(localized: "That audio file couldn't be used. Try MP3, M4A, WAV or AIFF.") }
         }
     }
 

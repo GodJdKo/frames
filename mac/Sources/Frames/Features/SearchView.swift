@@ -45,7 +45,7 @@ struct SearchView: View {
                 Image(systemName: "textformat").frame(width: 64, height: 40).background(Theme.placeholder)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(result.title.isEmpty ? "Untitled" : result.title).lineLimit(1)
+                Text(result.title.isEmpty ? String(localized: "Untitled") : result.title).lineLimit(1)
                 Text(result.location).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()

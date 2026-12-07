@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n'
 import { Library, Project, addProject, edit as editCopy, infoFor, renewIdentifiers, sectionAssets, setInfo } from '../shared/model'
 import { announce, edit, getState, warn } from './store'
 
@@ -7,7 +8,7 @@ export async function backUp(projectID?: string) {
   if (!project) return
   try {
     const path = await window.studio.backUpProject(project, lib.info, project.name)
-    if (path) { announce('Project saved'); void window.studio.revealInFolder(path) }
+    if (path) { announce(tr('Project saved')); void window.studio.revealInFolder(path) }
   } catch (e) { warn((e as Error).message) }
 }
 
@@ -24,7 +25,7 @@ export async function openProjectFile(path?: string) {
       // What you've since written about a file wins over the backup.
       for (const [name, info] of Object.entries(result.info)) if (!lib.info?.[name]) setInfo(lib, name, info)
     })
-    announce(`Opened “${project.name}”`)
+    announce(tr('Opened “{0}”', project.name))
   } catch (e) { warn((e as Error).message) }
 }
 void addProject; void editCopy; void infoFor; void sectionAssets; void ({} as Library)

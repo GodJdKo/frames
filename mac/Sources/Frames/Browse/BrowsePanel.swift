@@ -7,6 +7,10 @@ struct SiteMenu: View {
     @Binding var siteID: String
     @Environment(\.accent) private var accent
     @State private var open = false
+    /// What is being typed under "Add a website…", or nil while it is a button.
+    @State private var typed: String?
+    @State private var refused = false
+    @FocusState private var typing: Bool
     private let favourites = Favourites.shared
 
     var body: some View {
@@ -14,7 +18,7 @@ struct SiteMenu: View {
         Button { open.toggle() } label: {
             HStack(spacing: 6) {
                 Image(systemName: isWeb ? "globe" : "star.fill").font(.system(size: 10))
-                Text(isWeb ? "Web" : favourites.site(siteID).name)
+                Text(isWeb ? String(localized: "Web") : favourites.site(siteID).name)
                 Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
             }
             .font(.system(size: 12, weight: .semibold))
@@ -28,21 +32,53 @@ struct SiteMenu: View {
         .buttonStyle(.plain)
         .popover(isPresented: $open, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: 2) {
-                ForEach(favourites.all) { site in row(site.name, "star.fill", selected: siteID == site.id) { siteID = site.id } }
+                ForEach(favourites.all) { site in
+                    row(site.name, "star.fill", selected: siteID == site.id) { siteID = site.id }
+                        .contextMenu {
+                            if !site.isBuiltIn {
+                                Button("Remove from favourites") {
+                                    favourites.toggle(site.home, name: site.name)
+                                    if siteID == site.id { siteID = SiteRef.arena.id }
+                                }
+                            }
+                        }
+                }
                 Divider().padding(.vertical, 4)
                 row("Browse the web", "globe", selected: isWeb) { siteID = SiteRef.web.id }
+                if typed == nil {
+                    row("Add a website…", "plus", selected: false, closes: false) { typed = ""; typing = true }
+                } else {
+                    TextField(String("cosmos.so"), text: Binding(get: { typed ?? "" }, set: { typed = $0; refused = false }))
+                        .textFieldStyle(.roundedBorder)
+                        .autocorrectionDisabled()
+                        .focused($typing)
+                        .onAppear { typing = true }
+                        .onSubmit(addWebsite)
+                        .accessibilityLabel("Website address")
+                    if refused {
+                        Text("Type a website address, such as cosmos.so.").font(.caption).foregroundStyle(.red)
+                    }
+                }
             }
             .padding(8)
             .frame(width: 190)
         }
         .help("Choose a website. Starred sites are favourites; star any page you visit to keep it.")
+        .onChange(of: open) { _, shown in if !shown { typed = nil; refused = false } }
     }
 
-    private func row(_ title: String, _ symbol: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button { action(); open = false } label: {
+    @MainActor private func addWebsite() {
+        guard let found = website(from: typed ?? "") else { refused = true; return }
+        if !favourites.all.contains(where: { sameAddress($0.home, found.url) }) { favourites.toggle(found.url, name: found.name) }
+        if let site = favourites.all.first(where: { sameAddress($0.home, found.url) }) { siteID = site.id }
+        open = false
+    }
+
+    private func row(_ title: String, _ symbol: String, selected: Bool, closes: Bool = true, action: @escaping () -> Void) -> some View {
+        Button { action(); if closes { open = false } } label: {
             HStack(spacing: 8) {
                 Image(systemName: symbol).font(.system(size: 10)).frame(width: 14)
-                Text(title)
+                Text(NSLocalizedString(title, comment: "")) // a favourite's name passes through unchanged
                 Spacer()
                 if selected { Image(systemName: "checkmark").font(.system(size: 10)) }
             }

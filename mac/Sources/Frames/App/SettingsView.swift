@@ -7,6 +7,7 @@ struct SettingsView: View {
     @AppStorage("showsTabs") private var showsTabs = true
     @AppStorage(AppBackground.fileKey) private var background = ""
     @AppStorage(AppBackground.dimKey) private var dim = 0.35
+    @AppStorage("language") private var language = "system"
     @State private var problem: String?
 
     private static let palette: [(name: String, hex: String)] = [
@@ -17,9 +18,26 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Picker("Theme", selection: $theme) {
-                ForEach(AppTheme.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
+                ForEach(AppTheme.allCases, id: \.self) { Text(LocalizedStringKey($0.rawValue.capitalized)).tag($0) }
             }
             .pickerStyle(.segmented)
+
+            Picker("Language", selection: $language) {
+                Text("System").tag("system")
+                // Each language is named in itself, so it can be found from any other.
+                Text(verbatim: "English").tag("en")
+                Text(verbatim: "Français").tag("fr")
+                Text(verbatim: "Español").tag("es")
+                Text(verbatim: "Deutsch").tag("de")
+                Text(verbatim: "Italiano").tag("it")
+            }
+            .onChange(of: language) { _, choice in
+                // macOS reads this when an app starts.
+                if choice == "system" { UserDefaults.standard.removeObject(forKey: "AppleLanguages") }
+                else { UserDefaults.standard.set([choice], forKey: "AppleLanguages") }
+            }
+            Text("Quit and reopen Frames to change the language.")
+                .font(.caption).foregroundStyle(.secondary)
 
             LabeledContent("Accent") {
                 HStack(spacing: 6) {
@@ -44,7 +62,7 @@ struct SettingsView: View {
                 if !background.isEmpty {
                     LabeledContent("Dimming") { Slider(value: $dim, in: 0...0.9).frame(width: 180) }
                 }
-                Text(problem ?? "Shown behind the sidebar and around the workspace, never inside it.")
+                Text(LocalizedStringKey(problem ?? "Shown behind the sidebar and around the workspace, never inside it."))
                     .font(.caption).foregroundStyle(problem == nil ? Color.secondary : Color.red)
             }
 
@@ -80,8 +98,8 @@ struct SettingsView: View {
                 .overlay(Circle().strokeBorder(Color.primary.opacity(selected ? 0.7 : 0), lineWidth: 1.5))
         }
         .buttonStyle(.plain)
-        .help(name)
-        .accessibilityLabel(name)
+        .help(LocalizedStringKey(name))
+        .accessibilityLabel(LocalizedStringKey(name))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

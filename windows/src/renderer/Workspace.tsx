@@ -1,30 +1,33 @@
+import { tr } from '../shared/i18n'
 import { useState } from 'react'
 import {
-  BoardSection, Project, SectionKind, addSection, deleteSection, kindOf, kindTitle, moodboardOf, moveSection, paletteOf, renameSection, storyboardOf,
+  BoardSection, Project, SectionKind, addSection, deleteSection, kindTitle, moodboardOf, moveSection, paletteOf, renameSection, storyboardOf,
 } from '../shared/model'
 import { edit, endCoalescing, navigate, useProject } from './store'
-import { Icon, IconButton, MenuButton, useContextMenu, setUI } from './ui'
+import { Icon, IconButton, MenuButton, Rename, divider, endTextEditing, sectionIcon, useContextMenu } from './ui'
 import { setSettings, useSettings } from './settings'
+import { createProject, sectionKinds } from './Sidebar'
 import { MoodboardView } from './Moodboard'
 import { StoryboardView } from './Storyboard'
 import { PaletteView } from './PaletteView'
 
-const suggestions = ['Graphic Inspiration', 'Colour Grading', 'Visual References', 'Lighting References', 'General Moodboard']
+const suggestions = [tr('Graphic Inspiration'), tr('Colour Grading'), tr('Visual References'), tr('Lighting References'), tr('General Moodboard')]
 
 export function Workspace({ rightmost }: { rightmost: boolean }) {
   const project = useProject()
   const settings = useSettings()
-  const mac = window.studio.platform === 'darwin'
-  if (!project) return <main className="main"><div className="board"><div className="empty-hint">No projects</div></div></main>
+  if (!project) return (
+    <main className="main"><div className="board"><div className="no-projects"><span className="secondary">{tr('No projects')}</span><button className="btn" onClick={() => createProject()}>{tr('New Project')}</button></div></div></main>
+  )
   const section = project.sections.find(s => s.id === project.selectedSectionID) ?? project.sections[0]
   const mood = moodboardOf(section), board = storyboardOf(section), palette = paletteOf(section)
   return (
     <main className="main">
-      <div className={`header drag ${rightmost ? 'rightmost' : ''}`} style={{ paddingLeft: settings.sidebarHidden && mac ? 84 : 14 }}>
-        {settings.sidebarHidden && <IconButton name="sidebar" title="Show the sidebar (Ctrl+Alt+S)" onClick={() => setSettings({ sidebarHidden: false })} />}
-        {settings.showTabs ? <SectionTabs project={project} /> : <span className="tab selected">{section.name}</span>}
+      <div className={`header drag ${rightmost ? 'rightmost' : ''}`}>
+        {settings.sidebarHidden && <IconButton name="sidebar" title={tr('Show the sidebar (Ctrl+Alt+S)')} onClick={() => setSettings({ sidebarHidden: false })} />}
+        {settings.showTabs ? <SectionTabs project={project} /> : <span className="section-title">{section.name}</span>}
         <div className="push" />
-        <button className={`pill no-drag ${settings.showsBrowser ? 'sel' : ''}`} onClick={() => setSettings({ showsBrowser: !settings.showsBrowser })} title="Browse websites for references (Ctrl+Shift+A)">Browse</button>
+        <button className={`pill no-drag ${settings.showsBrowser ? 'sel' : ''}`} onClick={() => setSettings({ showsBrowser: !settings.showsBrowser })} title={tr('Browse websites for references (Ctrl+Shift+A)')}>{tr('Browse')}</button>
       </div>
       <div className="header-line" />
       <div className="board" key={section.id}>
@@ -46,34 +49,31 @@ function SectionTabs({ project }: { project: Project }) {
       {project.sections.map((section: BoardSection, index) => {
         const selected = section.id === project.selectedSectionID
         return (
-          <div key={section.id} className={`tab ${selected ? 'selected sel' : ''}`} draggable
-            onClick={() => { endCoalescing(); navigate(l => { const p = l.projects.find(x => x.id === project.id); if (p) p.selectedSectionID = section.id }) }}
+          <div key={section.id} className={`tab ${selected ? 'selected sel' : ''}`} draggable={renaming !== section.id}
+            onClick={() => { endTextEditing(); endCoalescing(); navigate(l => { const p = l.projects.find(x => x.id === project.id); if (p) p.selectedSectionID = section.id }) }}
             onDoubleClick={() => setRenaming(section.id)}
             onDragStart={e => e.dataTransfer.setData('text/plain', `section:${section.id}`)}
             onDragOver={e => e.preventDefault()}
             onDrop={e => { const t = e.dataTransfer.getData('text/plain'); if (t.startsWith('section:')) { e.preventDefault(); mutate(p => moveSection(p, t.slice(8), index)) } }}
             onContextMenu={e => menu.open(e, [
-              { label: 'Rename', onClick: () => setRenaming(section.id) },
-              { label: 'Move Left', disabled: index === 0, onClick: () => mutate(p => moveSection(p, section.id, index - 1)) },
-              { label: 'Move Right', disabled: index === project.sections.length - 1, onClick: () => mutate(p => moveSection(p, section.id, index + 1)) },
-              { label: '', divider: true },
-              { label: 'Close Section', danger: true, disabled: project.sections.length < 2, onClick: () => mutate(p => deleteSection(p, section.id)) },
+              { label: tr('Rename'), onClick: () => setRenaming(section.id) },
+              { label: tr('Move Left'), disabled: index === 0, onClick: () => mutate(p => moveSection(p, section.id, index - 1)) },
+              { label: tr('Move Right'), disabled: index === project.sections.length - 1, onClick: () => mutate(p => moveSection(p, section.id, index + 1)) },
+              divider,
+              { label: tr('Close Section'), disabled: project.sections.length < 2, onClick: () => mutate(p => deleteSection(p, section.id)) },
             ])}>
             {renaming === section.id
-              ? <input className="rename" autoFocus defaultValue={section.name} style={{ width: 130 }} onFocus={e => e.target.select()} onClick={e => e.stopPropagation()}
-                  onBlur={e => { setRenaming(undefined); mutate(p => renameSection(p, section.id, e.target.value)) }}
-                  onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setRenaming(undefined) } }} />
+              ? <Rename initial={section.name} style={{ width: 130 }} onDone={n => { setRenaming(undefined); if (n) mutate(p => renameSection(p, section.id, n)) }} />
               : <span>{section.name}</span>}
-            {project.sections.length > 1 && <button className="x" title="Close this section" onClick={e => { e.stopPropagation(); mutate(p => deleteSection(p, section.id)) }}><Icon name="x" size={9} /></button>}
+            {project.sections.length > 1 && <button className="x" title={tr('Close this section')} aria-label={tr('Close this section')} onClick={e => { e.stopPropagation(); mutate(p => deleteSection(p, section.id)) }}><Icon name="x" size={8} /></button>}
           </div>
         )
       })}
-      <MenuButton className="icon-btn" title="New section" items={[
-        ...(['moodboard', 'palette', 'typography', 'storyboard'] as SectionKind[]).map(k => ({ label: kindTitle[k], onClick: () => add(k) })),
-        { label: '', divider: true }, ...suggestions.map(n => ({ label: n, onClick: () => add('moodboard', n) })),
-      ]}><Icon name="plus" size={14} /></MenuButton>
+      <MenuButton className="icon-btn add-tab" title={tr('New section')} items={[
+        ...sectionKinds.map(k => ({ label: tr(kindTitle[k]), icon: sectionIcon[k], onClick: () => add(k) })),
+        divider, ...suggestions.map(n => ({ label: n, onClick: () => add('moodboard', n) })),
+      ]}><Icon name="plus" size={13} /></MenuButton>
       {menu.element}
     </div>
   )
 }
-void kindOf; void setUI

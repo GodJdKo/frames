@@ -97,7 +97,7 @@ private struct VideoTile: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .help(help)
+        .help(LocalizedStringKey(help))
         .accessibilityLabel(help)
     }
 }

@@ -1,6 +1,6 @@
 import {
   AssetRef, CanvasItem, FontSpecimen, Moodboard, Point, Rect, Size, Storyboard, Stroke, UUID, Viewport,
-  aspectRatio, aspectValue, parseHex, uuid, StoryboardFrame,
+  Library, aspectRatio, aspectValue, boardRemove, moodboardOf, parseHex, storyboardOf, uuid, StoryboardFrame,
 } from './model'
 
 // MARK: Rectangles
@@ -95,6 +95,9 @@ export function placement(assets: AssetRef[], centre: Point, longSide = 300, gap
 // MARK: Viewport (the stored offset is relative to the middle of the window)
 
 export const scaleRange: [number, number] = [0.1, 4]
+/** Between the stored viewport (as both apps save it) and one measured from the top-left of a view of `size`. */
+export const onScreen = (v: Viewport, size: Size): Viewport => ({ offset: [v.offset[0] + size[0] / 2, v.offset[1] + size[1] / 2], scale: v.scale })
+export const toStored = (v: Viewport, size: Size): Viewport => ({ offset: [v.offset[0] - size[0] / 2, v.offset[1] - size[1] / 2], scale: v.scale })
 export const toCanvas = (v: Viewport, p: Point): Point => [(p[0] - v.offset[0]) / v.scale, (p[1] - v.offset[1]) / v.scale]
 export const toScreen = (v: Viewport, r: Rect): Rect => rect(rx(r) * v.scale + v.offset[0], ry(r) * v.scale + v.offset[1], rw(r) * v.scale, rh(r) * v.scale)
 export function zoomed(v: Viewport, scale: number, anchor: Point): Viewport {
@@ -366,3 +369,60 @@ export const frameAspectValue = (b: Storyboard) => aspectValue[b.aspect]
 
 export function frameFromAsset(asset: AssetRef): StoryboardFrame { return { id: uuid(), asset, note: '', showsWholeImage: false } }
 export { parseHex }
+
+
+// MARK: Copying and moving between sections
+
+export interface SectionAddress { project: UUID; section: UUID }
+
+/** Copies or moves frames or canvas items, converting between the two kinds. Returns how many arrived. */
+export function transfer(lib: Library, ids: Set<UUID>, from: SectionAddress, to: SectionAddress, move: boolean): number {
+  const at = (a: SectionAddress) => lib.projects.find(p => p.id === a.project)?.sections.find(s => s.id === a.section)
+  const source = at(from), target = at(to)
+  if (!source || !target || source === target) return 0
+  const frames = storyboardOf(source)?.frames.filter(f => ids.has(f.id)) ?? []
+  const items = moodboardOf(source)?.items.filter(i => ids.has(i.id)) ?? []
+  const arrived = new Set<UUID>()
+  const board = storyboardOf(target), mood = moodboardOf(target)
+  if (board) {
+    for (const f of frames) { const copy = { ...structuredClone(f), id: uuid() }; delete copy.scene; board.frames.push(copy); arrived.add(f.id) }
+    for (const i of items) {
+      const asset = itemAsset(i)
+      if (!asset) continue
+      board.frames.push({ ...frameFromAsset(structuredClone(asset)), note: i.note })
+      arrived.add(i.id)
+    }
+  } else if (mood) {
+    const spots = placement(frames.map(f => f.asset), openSpot(mood))
+    frames.forEach((f, k) => {
+      const r = spots[k]
+      const picture: CanvasItem = { id: uuid(), content: { image: { _0: structuredClone(f.asset) } }, frame: r, note: f.note }
+      mood.items.push(picture)
+      // Annotations come along as a sketch grouped with the picture.
+      if (f.strokes?.length) {
+        picture.groupID = uuid()
+        const strokes = f.strokes.map(s => ({ ...s, width: s.width * rw(r), points: s.points.map((p): Point => [p[0] * rw(r), p[1] * rh(r)]) }))
+        mood.items.push({ id: uuid(), content: { drawing: { _0: { size: [rw(r), rh(r)], strokes } } }, frame: r, note: '', groupID: picture.groupID })
+      }
+      arrived.add(f.id)
+    })
+    const groups = new Map<UUID, UUID>()
+    for (const i of items) { mood.items.push(duplicateItem(i, groups)); arrived.add(i.id) }
+  } else return 0
+  if (move) {
+    const b = storyboardOf(source), m = moodboardOf(source)
+    if (b) boardRemove(b, arrived)
+    if (m) removeItems(m, arrived)
+  }
+  return arrived.size
+}
+
+/** A copy with a new identifier; items copied together stay grouped with each other. */
+export function duplicateItem(item: CanvasItem, groups: Map<UUID, UUID>): CanvasItem {
+  const copy = { ...structuredClone(item), id: uuid() }
+  if (item.groupID) {
+    if (!groups.has(item.groupID)) groups.set(item.groupID, uuid())
+    copy.groupID = groups.get(item.groupID)
+  }
+  return copy
+}

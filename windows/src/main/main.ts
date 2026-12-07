@@ -1,12 +1,17 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, safeStorage, session, shell } from 'electron'
+import { setLanguage, tr } from '../shared/i18n'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, safeStorage, session, shell, systemPreferences } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, copyFileSync } from 'node:fs'
 import { basename, extname, join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { spawn } from 'node:child_process'
-import { tmpdir } from 'node:os'
+import { release, tmpdir } from 'node:os'
 import JSZip from 'jszip'
 import { runTestSteps } from './testHarness'
+import { roundedShape } from '../shared/shape'
+
+// The test steps run scripts from a file, so installed copies never read them.
+if (app.isPackaged) delete process.env.FRAMES_TEST_OUT
 
 // MARK: Where things are kept
 
@@ -15,6 +20,9 @@ function dataDir(): string {
   if (process.env.FRAMES_DATA_DIR) return resolve(process.env.FRAMES_DATA_DIR)
   return process.platform === 'win32' ? join(app.getPath('appData'), 'Frames') : join(app.getPath('appData'), 'Frames-Electron')
 }
+// A test data folder takes the settings and web sign-ins with it, so the real profile is never touched.
+if (process.env.FRAMES_DATA_DIR) app.setPath('userData', join(dataDir(), 'Profile'))
+
 const dir = () => { const d = dataDir(); mkdirSync(d, { recursive: true }); return d }
 const assetsDir = () => { const d = join(dir(), 'Assets'); mkdirSync(d, { recursive: true }); return d }
 const backgroundDir = () => { const d = join(dir(), 'Background'); mkdirSync(d, { recursive: true }); return d }
@@ -97,14 +105,14 @@ ipcMain.handle('library:snapshots', () => {
 
 ipcMain.handle('assets:storeFile', (_e, path: string) => {
   const ext = extname(path).slice(1).toLowerCase()
-  if (!mediaTypes[ext]) throw new Error('That kind of file can’t be imported.')
+  if (!mediaTypes[ext]) throw new Error(tr('That kind of file can’t be imported.'))
   const fileName = `${randomUUID().toUpperCase()}.${ext}`
   copyFileSync(path, join(assetsDir(), fileName))
   return { fileName, original: basename(path) }
 })
 ipcMain.handle('assets:storeBytes', (_e, bytes: ArrayBuffer, ext: string) => {
   ext = ext.toLowerCase().replace(/^\./, '')
-  if (!mediaTypes[ext]) throw new Error('That kind of file can’t be imported.')
+  if (!mediaTypes[ext]) throw new Error(tr('That kind of file can’t be imported.'))
   const fileName = `${randomUUID().toUpperCase()}.${ext}`
   writeFileSync(join(assetsDir(), fileName), Buffer.from(bytes))
   return { fileName }
@@ -130,6 +138,7 @@ ipcMain.handle('assets:fetchMedia', async (_e, urls: string[]) => {
   throw new Error(last)
 })
 
+
 // MARK: Dialogs and exports
 
 const filters: Record<string, Electron.FileFilter[]> = {
@@ -139,33 +148,40 @@ const filters: Record<string, Electron.FileFilter[]> = {
   font: [{ name: 'Fonts', extensions: ['ttf', 'otf', 'ttc', 'otc'] }],
   project: [{ name: 'Frames project', extensions: ['framesproject'] }],
 }
+const named = (list: Electron.FileFilter[]) => list.map(f => ({ ...f, name: tr(f.name) }))
 ipcMain.handle('dialog:files', async (_e, kind: string) => {
-  const r = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'], filters: filters[kind] })
+  const r = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'], filters: named(filters[kind]) })
   return r.canceled ? [] : r.filePaths
 })
 ipcMain.handle('dialog:folder', async () => {
   const r = await dialog.showOpenDialog({ properties: ['openDirectory'] })
   return r.canceled ? null : r.filePaths[0]
 })
+// Under the test harness, exports are written to its folder instead of asking.
+async function savePath(name: string, filters?: Electron.FileFilter[]): Promise<string | null> {
+  const safe = name.replace(/[\\/:*?"<>|]/g, '-')
+  if (process.env.FRAMES_TEST_OUT) return join(process.env.FRAMES_TEST_OUT, safe)
+  const r = await dialog.showSaveDialog({ defaultPath: safe, filters })
+  return r.canceled || !r.filePath ? null : r.filePath
+}
 ipcMain.handle('dialog:save', async (_e, name: string, bytes: ArrayBuffer, f?: Electron.FileFilter[]) => {
-  const r = await dialog.showSaveDialog({ defaultPath: name.replace(/[\\/:*?"<>|]/g, '-'), filters: f })
-  if (r.canceled || !r.filePath) return null
-  writeFileSync(r.filePath, Buffer.from(bytes))
-  return r.filePath
+  const path = await savePath(name, f)
+  if (path) writeFileSync(path, Buffer.from(bytes))
+  return path
 })
 ipcMain.handle('export:pdf', async (_e, name: string, html: string, landscape: boolean) => {
-  const r = await dialog.showSaveDialog({ defaultPath: name.replace(/[\\/:*?"<>|]/g, '-'), filters: [{ name: 'PDF', extensions: ['pdf'] }] })
-  if (r.canceled || !r.filePath) return null
+  const path = await savePath(name, [{ name: 'PDF', extensions: ['pdf'] }])
+  if (!path) return null
   const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true } })
   try {
     const file = join(app.getPath('temp'), `frames-print-${randomUUID()}.html`)
     writeFileSync(file, html)
     await win.loadFile(file)
     await win.webContents.executeJavaScript('Promise.all([...document.images].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r })))')
-    writeFileSync(r.filePath, await win.webContents.printToPDF({ landscape, pageSize: 'A4', printBackground: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } }))
+    writeFileSync(path, await win.webContents.printToPDF({ landscape, pageSize: 'A4', preferCSSPageSize: true, printBackground: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } }))
     rmSync(file, { force: true })
   } finally { win.destroy() }
-  return r.filePath
+  return path
 })
 
 // MARK: Video export (an animatic made with the ffmpeg that ships with the app)
@@ -181,8 +197,8 @@ ipcMain.handle('video:savePath', async (_e, name: string) => {
   return r.canceled || !r.filePath ? null : r.filePath
 })
 ipcMain.handle('video:make', async (_e, target: string, frames: { jpeg: ArrayBuffer; seconds: number }[], soundtrack: string | null, width: number, height: number) => {
-  if (!frames.length) throw new Error('There are no frames to export.')
-  if (soundtrack && !plainName(soundtrack)) throw new Error('The soundtrack file name is not valid.')
+  if (!frames.length) throw new Error(tr('There are no frames to export.'))
+  if (soundtrack && !plainName(soundtrack)) throw new Error(tr('The soundtrack file name is not valid.'))
   const work = join(tmpdir(), `frames-video-${randomUUID()}`)
   mkdirSync(work, { recursive: true })
   try {
@@ -199,8 +215,8 @@ ipcMain.handle('video:make', async (_e, target: string, frames: { jpeg: ArrayBuf
       const p = spawn(ffmpegPath(), args, { cwd: work, windowsHide: true })
       let log = ''
       p.stderr.on('data', d => { log = (log + d).slice(-2000) })
-      p.on('error', e => reject(new Error(`The video encoder could not start: ${e.message}`)))
-      p.on('close', code => (code === 0 ? resolveRun() : reject(new Error(`The video could not be made.\n${log.split('\n').slice(-4).join('\n')}`))))
+      p.on('error', e => reject(new Error(tr('The video encoder could not start: {0}', e.message))))
+      p.on('close', code => (code === 0 ? resolveRun() : reject(new Error(tr('The video could not be made.\n{0}', log.split('\n').slice(-4).join('\n'))))))
     })
     copyFileSync(out, target)
     return target
@@ -241,7 +257,7 @@ ipcMain.handle('fonts:scan', (_e, folder: string) => {
 })
 ipcMain.handle('fonts:faces', (_e, paths: string[]) => paths.filter(p => fontExt.has(extname(p).slice(1).toLowerCase())).flatMap(facesIn))
 ipcMain.handle('fonts:read', (_e, path: string) => {
-  if (!fontExt.has(extname(path).slice(1).toLowerCase())) throw new Error('Not a font file.')
+  if (!fontExt.has(extname(path).slice(1).toLowerCase())) throw new Error(tr('Not a font file.'))
   const b = readFileSync(path)
   return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)
 })
@@ -259,7 +275,7 @@ function projectFileNames(project: any): string[] {
   return [...names]
 }
 ipcMain.handle('project:backUp', async (_e, project: any, info: Record<string, unknown>, suggested: string) => {
-  const r = await dialog.showSaveDialog({ defaultPath: `${suggested.replace(/[\\/:*?"<>|]/g, '-')}.framesproject`, filters: filters.project })
+  const r = await dialog.showSaveDialog({ defaultPath: `${suggested.replace(/[\\/:*?"<>|]/g, '-')}.framesproject`, filters: named(filters.project) })
   if (r.canceled || !r.filePath) return null
   const zip = new JSZip()
   const names = projectFileNames(project)
@@ -274,13 +290,13 @@ ipcMain.handle('project:backUp', async (_e, project: any, info: Record<string, u
 async function readProject(path: string) {
   const zip = await JSZip.loadAsync(readFileSync(path))
   const manifestFile = zip.file('project.json')
-  if (!manifestFile) throw new Error('That file isn’t a readable Frames project.')
+  if (!manifestFile) throw new Error(tr('That file isn’t a readable Frames project.'))
   const manifest = JSON.parse(await manifestFile.async('string'))
   if (manifest.version !== 1 || !manifest.project || !Array.isArray(manifest.project.sections) || !manifest.project.sections.length)
-    throw new Error('That file isn’t a readable Frames project.')
+    throw new Error(tr('That file isn’t a readable Frames project.'))
   // The file may come from anywhere: only plain names are accepted, and only files inside the archive.
   for (const n of projectFileNames(manifest.project)) {
-    if (!plainName(n)) throw new Error('That file isn’t a readable Frames project.')
+    if (!plainName(n)) throw new Error(tr('That file isn’t a readable Frames project.'))
     const entry = zip.file(`Assets/${n}`)
     if (!entry) continue
     const target = join(assetsDir(), n)
@@ -291,7 +307,7 @@ async function readProject(path: string) {
 }
 ipcMain.handle('project:read', async (_e, path?: string) => {
   if (!path) {
-    const r = await dialog.showOpenDialog({ properties: ['openFile'], filters: filters.project })
+    const r = await dialog.showOpenDialog({ properties: ['openFile'], filters: named(filters.project) })
     if (r.canceled) return null
     path = r.filePaths[0]
   }
@@ -301,7 +317,7 @@ ipcMain.handle('project:read', async (_e, path?: string) => {
 // MARK: Background picture
 
 ipcMain.handle('background:choose', async () => {
-  const r = await dialog.showOpenDialog({ properties: ['openFile'], filters: filters.image })
+  const r = await dialog.showOpenDialog({ properties: ['openFile'], filters: named(filters.image) })
   if (r.canceled) return null
   const ext = extname(r.filePaths[0]).slice(1).toLowerCase()
   const name = `${randomUUID().toUpperCase()}.${ext}`
@@ -325,10 +341,10 @@ async function arenaFetch(path: string, query: Record<string, string> = {}, toke
   const url = new URL(`https://api.are.na/v3/${path}`)
   for (const [k, v] of Object.entries(query)) url.searchParams.set(k, v)
   const response = await net.fetch(url.toString(), { headers: token ? { Authorization: `Bearer ${token}` } : {} })
-  if (response.status === 401 || response.status === 403) throw new Error('Are.na refused access. Check your token in Settings.')
-  if (response.status === 404) throw new Error('That channel wasn’t found, or it’s private.')
-  if (response.status === 429) throw new Error('Are.na’s request limit was reached. Wait a minute and try again.')
-  if (!response.ok) throw new Error(`Are.na returned an error (${response.status}).`)
+  if (response.status === 401 || response.status === 403) throw new Error(tr('Are.na refused access. Check your token in Settings.'))
+  if (response.status === 404) throw new Error(tr('That channel wasn’t found, or it’s private.'))
+  if (response.status === 429) throw new Error(tr('Are.na’s request limit was reached. Wait a minute and try again.'))
+  if (!response.ok) throw new Error(tr('Are.na returned an error ({0}).', response.status))
   return response.json()
 }
 ipcMain.handle('arena:get', (_e, path: string, query?: Record<string, string>) => {
@@ -343,7 +359,7 @@ ipcMain.handle('arena:tokenState', async () => {
 ipcMain.handle('arena:setToken', async (_e, token: string | null) => {
   if (!token) { rmSync(tokenFile(), { force: true }); return { connected: false } }
   const user = await arenaFetch('me', {}, token.trim())
-  if (!safeStorage.isEncryptionAvailable()) throw new Error('This computer can’t keep the token safely.')
+  if (!safeStorage.isEncryptionAvailable()) throw new Error(tr('This computer can’t keep the token safely.'))
   writeFileSync(tokenFile(), safeStorage.encryptString(token.trim()))
   return { connected: true, user }
 })
@@ -354,8 +370,38 @@ let mainWindow: BrowserWindow | null = null
 const pendingFiles: string[] = []
 const isProjectFile = (p: string) => p.toLowerCase().endsWith('.framesproject')
 function deliverFiles() { while (mainWindow && pendingFiles.length) mainWindow.webContents.send('open-file', pendingFiles.shift()) }
-ipcMain.handle('webview:preload', () => pathToFileURL(join(__dirname, 'webview-preload.js')).toString())
+// Links in the browse panel that ask for a new window open in the same view, as on the Mac.
+app.on('web-contents-created', (_e, contents) => {
+  if (contents.getType() !== 'webview') return
+  contents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://')) void contents.loadURL(url).catch(() => undefined)
+    return { action: 'deny' }
+  })
+  // Websites get no Windows scroll bars; webview-preload draws a thin one while scrolling, as on the Mac.
+  contents.on('dom-ready', () => void contents.insertCSS('* { scrollbar-width: none !important }', { cssOrigin: 'user' }))
+})
+ipcMain.handle('webview:preload',() => pathToFileURL(join(__dirname, 'webview-preload.js')).toString())
 ipcMain.handle('window:titleColors', (_e, symbol: string) => { if (process.platform === 'win32') mainWindow?.setTitleBarOverlay({ color: '#00000000', symbolColor: symbol, height: 44 }) })
+
+// The page decides the language; the menus and dialogs follow it.
+ipcMain.handle('language:set', (_e, code: string) => { setLanguage(code); buildMenu() })
+ipcMain.handle('window:reload', () => mainWindow?.webContents.reload())
+ipcMain.handle('menu:popup', () => { if (mainWindow) Menu.getApplicationMenu()?.popup({ window: mainWindow }) })
+ipcMain.handle('theme:set', (_e, theme: string) => { if (theme === 'system' || theme === 'light' || theme === 'dark') nativeTheme.themeSource = theme })
+ipcMain.handle('system:accent', () => { try { return '#' + systemPreferences.getAccentColor().slice(0, 6).toUpperCase() } catch { return '#0A84FF' } })
+
+// Windows 11 rounds every window itself; Windows 10 is given the shape.
+// shortcut: a shaped corner has no smoothing and loses the Windows 10 shadow, drop this once on Windows 11.
+function roundCorners(win: BrowserWindow) {
+  if (process.platform !== 'win32' || Number(release().split('.')[2]) >= 22000) return
+  const shape = () => {
+    const { width, height } = win.getBounds()
+    // The shape is measured from the window's outer edge, which on Windows 10 is an unseen 8px resize border to the left.
+    win.setShape(win.isMaximized() || win.isFullScreen() ? [] : roundedShape(width, height, 10).map(r => ({ ...r, x: r.x + 8 })))
+  }
+  for (const event of ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen'] as const) win.on(event as 'resize', shape)
+  shape()
+}
 
 function createWindow() {
   const dark = nativeTheme.shouldUseDarkColors
@@ -370,13 +416,14 @@ function createWindow() {
     webPreferences: { preload: join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: true },
   })
   mainWindow = win
+  roundCorners(win)
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' } })
   win.webContents.on('will-navigate', e => e.preventDefault())
   // Websites in the browse panel get no Node access, and only the preload that reports drags.
   win.webContents.on('will-attach-webview', (e, prefs, params) => {
     if (params.partition !== 'persist:browse') return e.preventDefault()
     prefs.preload = join(__dirname, 'webview-preload.js')
-    prefs.nodeIntegration = false; prefs.contextIsolation = false; prefs.sandbox = true; prefs.webSecurity = true
+    prefs.nodeIntegration = false; prefs.contextIsolation = true; prefs.sandbox = true; prefs.webSecurity = true
   })
   win.on('enter-full-screen', () => win.webContents.send('fullscreen', true))
   win.on('leave-full-screen', () => win.webContents.send('fullscreen', false))
@@ -391,26 +438,35 @@ function buildMenu() {
   const mac = process.platform === 'darwin'
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     ...(mac ? [{ role: 'appMenu' as const }] : []),
-    { label: 'File', submenu: [
-      { label: 'New Project', accelerator: 'CmdOrCtrl+N', click: () => send('new-project') },
-      { label: 'New Section', accelerator: 'CmdOrCtrl+T', click: () => send('new-section') },
+    { label: tr('File'), submenu: [
+      { label: tr('New Project'), accelerator: 'CmdOrCtrl+N', click: () => send('new-project') },
+      { label: tr('New Section'), accelerator: 'CmdOrCtrl+T', click: () => send('new-section') },
       { type: 'separator' },
-      { label: 'Export Section…', accelerator: 'CmdOrCtrl+E', click: () => send('export') },
-      { label: 'Present Storyboard', accelerator: 'CmdOrCtrl+Enter', click: () => send('present') },
-      { label: 'Export Pitch Deck…', click: () => send('deck') },
+      { label: tr('Export Section…'), accelerator: 'CmdOrCtrl+E', click: () => send('export') },
+      { label: tr('Present Storyboard'), accelerator: 'CmdOrCtrl+Enter', click: () => send('present') },
       { type: 'separator' },
-      { label: 'Back Up Project…', click: () => send('back-up') },
-      { label: 'Open Project File…', click: () => send('open-project') },
-      { label: 'Recover from Automatic Backups…', click: () => send('recover') },
-      { label: 'Manage Templates…', click: () => send('templates') },
+      { label: tr('Save Project as Template…'), click: () => send('save-template') },
+      { label: tr('Manage Templates…'), click: () => send('templates') },
+      { label: tr('Export Pitch Deck…'), click: () => send('deck') },
+      { type: 'separator' },
+      { label: tr('Back Up Project…'), click: () => send('back-up') },
+      { label: tr('Open Project File…'), click: () => send('open-project') },
+      { label: tr('Recover from Automatic Backups…'), click: () => send('recover') },
+      { label: tr('Settings…'), accelerator: 'CmdOrCtrl+,', click: () => send('settings') },
       { type: 'separator' },
       mac ? { role: 'close' as const } : { role: 'quit' as const },
     ] },
-    { role: 'editMenu' as const },
-    { label: 'View', submenu: [
-      { label: 'Find in All Projects…', accelerator: 'CmdOrCtrl+F', click: () => send('find') },
-      { label: 'Show or Hide Browser', accelerator: 'CmdOrCtrl+Shift+A', click: () => send('browser') },
-      { label: 'Hide or Show Sidebar', accelerator: 'CmdOrCtrl+Alt+S', click: () => send('sidebar') },
+    { label: tr('Edit'), submenu: [
+      // The page handles Ctrl+Z itself, so these shortcuts are only shown, never taken over.
+      { label: tr('Undo'), accelerator: 'CmdOrCtrl+Z', registerAccelerator: false, click: () => send('undo') },
+      { label: tr('Redo'), accelerator: 'CmdOrCtrl+Shift+Z', registerAccelerator: false, click: () => send('redo') },
+      { type: 'separator' },
+      { role: 'cut' as const }, { role: 'copy' as const }, { role: 'paste' as const }, { role: 'selectAll' as const },
+    ] },
+    { label: tr('View'), submenu: [
+      { label: tr('Find in All Projects…'), accelerator: 'CmdOrCtrl+F', click: () => send('find') },
+      { label: tr('Show or Hide Browser'), accelerator: 'CmdOrCtrl+Shift+A', click: () => send('browser') },
+      { label: tr('Hide or Show Sidebar'), accelerator: 'CmdOrCtrl+Alt+S', click: () => send('sidebar') },
       { type: 'separator' },
       { role: 'togglefullscreen' as const },
       { role: 'toggleDevTools' as const },

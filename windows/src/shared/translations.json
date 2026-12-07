@@ -1,0 +1,2474 @@
+{
+ "15° Left": [
+  "15° à gauche",
+  "15° a la izquierda",
+  "15° nach links",
+  "15° a sinistra"
+ ],
+ "15° Right": [
+  "15° à droite",
+  "15° a la derecha",
+  "15° nach rechts",
+  "15° a destra"
+ ],
+ "90° Right": [
+  "90° à droite",
+  "90° a la derecha",
+  "90° nach rechts",
+  "90° a destra"
+ ],
+ "A frame could not be prepared.": [
+  "Une vignette n’a pas pu être préparée.",
+  "No se pudo preparar un fotograma.",
+  "Ein Bild konnte nicht vorbereitet werden.",
+  "Impossibile preparare un fotogramma."
+ ],
+ "A picture could not be read.": [
+  "Une image n’a pas pu être lue.",
+  "No se pudo leer una imagen.",
+  "Ein Bild konnte nicht gelesen werden.",
+  "Impossibile leggere un’immagine."
+ ],
+ "A video clip could not be read.": [
+  "Un extrait vidéo n’a pas pu être lu.",
+  "No se pudo leer un clip de vídeo.",
+  "Ein Videoclip konnte nicht gelesen werden.",
+  "Impossibile leggere un filmato."
+ ],
+ "Accent": [
+  "Couleur d’accent",
+  "Color de énfasis",
+  "Akzentfarbe",
+  "Colore di risalto"
+ ],
+ "Actual size": [
+  "Taille réelle",
+  "Tamaño real",
+  "Originalgröße",
+  "Dimensioni reali"
+ ],
+ "Add": [
+  "Ajouter",
+  "Añadir",
+  "Hinzufügen",
+  "Aggiungi"
+ ],
+ "Add Note": [
+  "Ajouter une note",
+  "Añadir nota",
+  "Notiz hinzufügen",
+  "Aggiungi nota"
+ ],
+ "Add Section": [
+  "Ajouter une section",
+  "Añadir sección",
+  "Abschnitt hinzufügen",
+  "Aggiungi sezione"
+ ],
+ "Add Soundtrack…": [
+  "Ajouter une bande-son…",
+  "Añadir banda sonora…",
+  "Tonspur hinzufügen…",
+  "Aggiungi colonna sonora…"
+ ],
+ "Add a blank frame to sketch": [
+  "Ajouter une vignette vierge à dessiner",
+  "Añadir un fotograma en blanco para dibujar",
+  "Leeres Bild zum Zeichnen hinzufügen",
+  "Aggiungi un riquadro vuoto da disegnare"
+ ],
+ "Add a category": [
+  "Ajouter une catégorie",
+  "Añadir una categoría",
+  "Kategorie hinzufügen",
+  "Aggiungi una categoria"
+ ],
+ "Add a colour": [
+  "Ajouter une couleur",
+  "Añadir un color",
+  "Farbe hinzufügen",
+  "Aggiungi un colore"
+ ],
+ "Add a section to this project": [
+  "Ajouter une section à ce projet",
+  "Añadir una sección a este proyecto",
+  "Abschnitt zu diesem Projekt hinzufügen",
+  "Aggiungi una sezione a questo progetto"
+ ],
+ "Add a website…": [
+  "Ajouter un site web…",
+  "Añadir un sitio web…",
+  "Website hinzufügen…",
+  "Aggiungi un sito web…"
+ ],
+ "Add category": [
+  "Ajouter une catégorie",
+  "Añadir categoría",
+  "Kategorie hinzufügen",
+  "Aggiungi categoria"
+ ],
+ "Add description": [
+  "Ajouter une description",
+  "Añadir descripción",
+  "Beschreibung hinzufügen",
+  "Aggiungi descrizione"
+ ],
+ "Add every font in a folder": [
+  "Ajouter toutes les polices d’un dossier",
+  "Añadir todas las fuentes de una carpeta",
+  "Alle Schriften eines Ordners hinzufügen",
+  "Aggiungi tutti i font di una cartella"
+ ],
+ "Add font files": [
+  "Ajouter des fichiers de police",
+  "Añadir archivos de fuentes",
+  "Schriftdateien hinzufügen",
+  "Aggiungi file di font"
+ ],
+ "Add fonts to compare them": [
+  "Ajoutez des polices pour les comparer",
+  "Añade fuentes para compararlas",
+  "Schriften zum Vergleichen hinzufügen",
+  "Aggiungi font per confrontarli"
+ ],
+ "Add images or videos": [
+  "Ajouter des images ou des vidéos",
+  "Añadir imágenes o vídeos",
+  "Bilder oder Videos hinzufügen",
+  "Aggiungi immagini o video"
+ ],
+ "Add installed fonts": [
+  "Ajouter des polices installées",
+  "Añadir fuentes instaladas",
+  "Installierte Schriften hinzufügen",
+  "Aggiungi font installati"
+ ],
+ "Add text": [
+  "Ajouter du texte",
+  "Añadir texto",
+  "Text hinzufügen",
+  "Aggiungi testo"
+ ],
+ "Add this block to {0}": [
+  "Ajouter ce bloc à {0}",
+  "Añadir este bloque a {0}",
+  "Diesen Block zu {0} hinzufügen",
+  "Aggiungi questo blocco a {0}"
+ ],
+ "Add this pin to {0}": [
+  "Ajouter cette épingle à {0}",
+  "Añadir este pin a {0}",
+  "Diesen Pin zu {0} hinzufügen",
+  "Aggiungi questo pin a {0}"
+ ],
+ "Add to Palette": [
+  "Ajouter à la palette",
+  "Añadir a la paleta",
+  "Zur Palette hinzufügen",
+  "Aggiungi alla palette"
+ ],
+ "Add to favourites": [
+  "Ajouter aux favoris",
+  "Añadir a favoritos",
+  "Zu Favoriten hinzufügen",
+  "Aggiungi ai preferiti"
+ ],
+ "Add to {0}": [
+  "Ajouter à {0}",
+  "Añadir a {0}",
+  "Zu {0} hinzufügen",
+  "Aggiungi a {0}"
+ ],
+ "Add to “{0}”": [
+  "Ajouter à « {0} »",
+  "Añadir a «{0}»",
+  "Zu „{0}“ hinzufügen",
+  "Aggiungi a «{0}»"
+ ],
+ "Added to {0}": [
+  "Ajouté à {0}",
+  "Añadido a {0}",
+  "Zu {0} hinzugefügt",
+  "Aggiunto a {0}"
+ ],
+ "Adding…": [
+  "Ajout…",
+  "Añadiendo…",
+  "Wird hinzugefügt…",
+  "Aggiunta in corso…"
+ ],
+ "Address": [
+  "Adresse",
+  "Dirección",
+  "Adresse",
+  "Indirizzo"
+ ],
+ "Align Bottom": [
+  "Aligner en bas",
+  "Alinear abajo",
+  "Unten ausrichten",
+  "Allinea in basso"
+ ],
+ "Align Centres": [
+  "Centrer horizontalement",
+  "Alinear centros",
+  "Zentriert ausrichten",
+  "Allinea al centro"
+ ],
+ "Align Left": [
+  "Aligner à gauche",
+  "Alinear a la izquierda",
+  "Links ausrichten",
+  "Allinea a sinistra"
+ ],
+ "Align Middles": [
+  "Centrer verticalement",
+  "Alinear al medio",
+  "Mittig ausrichten",
+  "Allinea al medio"
+ ],
+ "Align Right": [
+  "Aligner à droite",
+  "Alinear a la derecha",
+  "Rechts ausrichten",
+  "Allinea a destra"
+ ],
+ "Align Top": [
+  "Aligner en haut",
+  "Alinear arriba",
+  "Oben ausrichten",
+  "Allinea in alto"
+ ],
+ "Align, distribute and group": [
+  "Aligner, répartir et grouper",
+  "Alinear, distribuir y agrupar",
+  "Ausrichten, verteilen und gruppieren",
+  "Allinea, distribuisci e raggruppa"
+ ],
+ "Animatic Video (MP4)…": [
+  "Vidéo animatique (MP4)…",
+  "Vídeo animatic (MP4)…",
+  "Animatic-Video (MP4)…",
+  "Video animatic (MP4)…"
+ ],
+ "Animatic soundtrack": [
+  "Bande-son de l’animatique",
+  "Banda sonora del animatic",
+  "Tonspur des Animatics",
+  "Colonna sonora dell’animatic"
+ ],
+ "Are.na refused access. Check your token in Settings.": [
+  "Are.na a refusé l’accès. Vérifiez votre jeton dans les réglages.",
+  "Are.na ha denegado el acceso. Revisa tu token en Ajustes.",
+  "Are.na hat den Zugriff verweigert. Prüfe dein Token in den Einstellungen.",
+  "Are.na ha negato l’accesso. Controlla il token nelle Impostazioni."
+ ],
+ "Are.na returned an error ({0}).": [
+  "Are.na a renvoyé une erreur ({0}).",
+  "Are.na ha devuelto un error ({0}).",
+  "Are.na hat einen Fehler gemeldet ({0}).",
+  "Are.na ha restituito un errore ({0})."
+ ],
+ "Are.na’s request limit was reached. Wait a minute and try again.": [
+  "La limite de requêtes d’Are.na est atteinte. Patientez une minute et réessayez.",
+  "Se alcanzó el límite de solicitudes de Are.na. Espera un minuto y vuelve a intentarlo.",
+  "Das Anfragelimit von Are.na ist erreicht. Warte eine Minute und versuche es erneut.",
+  "Limite di richieste di Are.na raggiunto. Attendi un minuto e riprova."
+ ],
+ "Arrange": [
+  "Disposer",
+  "Organizar",
+  "Anordnen",
+  "Disponi"
+ ],
+ "Arrow": [
+  "Flèche",
+  "Flecha",
+  "Pfeil",
+  "Freccia"
+ ],
+ "Aspect ratio of every frame": [
+  "Format de toutes les vignettes",
+  "Proporción de todos los fotogramas",
+  "Seitenverhältnis aller Bilder",
+  "Proporzioni di tutti i riquadri"
+ ],
+ "Audio": [
+  "Audio",
+  "Audio",
+  "Audio",
+  "Audio"
+ ],
+ "Automatic Backups": [
+  "Sauvegardes automatiques",
+  "Copias de seguridad automáticas",
+  "Automatische Sicherungen",
+  "Backup automatici"
+ ],
+ "Back": [
+  "Précédent",
+  "Atrás",
+  "Zurück",
+  "Indietro"
+ ],
+ "Back Up Project…": [
+  "Sauvegarder le projet…",
+  "Hacer copia del proyecto…",
+  "Projekt sichern…",
+  "Esegui backup del progetto…"
+ ],
+ "Back Up…": [
+  "Sauvegarder…",
+  "Hacer copia…",
+  "Sichern…",
+  "Backup…"
+ ],
+ "Background picture": [
+  "Image d’arrière-plan",
+  "Imagen de fondo",
+  "Hintergrundbild",
+  "Immagine di sfondo"
+ ],
+ "Black": [
+  "Noir",
+  "Negro",
+  "Schwarz",
+  "Nero"
+ ],
+ "Blank Project": [
+  "Projet vierge",
+  "Proyecto en blanco",
+  "Leeres Projekt",
+  "Progetto vuoto"
+ ],
+ "Blue": [
+  "Bleu",
+  "Azul",
+  "Blau",
+  "Blu"
+ ],
+ "Brightness": [
+  "Luminosité",
+  "Brillo",
+  "Helligkeit",
+  "Luminosità"
+ ],
+ "Bring to Front": [
+  "Mettre au premier plan",
+  "Traer al frente",
+  "Ganz nach vorne",
+  "Porta in primo piano"
+ ],
+ "Browse": [
+  "Parcourir",
+  "Explorar",
+  "Stöbern",
+  "Esplora"
+ ],
+ "Browse the web": [
+  "Naviguer sur le web",
+  "Navegar por la web",
+  "Im Web surfen",
+  "Naviga sul web"
+ ],
+ "Browse websites for references (Ctrl+Shift+A)": [
+  "Chercher des références sur le web (Ctrl+Maj+A)",
+  "Buscar referencias en la web (Ctrl+Mayús+A)",
+  "Websites nach Referenzen durchsuchen (Strg+Umschalt+A)",
+  "Cerca riferimenti nei siti web (Ctrl+Maiusc+A)"
+ ],
+ "Cancel": [
+  "Annuler",
+  "Cancelar",
+  "Abbrechen",
+  "Annulla"
+ ],
+ "Category name": [
+  "Nom de la catégorie",
+  "Nombre de la categoría",
+  "Name der Kategorie",
+  "Nome della categoria"
+ ],
+ "Change Picture…": [
+  "Changer d’image…",
+  "Cambiar imagen…",
+  "Bild ändern…",
+  "Cambia immagine…"
+ ],
+ "Changes could not be saved: {0}": [
+  "Les modifications n’ont pas pu être enregistrées : {0}",
+  "No se pudieron guardar los cambios: {0}",
+  "Änderungen konnten nicht gesichert werden: {0}",
+  "Impossibile salvare le modifiche: {0}"
+ ],
+ "Channels": [
+  "Chaînes",
+  "Canales",
+  "Kanäle",
+  "Canali"
+ ],
+ "Choose Picture…": [
+  "Choisir une image…",
+  "Elegir imagen…",
+  "Bild auswählen…",
+  "Scegli immagine…"
+ ],
+ "Choose a website. Starred sites are favourites; star any page you visit to keep it.": [
+  "Choisissez un site. Les sites étoilés sont vos favoris ; ajoutez une étoile à une page pour la garder.",
+  "Elige un sitio web. Los marcados con estrella son favoritos; marca cualquier página para guardarla.",
+  "Website wählen. Websites mit Stern sind Favoriten; markiere eine Seite, um sie zu behalten.",
+  "Scegli un sito. Quelli con la stella sono preferiti; aggiungi la stella a una pagina per conservarla."
+ ],
+ "Choose the sections a new project starts with, and drag to reorder them.": [
+  "Choisissez les sections d’un nouveau projet et faites-les glisser pour les réordonner.",
+  "Elige las secciones con las que empieza un proyecto nuevo y arrástralas para ordenarlas.",
+  "Wähle die Abschnitte eines neuen Projekts und ziehe sie, um sie neu zu ordnen.",
+  "Scegli le sezioni iniziali di un nuovo progetto e trascinale per riordinarle."
+ ],
+ "Clear": [
+  "Effacer",
+  "Borrar",
+  "Löschen",
+  "Cancella"
+ ],
+ "Click a colour to copy it": [
+  "Cliquez sur une couleur pour la copier",
+  "Haz clic en un color para copiarlo",
+  "Zum Kopieren auf eine Farbe klicken",
+  "Fai clic su un colore per copiarlo"
+ ],
+ "Click to keep this colour": [
+  "Cliquez pour conserver cette couleur",
+  "Haz clic para guardar este color",
+  "Klicken, um diese Farbe zu behalten",
+  "Fai clic per conservare questo colore"
+ ],
+ "Close": [
+  "Fermer",
+  "Cerrar",
+  "Schließen",
+  "Chiudi"
+ ],
+ "Close (Esc)": [
+  "Fermer (Échap)",
+  "Cerrar (Esc)",
+  "Schließen (Esc)",
+  "Chiudi (Esc)"
+ ],
+ "Close Section": [
+  "Fermer la section",
+  "Cerrar sección",
+  "Abschnitt schließen",
+  "Chiudi sezione"
+ ],
+ "Close panel (Ctrl+Shift+A)": [
+  "Fermer le panneau (Ctrl+Maj+A)",
+  "Cerrar panel (Ctrl+Mayús+A)",
+  "Seitenleiste schließen (Strg+Umschalt+A)",
+  "Chiudi pannello (Ctrl+Maiusc+A)"
+ ],
+ "Close this section": [
+  "Fermer cette section",
+  "Cerrar esta sección",
+  "Diesen Abschnitt schließen",
+  "Chiudi questa sezione"
+ ],
+ "Colour": [
+  "Couleur",
+  "Color",
+  "Farbe",
+  "Colore"
+ ],
+ "Colour Grading": [
+  "Étalonnage",
+  "Etalonaje",
+  "Farbkorrektur",
+  "Color grading"
+ ],
+ "Colour Palette": [
+  "Palette de couleurs",
+  "Paleta de colores",
+  "Farbpalette",
+  "Palette di colori"
+ ],
+ "Colour Palette…": [
+  "Palette de couleurs…",
+  "Paleta de colores…",
+  "Farbpalette…",
+  "Palette di colori…"
+ ],
+ "Colour Sliders": [
+  "Curseurs de couleur",
+  "Reguladores de color",
+  "Farbregler",
+  "Cursori colore"
+ ],
+ "Colour Wheel": [
+  "Roue chromatique",
+  "Rueda de color",
+  "Farbkreis",
+  "Ruota dei colori"
+ ],
+ "Colour {0}": [
+  "Couleur {0}",
+  "Color {0}",
+  "Farbe {0}",
+  "Colore {0}"
+ ],
+ "Colours": [
+  "Couleurs",
+  "Colores",
+  "Farben",
+  "Colori"
+ ],
+ "Colours added next to the picture and to “{0}”": [
+  "Couleurs ajoutées à côté de l’image et à « {0} »",
+  "Colores añadidos junto a la imagen y a «{0}»",
+  "Farben neben dem Bild und zu „{0}“ hinzugefügt",
+  "Colori aggiunti accanto all’immagine e a «{0}»"
+ ],
+ "Colours added to “{0}”": [
+  "Couleurs ajoutées à « {0} »",
+  "Colores añadidos a «{0}»",
+  "Farben zu „{0}“ hinzugefügt",
+  "Colori aggiunti a «{0}»"
+ ],
+ "Colour…": [
+  "Couleur…",
+  "Color…",
+  "Farbe…",
+  "Colore…"
+ ],
+ "Connect": [
+  "Se connecter",
+  "Conectar",
+  "Verbinden",
+  "Collega"
+ ],
+ "Connect in Settings": [
+  "Se connecter dans les réglages",
+  "Conectar en Ajustes",
+  "In den Einstellungen verbinden",
+  "Collega nelle Impostazioni"
+ ],
+ "Connect your account to see your channels. Public channels work from a link.": [
+  "Connectez votre compte pour voir vos chaînes. Les chaînes publiques fonctionnent avec un lien.",
+  "Conecta tu cuenta para ver tus canales. Los canales públicos funcionan con un enlace.",
+  "Verbinde dein Konto, um deine Kanäle zu sehen. Öffentliche Kanäle funktionieren per Link.",
+  "Collega l’account per vedere i tuoi canali. I canali pubblici funzionano tramite link."
+ ],
+ "Connected": [
+  "Connecté",
+  "Conectado",
+  "Verbunden",
+  "Collegato"
+ ],
+ "Connected as {0}": [
+  "Connecté en tant que {0}",
+  "Conectado como {0}",
+  "Verbunden als {0}",
+  "Collegato come {0}"
+ ],
+ "Connecting…": [
+  "Connexion…",
+  "Conectando…",
+  "Verbindung wird hergestellt…",
+  "Connessione…"
+ ],
+ "Copied {0}": [
+  "{0} copié",
+  "{0} copiado",
+  "{0} kopiert",
+  "{0} copiato"
+ ],
+ "Copy To": [
+  "Copier vers",
+  "Copiar a",
+  "Kopieren nach",
+  "Copia in"
+ ],
+ "Copy hex": [
+  "Copier le code hexa",
+  "Copiar código hex",
+  "Hex-Wert kopieren",
+  "Copia codice hex"
+ ],
+ "Copy {0}": [
+  "Copier {0}",
+  "Copiar {0}",
+  "{0} kopieren",
+  "Copia {0}"
+ ],
+ "Crayon": [
+  "Craie grasse",
+  "Cera",
+  "Wachsmalstift",
+  "Pastello"
+ ],
+ "Create a token on are.na": [
+  "Créer un jeton sur are.na",
+  "Crear un token en are.na",
+  "Token auf are.na erstellen",
+  "Crea un token su are.na"
+ ],
+ "Crop": [
+  "Recadrer",
+  "Recortar",
+  "Zuschneiden",
+  "Ritaglia"
+ ],
+ "Crop…": [
+  "Recadrer…",
+  "Recortar…",
+  "Zuschneiden…",
+  "Ritaglia…"
+ ],
+ "Custom accent": [
+  "Accent personnalisé",
+  "Énfasis personalizado",
+  "Eigene Akzentfarbe",
+  "Risalto personalizzato"
+ ],
+ "Custom colour": [
+  "Couleur personnalisée",
+  "Color personalizado",
+  "Eigene Farbe",
+  "Colore personalizzato"
+ ],
+ "Dark": [
+  "Sombre",
+  "Oscuro",
+  "Dunkel",
+  "Scuro"
+ ],
+ "Dark moodboard pages": [
+  "Pages de moodboard sombres",
+  "Páginas de moodboard oscuras",
+  "Dunkle Moodboard-Seiten",
+  "Pagine moodboard scure"
+ ],
+ "Default": [
+  "Par défaut",
+  "Predeterminado",
+  "Standard",
+  "Predefinito"
+ ],
+ "Delete": [
+  "Supprimer",
+  "Eliminar",
+  "Löschen",
+  "Elimina"
+ ],
+ "Delete Project": [
+  "Supprimer le projet",
+  "Eliminar proyecto",
+  "Projekt löschen",
+  "Elimina progetto"
+ ],
+ "Delete “{0}”?": [
+  "Supprimer « {0} » ?",
+  "¿Eliminar «{0}»?",
+  "„{0}“ löschen?",
+  "Eliminare «{0}»?"
+ ],
+ "Delete…": [
+  "Supprimer…",
+  "Eliminar…",
+  "Löschen…",
+  "Elimina…"
+ ],
+ "Description of frame {0}": [
+  "Description de la vignette {0}",
+  "Descripción del fotograma {0}",
+  "Beschreibung von Bild {0}",
+  "Descrizione del riquadro {0}"
+ ],
+ "Details & Tags": [
+  "Détails et mots-clés",
+  "Detalles y etiquetas",
+  "Details & Schlagwörter",
+  "Dettagli e tag"
+ ],
+ "Details & Tags…": [
+  "Détails et mots-clés…",
+  "Detalles y etiquetas…",
+  "Details & Schlagwörter…",
+  "Dettagli e tag…"
+ ],
+ "Dimming": [
+  "Assombrissement",
+  "Atenuación",
+  "Abdunkeln",
+  "Oscuramento"
+ ],
+ "Disconnect": [
+  "Se déconnecter",
+  "Desconectar",
+  "Trennen",
+  "Scollega"
+ ],
+ "Distribute Horizontally": [
+  "Répartir horizontalement",
+  "Distribuir horizontalmente",
+  "Horizontal verteilen",
+  "Distribuisci in orizzontale"
+ ],
+ "Distribute Vertically": [
+  "Répartir verticalement",
+  "Distribuir verticalmente",
+  "Vertikal verteilen",
+  "Distribuisci in verticale"
+ ],
+ "Done": [
+  "Terminé",
+  "Listo",
+  "Fertig",
+  "Fine"
+ ],
+ "Double-click to write. Scroll to pan, pinch to zoom.": [
+  "Double-cliquez pour écrire. Faites défiler pour vous déplacer, pincez pour zoomer.",
+  "Haz doble clic para escribir. Desplaza para moverte, pellizca para hacer zoom.",
+  "Doppelklick zum Schreiben. Scrollen zum Verschieben, zum Zoomen zusammenziehen.",
+  "Doppio clic per scrivere. Scorri per spostarti, pizzica per lo zoom."
+ ],
+ "Drag to reorder": [
+  "Faites glisser pour réordonner",
+  "Arrastra para ordenar",
+  "Zum Umordnen ziehen",
+  "Trascina per riordinare"
+ ],
+ "Drag to resize": [
+  "Faites glisser pour redimensionner",
+  "Arrastra para cambiar el tamaño",
+  "Zum Ändern der Größe ziehen",
+  "Trascina per ridimensionare"
+ ],
+ "Drag to rotate": [
+  "Faites glisser pour faire pivoter",
+  "Arrastra para girar",
+  "Zum Drehen ziehen",
+  "Trascina per ruotare"
+ ],
+ "Drop images or videos anywhere": [
+  "Déposez des images ou des vidéos n’importe où",
+  "Suelta imágenes o vídeos en cualquier parte",
+  "Bilder oder Videos irgendwo ablegen",
+  "Rilascia immagini o video ovunque"
+ ],
+ "Drop images or videos to begin your storyboard": [
+  "Déposez des images ou des vidéos pour commencer votre storyboard",
+  "Suelta imágenes o vídeos para empezar tu storyboard",
+  "Bilder oder Videos ablegen, um dein Storyboard zu beginnen",
+  "Rilascia immagini o video per iniziare lo storyboard"
+ ],
+ "Duplicate": [
+  "Dupliquer",
+  "Duplicar",
+  "Duplizieren",
+  "Duplica"
+ ],
+ "Each is your library as it was before that day’s first change. Recovering adds a copy; nothing is replaced.": [
+  "Chacune correspond à votre bibliothèque avant la première modification du jour. La récupération ajoute une copie ; rien n’est remplacé.",
+  "Cada una es tu biblioteca antes del primer cambio de ese día. Al recuperar se añade una copia; no se sustituye nada.",
+  "Jede zeigt deine Mediathek vor der ersten Änderung des Tages. Beim Wiederherstellen wird eine Kopie hinzugefügt; nichts wird ersetzt.",
+  "Ognuno è la libreria com’era prima della prima modifica del giorno. Il recupero aggiunge una copia; nulla viene sostituito."
+ ],
+ "Edit": [
+  "Modifier",
+  "Editar",
+  "Bearbeiten",
+  "Modifica"
+ ],
+ "Edit Note": [
+  "Modifier la note",
+  "Editar nota",
+  "Notiz bearbeiten",
+  "Modifica nota"
+ ],
+ "Edit Template": [
+  "Modifier le modèle",
+  "Editar plantilla",
+  "Vorlage bearbeiten",
+  "Modifica modello"
+ ],
+ "Edit Text": [
+  "Modifier le texte",
+  "Editar texto",
+  "Text bearbeiten",
+  "Modifica testo"
+ ],
+ "Edit…": [
+  "Modifier…",
+  "Editar…",
+  "Bearbeiten…",
+  "Modifica…"
+ ],
+ "Empty saved colour": [
+  "Emplacement de couleur vide",
+  "Hueco de color vacío",
+  "Leeres Farbfeld",
+  "Casella colore vuota"
+ ],
+ "Eraser (removes whole strokes)": [
+  "Gomme (efface des traits entiers)",
+  "Borrador (quita trazos completos)",
+  "Radierer (entfernt ganze Striche)",
+  "Gomma (rimuove tratti interi)"
+ ],
+ "Expand": [
+  "Agrandir",
+  "Ampliar",
+  "Vergrößern",
+  "Espandi"
+ ],
+ "Export": [
+  "Exporter",
+  "Exportar",
+  "Exportieren",
+  "Esporta"
+ ],
+ "Export PDF…": [
+  "Exporter en PDF…",
+  "Exportar PDF…",
+  "Als PDF exportieren…",
+  "Esporta PDF…"
+ ],
+ "Export Pitch Deck…": [
+  "Exporter le dossier de présentation…",
+  "Exportar presentación…",
+  "Pitch-Deck exportieren…",
+  "Esporta presentazione…"
+ ],
+ "Export Section…": [
+  "Exporter la section…",
+  "Exportar sección…",
+  "Abschnitt exportieren…",
+  "Esporta sezione…"
+ ],
+ "Export as image (Ctrl+E)": [
+  "Exporter en image (Ctrl+E)",
+  "Exportar como imagen (Ctrl+E)",
+  "Als Bild exportieren (Strg+E)",
+  "Esporta come immagine (Ctrl+E)"
+ ],
+ "File": [
+  "Fichier",
+  "Archivo",
+  "Ablage",
+  "File"
+ ],
+ "Fill Frame": [
+  "Remplir le cadre",
+  "Rellenar el cuadro",
+  "Rahmen füllen",
+  "Riempi il riquadro"
+ ],
+ "Find a reference in any project.": [
+  "Trouvez une référence dans n’importe quel projet.",
+  "Encuentra una referencia en cualquier proyecto.",
+  "Finde eine Referenz in jedem Projekt.",
+  "Trova un riferimento in qualsiasi progetto."
+ ],
+ "Find in All Projects…": [
+  "Rechercher dans tous les projets…",
+  "Buscar en todos los proyectos…",
+  "In allen Projekten suchen…",
+  "Cerca in tutti i progetti…"
+ ],
+ "Find in all projects": [
+  "Rechercher dans tous les projets",
+  "Buscar en todos los proyectos",
+  "In allen Projekten suchen",
+  "Cerca in tutti i progetti"
+ ],
+ "Fit everything": [
+  "Tout afficher",
+  "Ajustar todo",
+  "Alles einpassen",
+  "Adatta tutto"
+ ],
+ "Fonts": [
+  "Polices",
+  "Fuentes",
+  "Schriften",
+  "Font"
+ ],
+ "Forward": [
+  "Suivant",
+  "Adelante",
+  "Vorwärts",
+  "Avanti"
+ ],
+ "Frame size": [
+  "Taille des vignettes",
+  "Tamaño de fotograma",
+  "Bildgröße",
+  "Dimensione riquadri"
+ ],
+ "Frame {0}": [
+  "Vignette {0}",
+  "Fotograma {0}",
+  "Bild {0}",
+  "Riquadro {0}"
+ ],
+ "Frames Settings": [
+  "Réglages de Frames",
+  "Ajustes de Frames",
+  "Frames-Einstellungen",
+  "Impostazioni di Frames"
+ ],
+ "Frames project": [
+  "Projet Frames",
+  "Proyecto de Frames",
+  "Frames-Projekt",
+  "Progetto Frames"
+ ],
+ "General Moodboard": [
+  "Moodboard général",
+  "Moodboard general",
+  "Allgemeines Moodboard",
+  "Moodboard generale"
+ ],
+ "Graphic Inspiration": [
+  "Inspiration graphique",
+  "Inspiración gráfica",
+  "Grafische Inspiration",
+  "Ispirazione grafica"
+ ],
+ "Graphite": [
+  "Graphite",
+  "Grafito",
+  "Graphit",
+  "Grafite"
+ ],
+ "Green": [
+  "Vert",
+  "Verde",
+  "Grün",
+  "Verde"
+ ],
+ "Grey": [
+  "Gris",
+  "Gris",
+  "Grau",
+  "Grigio"
+ ],
+ "Group": [
+  "Grouper",
+  "Agrupar",
+  "Gruppieren",
+  "Raggruppa"
+ ],
+ "Hex": [
+  "Hexa",
+  "Hex",
+  "Hex",
+  "Hex"
+ ],
+ "Hide descriptions": [
+  "Masquer les descriptions",
+  "Ocultar descripciones",
+  "Beschreibungen ausblenden",
+  "Nascondi descrizioni"
+ ],
+ "Hide or Show Sidebar": [
+  "Masquer ou afficher la barre latérale",
+  "Ocultar o mostrar la barra lateral",
+  "Seitenleiste ein- oder ausblenden",
+  "Mostra o nascondi la barra laterale"
+ ],
+ "Hide the sidebar (Ctrl+Alt+S)": [
+  "Masquer la barre latérale (Ctrl+Alt+S)",
+  "Ocultar la barra lateral (Ctrl+Alt+S)",
+  "Seitenleiste ausblenden (Strg+Alt+S)",
+  "Nascondi la barra laterale (Ctrl+Alt+S)"
+ ],
+ "Images": [
+  "Images",
+  "Imágenes",
+  "Bilder",
+  "Immagini"
+ ],
+ "Images and videos": [
+  "Images et vidéos",
+  "Imágenes y vídeos",
+  "Bilder und Videos",
+  "Immagini e video"
+ ],
+ "Include images, text, sketches and soundtrack": [
+  "Inclure les images, textes, dessins et la bande-son",
+  "Incluir imágenes, texto, bocetos y banda sonora",
+  "Bilder, Texte, Skizzen und Tonspur einschließen",
+  "Includi immagini, testi, schizzi e colonna sonora"
+ ],
+ "Installed Fonts": [
+  "Polices installées",
+  "Fuentes instaladas",
+  "Installierte Schriften",
+  "Font installati"
+ ],
+ "Installed fonts can’t be listed here. Add a folder of fonts instead.": [
+  "Impossible de lister les polices installées. Ajoutez plutôt un dossier de polices.",
+  "No se pueden listar las fuentes instaladas. Añade una carpeta de fuentes.",
+  "Installierte Schriften können nicht aufgelistet werden. Füge stattdessen einen Schriftordner hinzu.",
+  "Impossibile elencare i font installati. Aggiungi invece una cartella di font."
+ ],
+ "Its sections, images and notes are removed. You can undo this until you quit.": [
+  "Ses sections, images et notes sont supprimées. Vous pouvez annuler jusqu’à la fermeture.",
+  "Se eliminan sus secciones, imágenes y notas. Puedes deshacerlo hasta que salgas.",
+  "Abschnitte, Bilder und Notizen werden entfernt. Bis zum Beenden kannst du dies widerrufen.",
+  "Sezioni, immagini e note vengono rimosse. Puoi annullare fino alla chiusura."
+ ],
+ "Keep fonts in full-width lines, one under another": [
+  "Garder les polices en lignes pleine largeur, les unes sous les autres",
+  "Mantener las fuentes en líneas a todo el ancho, una bajo otra",
+  "Schriften in Zeilen über die volle Breite untereinander halten",
+  "Tieni i font su righe a tutta larghezza, uno sotto l’altro"
+ ],
+ "Kind of section": [
+  "Type de section",
+  "Tipo de sección",
+  "Art des Abschnitts",
+  "Tipo di sezione"
+ ],
+ "Language": [
+  "Langue",
+  "Idioma",
+  "Sprache",
+  "Lingua"
+ ],
+ "Large": [
+  "Grand",
+  "Grande",
+  "Groß",
+  "Grande"
+ ],
+ "Lens": [
+  "Objectif",
+  "Objetivo",
+  "Objektiv",
+  "Obiettivo"
+ ],
+ "Light": [
+  "Clair",
+  "Claro",
+  "Hell",
+  "Chiaro"
+ ],
+ "Lighting References": [
+  "Références lumière",
+  "Referencias de iluminación",
+  "Lichtreferenzen",
+  "Riferimenti luce"
+ ],
+ "Line": [
+  "Trait",
+  "Línea",
+  "Linie",
+  "Linea"
+ ],
+ "Lines off": [
+  "Lignes désactivées",
+  "Líneas desactivadas",
+  "Zeilen aus",
+  "Righe disattivate"
+ ],
+ "Lines on": [
+  "Lignes activées",
+  "Líneas activadas",
+  "Zeilen ein",
+  "Righe attivate"
+ ],
+ "Load More": [
+  "Charger plus",
+  "Cargar más",
+  "Mehr laden",
+  "Carica altro"
+ ],
+ "Making the deck…": [
+  "Création du dossier…",
+  "Creando la presentación…",
+  "Pitch-Deck wird erstellt…",
+  "Creazione della presentazione…"
+ ],
+ "Making the video…": [
+  "Création de la vidéo…",
+  "Creando el vídeo…",
+  "Video wird erstellt…",
+  "Creazione del video…"
+ ],
+ "Manage Templates…": [
+  "Gérer les modèles…",
+  "Gestionar plantillas…",
+  "Vorlagen verwalten…",
+  "Gestisci modelli…"
+ ],
+ "Marker": [
+  "Feutre",
+  "Rotulador",
+  "Marker",
+  "Pennarello"
+ ],
+ "Match Windows": [
+  "Comme Windows",
+  "Igual que Windows",
+  "Wie Windows",
+  "Come Windows"
+ ],
+ "Medium": [
+  "Moyen",
+  "Mediano",
+  "Mittel",
+  "Medio"
+ ],
+ "Menu": [
+  "Menu",
+  "Menú",
+  "Menü",
+  "Menu"
+ ],
+ "Menu (File, Edit, View)": [
+  "Menu (Fichier, Modifier, Affichage)",
+  "Menú (Archivo, Editar, Ver)",
+  "Menü (Ablage, Bearbeiten, Darstellung)",
+  "Menu (File, Modifica, Vista)"
+ ],
+ "Moodboard": [
+  "Moodboard",
+  "Moodboard",
+  "Moodboard",
+  "Moodboard"
+ ],
+ "Moodboard Image (PNG)…": [
+  "Image du moodboard (PNG)…",
+  "Imagen del moodboard (PNG)…",
+  "Moodboard-Bild (PNG)…",
+  "Immagine moodboard (PNG)…"
+ ],
+ "Move Left": [
+  "Déplacer à gauche",
+  "Mover a la izquierda",
+  "Nach links bewegen",
+  "Sposta a sinistra"
+ ],
+ "Move Right": [
+  "Déplacer à droite",
+  "Mover a la derecha",
+  "Nach rechts bewegen",
+  "Sposta a destra"
+ ],
+ "Move To": [
+  "Déplacer vers",
+  "Mover a",
+  "Bewegen nach",
+  "Sposta in"
+ ],
+ "Move to": [
+  "Déplacer vers",
+  "Mover a",
+  "Bewegen nach",
+  "Sposta in"
+ ],
+ "Movement": [
+  "Mouvement",
+  "Movimiento",
+  "Bewegung",
+  "Movimento"
+ ],
+ "Mute": [
+  "Couper le son",
+  "Silenciar",
+  "Stumm",
+  "Disattiva audio"
+ ],
+ "My Templates": [
+  "Mes modèles",
+  "Mis plantillas",
+  "Meine Vorlagen",
+  "I miei modelli"
+ ],
+ "Name (optional)": [
+  "Nom (facultatif)",
+  "Nombre (opcional)",
+  "Name (optional)",
+  "Nome (facoltativo)"
+ ],
+ "New Project": [
+  "Nouveau projet",
+  "Nuevo proyecto",
+  "Neues Projekt",
+  "Nuovo progetto"
+ ],
+ "New Section": [
+  "Nouvelle section",
+  "Nueva sección",
+  "Neuer Abschnitt",
+  "Nuova sezione"
+ ],
+ "New Template": [
+  "Nouveau modèle",
+  "Nueva plantilla",
+  "Neue Vorlage",
+  "Nuovo modello"
+ ],
+ "New category": [
+  "Nouvelle catégorie",
+  "Nueva categoría",
+  "Neue Kategorie",
+  "Nuova categoria"
+ ],
+ "New colours go here": [
+  "Les nouvelles couleurs vont ici",
+  "Los colores nuevos van aquí",
+  "Neue Farben kommen hierher",
+  "I nuovi colori vanno qui"
+ ],
+ "New project from a template": [
+  "Nouveau projet à partir d’un modèle",
+  "Nuevo proyecto desde una plantilla",
+  "Neues Projekt aus Vorlage",
+  "Nuovo progetto da un modello"
+ ],
+ "New projects get the same sections and board settings, empty.": [
+  "Les nouveaux projets reprennent les mêmes sections et réglages, vides.",
+  "Los proyectos nuevos tendrán las mismas secciones y ajustes, vacíos.",
+  "Neue Projekte erhalten dieselben Abschnitte und Einstellungen, leer.",
+  "I nuovi progetti hanno le stesse sezioni e impostazioni, vuote."
+ ],
+ "New projects start as a copy of everything here.": [
+  "Les nouveaux projets commencent comme une copie complète.",
+  "Los proyectos nuevos empiezan como copia de todo esto.",
+  "Neue Projekte beginnen als Kopie von allem hier.",
+  "I nuovi progetti partono come copia di tutto."
+ ],
+ "New section": [
+  "Nouvelle section",
+  "Nueva sección",
+  "Neuer Abschnitt",
+  "Nuova sezione"
+ ],
+ "Next frame": [
+  "Vignette suivante",
+  "Fotograma siguiente",
+  "Nächstes Bild",
+  "Riquadro successivo"
+ ],
+ "No colour": [
+  "Aucune couleur",
+  "Sin color",
+  "Keine Farbe",
+  "Nessun colore"
+ ],
+ "No font files (TTF, OTF, TTC) were found in that folder.": [
+  "Aucun fichier de police (TTF, OTF, TTC) dans ce dossier.",
+  "No se encontraron fuentes (TTF, OTF, TTC) en esa carpeta.",
+  "Keine Schriftdateien (TTF, OTF, TTC) in diesem Ordner gefunden.",
+  "Nessun file di font (TTF, OTF, TTC) nella cartella."
+ ],
+ "No matches": [
+  "Aucun résultat",
+  "Sin resultados",
+  "Keine Treffer",
+  "Nessun risultato"
+ ],
+ "No picture was found on this pin yet. Try again once it has loaded.": [
+  "Aucune image trouvée sur cette épingle. Réessayez une fois la page chargée.",
+  "Aún no se encontró imagen en este pin. Inténtalo cuando haya cargado.",
+  "Noch kein Bild auf diesem Pin gefunden. Versuche es erneut, wenn er geladen ist.",
+  "Nessuna immagine trovata su questo pin. Riprova a caricamento terminato."
+ ],
+ "No picture was found to take colours from.": [
+  "Aucune image dont extraire des couleurs.",
+  "No se encontró ninguna imagen de la que tomar colores.",
+  "Kein Bild zum Übernehmen von Farben gefunden.",
+  "Nessuna immagine da cui prendere i colori."
+ ],
+ "No projects": [
+  "Aucun projet",
+  "No hay proyectos",
+  "Keine Projekte",
+  "Nessun progetto"
+ ],
+ "None yet. Make one here, or right-click a project and choose Save as Template.": [
+  "Aucun pour l’instant. Créez-en un ici, ou faites un clic droit sur un projet et choisissez Enregistrer comme modèle.",
+  "Aún no hay ninguna. Crea una aquí o haz clic derecho en un proyecto y elige Guardar como plantilla.",
+  "Noch keine. Erstelle hier eine oder klicke rechts auf ein Projekt und wähle „Als Vorlage sichern“.",
+  "Ancora nessuno. Creane uno qui, o fai clic destro su un progetto e scegli Salva come modello."
+ ],
+ "Not a font file.": [
+  "Ce n’est pas un fichier de police.",
+  "No es un archivo de fuente.",
+  "Keine Schriftdatei.",
+  "Non è un file di font."
+ ],
+ "Note": [
+  "Note",
+  "Nota",
+  "Notiz",
+  "Nota"
+ ],
+ "Nothing here": [
+  "Rien ici",
+  "No hay nada",
+  "Nichts vorhanden",
+  "Niente qui"
+ ],
+ "Nothing in that drop could be imported. Drop images or videos, or use the + on a picture in the browse panel.": [
+  "Rien n’a pu être importé. Déposez des images ou des vidéos, ou utilisez le + sur une image dans le panneau de navigation.",
+  "No se pudo importar nada. Suelta imágenes o vídeos, o usa el + sobre una imagen en el panel de navegación.",
+  "Nichts davon konnte importiert werden. Lege Bilder oder Videos ab oder nutze das + auf einem Bild in der Browser-Seitenleiste.",
+  "Impossibile importare. Rilascia immagini o video, o usa il + su un’immagine nel pannello di navigazione."
+ ],
+ "OK": [
+  "OK",
+  "Aceptar",
+  "OK",
+  "OK"
+ ],
+ "Open Project File…": [
+  "Ouvrir un fichier de projet…",
+  "Abrir archivo de proyecto…",
+  "Projektdatei öffnen…",
+  "Apri file di progetto…"
+ ],
+ "Open source page": [
+  "Ouvrir la page source",
+  "Abrir página de origen",
+  "Quellseite öffnen",
+  "Apri pagina di origine"
+ ],
+ "Opened “{0}”": [
+  "« {0} » ouvert",
+  "«{0}» abierto",
+  "„{0}“ geöffnet",
+  "«{0}» aperto"
+ ],
+ "Or add a blank frame below and sketch it.": [
+  "Ou ajoutez ci-dessous une vignette vierge et dessinez-la.",
+  "O añade abajo un fotograma en blanco y dibújalo.",
+  "Oder füge unten ein leeres Bild hinzu und zeichne es.",
+  "Oppure aggiungi qui sotto un riquadro vuoto e disegnalo."
+ ],
+ "Orange": [
+  "Orange",
+  "Naranja",
+  "Orange",
+  "Arancione"
+ ],
+ "Pages follow the order of your section tabs. Empty sections are left out.": [
+  "Les pages suivent l’ordre des onglets. Les sections vides sont ignorées.",
+  "Las páginas siguen el orden de las pestañas. Las secciones vacías se omiten.",
+  "Die Seiten folgen der Reihenfolge der Tabs. Leere Abschnitte werden ausgelassen.",
+  "Le pagine seguono l’ordine dei pannelli. Le sezioni vuote sono escluse."
+ ],
+ "Paste a channel link": [
+  "Collez le lien d’une chaîne",
+  "Pega el enlace de un canal",
+  "Kanal-Link einfügen",
+  "Incolla il link di un canale"
+ ],
+ "Paste a link like are.na/name/channel.": [
+  "Collez un lien du type are.na/nom/chaine.",
+  "Pega un enlace como are.na/nombre/canal.",
+  "Füge einen Link wie are.na/name/kanal ein.",
+  "Incolla un link come are.na/nome/canale."
+ ],
+ "Pause": [
+  "Pause",
+  "Pausa",
+  "Pause",
+  "Pausa"
+ ],
+ "Pen": [
+  "Stylo",
+  "Bolígrafo",
+  "Stift",
+  "Penna"
+ ],
+ "Pencil": [
+  "Crayon",
+  "Lápiz",
+  "Bleistift",
+  "Matita"
+ ],
+ "Personal access token": [
+  "Jeton d’accès personnel",
+  "Token de acceso personal",
+  "Persönliches Zugriffstoken",
+  "Token di accesso personale"
+ ],
+ "Pick a colour from anywhere on screen": [
+  "Prélever une couleur n’importe où à l’écran",
+  "Tomar un color de cualquier parte de la pantalla",
+  "Farbe von überall auf dem Bildschirm aufnehmen",
+  "Preleva un colore da qualsiasi punto dello schermo"
+ ],
+ "Pick a colour from the screen": [
+  "Prélever une couleur à l’écran",
+  "Tomar un color de la pantalla",
+  "Farbe vom Bildschirm aufnehmen",
+  "Preleva un colore dallo schermo"
+ ],
+ "Pink": [
+  "Rose",
+  "Rosa",
+  "Pink",
+  "Rosa"
+ ],
+ "Pitch Deck": [
+  "Dossier de présentation",
+  "Presentación",
+  "Pitch-Deck",
+  "Presentazione"
+ ],
+ "Pitch Deck…": [
+  "Dossier de présentation…",
+  "Presentación…",
+  "Pitch-Deck…",
+  "Presentazione…"
+ ],
+ "Play": [
+  "Lire",
+  "Reproducir",
+  "Abspielen",
+  "Riproduci"
+ ],
+ "Play animatic (Space)": [
+  "Lire l’animatique (Espace)",
+  "Reproducir animatic (Espacio)",
+  "Animatic abspielen (Leertaste)",
+  "Riproduci animatic (Spazio)"
+ ],
+ "Preparing frame {0} of {1}…": [
+  "Préparation de la vignette {0} sur {1}…",
+  "Preparando fotograma {0} de {1}…",
+  "Bild {0} von {1} wird vorbereitet…",
+  "Preparazione riquadro {0} di {1}…"
+ ],
+ "Present Storyboard": [
+  "Présenter le storyboard",
+  "Presentar storyboard",
+  "Storyboard präsentieren",
+  "Presenta storyboard"
+ ],
+ "Present and play animatic (Space)": [
+  "Présenter et lire l’animatique (Espace)",
+  "Presentar y reproducir animatic (Espacio)",
+  "Präsentieren und Animatic abspielen (Leertaste)",
+  "Presenta e riproduci animatic (Spazio)"
+ ],
+ "Present from Here": [
+  "Présenter à partir d’ici",
+  "Presentar desde aquí",
+  "Ab hier präsentieren",
+  "Presenta da qui"
+ ],
+ "Press Enter to use this text for every font": [
+  "Appuyez sur Entrée pour utiliser ce texte pour toutes les polices",
+  "Pulsa Intro para usar este texto en todas las fuentes",
+  "Eingabetaste drücken, um den Text für alle Schriften zu nutzen",
+  "Premi Invio per usare questo testo per tutti i font"
+ ],
+ "Previous frame": [
+  "Vignette précédente",
+  "Fotograma anterior",
+  "Vorheriges Bild",
+  "Riquadro precedente"
+ ],
+ "Project colour": [
+  "Couleur du projet",
+  "Color del proyecto",
+  "Projektfarbe",
+  "Colore del progetto"
+ ],
+ "Project saved": [
+  "Projet enregistré",
+  "Proyecto guardado",
+  "Projekt gesichert",
+  "Progetto salvato"
+ ],
+ "Projects": [
+  "Projets",
+  "Proyectos",
+  "Projekte",
+  "Progetti"
+ ],
+ "Purple": [
+  "Violet",
+  "Morado",
+  "Violett",
+  "Viola"
+ ],
+ "Read access is enough. The token is stored encrypted on this computer.": [
+  "Un accès en lecture suffit. Le jeton est chiffré sur cet ordinateur.",
+  "Basta con acceso de lectura. El token se guarda cifrado en este equipo.",
+  "Lesezugriff genügt. Das Token wird verschlüsselt auf diesem Computer gespeichert.",
+  "Basta l’accesso in lettura. Il token è salvato cifrato su questo computer."
+ ],
+ "Recover": [
+  "Récupérer",
+  "Recuperar",
+  "Wiederherstellen",
+  "Recupera"
+ ],
+ "Recover from Automatic Backups…": [
+  "Récupérer depuis les sauvegardes automatiques…",
+  "Recuperar de las copias automáticas…",
+  "Aus automatischen Sicherungen wiederherstellen…",
+  "Recupera dai backup automatici…"
+ ],
+ "Red": [
+  "Rouge",
+  "Rojo",
+  "Rot",
+  "Rosso"
+ ],
+ "Redo": [
+  "Rétablir",
+  "Rehacer",
+  "Wiederholen",
+  "Ripristina"
+ ],
+ "Reload": [
+  "Recharger",
+  "Recargar",
+  "Neu laden",
+  "Ricarica"
+ ],
+ "Remove": [
+  "Retirer",
+  "Quitar",
+  "Entfernen",
+  "Rimuovi"
+ ],
+ "Remove Frame": [
+  "Supprimer la vignette",
+  "Quitar fotograma",
+  "Bild entfernen",
+  "Rimuovi riquadro"
+ ],
+ "Remove Scene Heading": [
+  "Supprimer le titre de scène",
+  "Quitar título de escena",
+  "Szenentitel entfernen",
+  "Rimuovi titolo scena"
+ ],
+ "Remove Soundtrack": [
+  "Retirer la bande-son",
+  "Quitar banda sonora",
+  "Tonspur entfernen",
+  "Rimuovi colonna sonora"
+ ],
+ "Remove category": [
+  "Supprimer la catégorie",
+  "Quitar categoría",
+  "Kategorie entfernen",
+  "Rimuovi categoria"
+ ],
+ "Remove frame": [
+  "Supprimer la vignette",
+  "Quitar fotograma",
+  "Bild entfernen",
+  "Rimuovi riquadro"
+ ],
+ "Remove from favourites": [
+  "Retirer des favoris",
+  "Quitar de favoritos",
+  "Aus Favoriten entfernen",
+  "Rimuovi dai preferiti"
+ ],
+ "Remove section": [
+  "Retirer la section",
+  "Quitar sección",
+  "Abschnitt entfernen",
+  "Rimuovi sezione"
+ ],
+ "Remove this scene heading": [
+  "Supprimer ce titre de scène",
+  "Quitar este título de escena",
+  "Diesen Szenentitel entfernen",
+  "Rimuovi questo titolo di scena"
+ ],
+ "Remove {0} from favourites": [
+  "Retirer {0} des favoris",
+  "Quitar {0} de favoritos",
+  "{0} aus Favoriten entfernen",
+  "Rimuovi {0} dai preferiti"
+ ],
+ "Rename": [
+  "Renommer",
+  "Renombrar",
+  "Umbenennen",
+  "Rinomina"
+ ],
+ "Replace Soundtrack…": [
+  "Remplacer la bande-son…",
+  "Sustituir banda sonora…",
+  "Tonspur ersetzen…",
+  "Sostituisci colonna sonora…"
+ ],
+ "Replace…": [
+  "Remplacer…",
+  "Sustituir…",
+  "Ersetzen…",
+  "Sostituisci…"
+ ],
+ "Reset": [
+  "Réinitialiser",
+  "Restablecer",
+  "Zurücksetzen",
+  "Reimposta"
+ ],
+ "Restore width": [
+  "Rétablir la largeur",
+  "Restaurar anchura",
+  "Breite wiederherstellen",
+  "Ripristina larghezza"
+ ],
+ "Rotate": [
+  "Pivoter",
+  "Girar",
+  "Drehen",
+  "Ruota"
+ ],
+ "Sample text": [
+  "Texte d’exemple",
+  "Texto de muestra",
+  "Beispieltext",
+  "Testo di esempio"
+ ],
+ "Save": [
+  "Enregistrer",
+  "Guardar",
+  "Sichern",
+  "Salva"
+ ],
+ "Save Project as Template…": [
+  "Enregistrer le projet comme modèle…",
+  "Guardar proyecto como plantilla…",
+  "Projekt als Vorlage sichern…",
+  "Salva progetto come modello…"
+ ],
+ "Save as Template": [
+  "Enregistrer comme modèle",
+  "Guardar como plantilla",
+  "Als Vorlage sichern",
+  "Salva come modello"
+ ],
+ "Save as Template…": [
+  "Enregistrer comme modèle…",
+  "Guardar como plantilla…",
+  "Als Vorlage sichern…",
+  "Salva come modello…"
+ ],
+ "Scene name": [
+  "Nom de la scène",
+  "Nombre de la escena",
+  "Name der Szene",
+  "Nome della scena"
+ ],
+ "Search": [
+  "Rechercher",
+  "Buscar",
+  "Suchen",
+  "Cerca"
+ ],
+ "Search or enter an address": [
+  "Rechercher ou saisir une adresse",
+  "Busca o escribe una dirección",
+  "Suchen oder Adresse eingeben",
+  "Cerca o inserisci un indirizzo"
+ ],
+ "Search tags, descriptions, text, sources…": [
+  "Rechercher mots-clés, descriptions, textes, sources…",
+  "Buscar etiquetas, descripciones, textos, fuentes…",
+  "Schlagwörter, Beschreibungen, Texte, Quellen suchen…",
+  "Cerca tag, descrizioni, testi, fonti…"
+ ],
+ "Seconds on screen": [
+  "Secondes à l’écran",
+  "Segundos en pantalla",
+  "Sekunden im Bild",
+  "Secondi a schermo"
+ ],
+ "Section": [
+  "Section",
+  "Sección",
+  "Abschnitt",
+  "Sezione"
+ ],
+ "Section name": [
+  "Nom de la section",
+  "Nombre de la sección",
+  "Name des Abschnitts",
+  "Nome della sezione"
+ ],
+ "Sections are always listed under the open project in the sidebar.": [
+  "Les sections sont toujours listées sous le projet ouvert dans la barre latérale.",
+  "Las secciones siempre aparecen bajo el proyecto abierto en la barra lateral.",
+  "Abschnitte werden in der Seitenleiste immer unter dem geöffneten Projekt angezeigt.",
+  "Le sezioni sono sempre elencate sotto il progetto aperto nella barra laterale."
+ ],
+ "Send to Back": [
+  "Mettre à l’arrière-plan",
+  "Enviar al fondo",
+  "Ganz nach hinten",
+  "Porta in secondo piano"
+ ],
+ "Settings": [
+  "Réglages",
+  "Ajustes",
+  "Einstellungen",
+  "Impostazioni"
+ ],
+ "Settings…": [
+  "Réglages…",
+  "Ajustes…",
+  "Einstellungen…",
+  "Impostazioni…"
+ ],
+ "Shot Details": [
+  "Détails du plan",
+  "Detalles del plano",
+  "Einstellungsdetails",
+  "Dettagli inquadratura"
+ ],
+ "Shot Details…": [
+  "Détails du plan…",
+  "Detalles del plano…",
+  "Einstellungsdetails…",
+  "Dettagli inquadratura…"
+ ],
+ "Shot List (CSV)…": [
+  "Liste des plans (CSV)…",
+  "Lista de planos (CSV)…",
+  "Einstellungsliste (CSV)…",
+  "Lista inquadrature (CSV)…"
+ ],
+ "Shot details": [
+  "Détails du plan",
+  "Detalles del plano",
+  "Einstellungsdetails",
+  "Dettagli inquadratura"
+ ],
+ "Shot size": [
+  "Valeur de plan",
+  "Tamaño de plano",
+  "Einstellungsgröße",
+  "Campo"
+ ],
+ "Show Whole Image": [
+  "Afficher l’image entière",
+  "Mostrar imagen completa",
+  "Ganzes Bild zeigen",
+  "Mostra immagine intera"
+ ],
+ "Show descriptions": [
+  "Afficher les descriptions",
+  "Mostrar descripciones",
+  "Beschreibungen einblenden",
+  "Mostra descrizioni"
+ ],
+ "Show or Hide Browser": [
+  "Afficher ou masquer le navigateur",
+  "Mostrar u ocultar el navegador",
+  "Browser ein- oder ausblenden",
+  "Mostra o nascondi il browser"
+ ],
+ "Show section tabs above the board": [
+  "Afficher les onglets de section au-dessus du tableau",
+  "Mostrar pestañas de sección sobre el tablero",
+  "Abschnitts-Tabs über dem Board zeigen",
+  "Mostra i pannelli delle sezioni sopra la tavola"
+ ],
+ "Show the sidebar (Ctrl+Alt+S)": [
+  "Afficher la barre latérale (Ctrl+Alt+S)",
+  "Mostrar la barra lateral (Ctrl+Alt+S)",
+  "Seitenleiste einblenden (Strg+Alt+S)",
+  "Mostra la barra laterale (Ctrl+Alt+S)"
+ ],
+ "Shown behind the sidebar and around the workspace, never inside it.": [
+  "Affichée derrière la barre latérale et autour de l’espace de travail, jamais à l’intérieur.",
+  "Se muestra tras la barra lateral y alrededor del área de trabajo, nunca dentro.",
+  "Wird hinter der Seitenleiste und um den Arbeitsbereich gezeigt, nie darin.",
+  "Mostrata dietro la barra laterale e attorno all’area di lavoro, mai al suo interno."
+ ],
+ "Size of the sample text": [
+  "Taille du texte d’exemple",
+  "Tamaño del texto de muestra",
+  "Größe des Beispieltexts",
+  "Dimensione del testo di esempio"
+ ],
+ "Sketch & Annotate…": [
+  "Dessiner et annoter…",
+  "Dibujar y anotar…",
+  "Skizzieren & anmerken…",
+  "Disegna e annota…"
+ ],
+ "Sketch and annotate": [
+  "Dessiner et annoter",
+  "Dibujar y anotar",
+  "Skizzieren und anmerken",
+  "Disegna e annota"
+ ],
+ "Sketch on the board": [
+  "Dessiner sur le tableau",
+  "Dibujar en el tablero",
+  "Auf dem Board skizzieren",
+  "Disegna sulla tavola"
+ ],
+ "Small": [
+  "Petit",
+  "Pequeño",
+  "Klein",
+  "Piccolo"
+ ],
+ "Start a Scene Here": [
+  "Commencer une scène ici",
+  "Empezar una escena aquí",
+  "Hier eine Szene beginnen",
+  "Inizia una scena qui"
+ ],
+ "Storyboard": [
+  "Storyboard",
+  "Storyboard",
+  "Storyboard",
+  "Storyboard"
+ ],
+ "Storyboard PDF…": [
+  "Storyboard en PDF…",
+  "Storyboard en PDF…",
+  "Storyboard als PDF…",
+  "Storyboard PDF…"
+ ],
+ "Straighten": [
+  "Redresser",
+  "Enderezar",
+  "Gerade ausrichten",
+  "Raddrizza"
+ ],
+ "Subtitle on the cover": [
+  "Sous-titre en couverture",
+  "Subtítulo en la portada",
+  "Untertitel auf dem Deckblatt",
+  "Sottotitolo in copertina"
+ ],
+ "System": [
+  "Système",
+  "Sistema",
+  "System",
+  "Sistema"
+ ],
+ "Tags, separated by commas": [
+  "Mots-clés, séparés par des virgules",
+  "Etiquetas, separadas por comas",
+  "Schlagwörter, durch Kommas getrennt",
+  "Tag, separati da virgole"
+ ],
+ "Take the colours of a picture": [
+  "Prélever les couleurs d’une image",
+  "Tomar los colores de una imagen",
+  "Farben aus einem Bild übernehmen",
+  "Prendi i colori da un’immagine"
+ ],
+ "Template name": [
+  "Nom du modèle",
+  "Nombre de la plantilla",
+  "Name der Vorlage",
+  "Nome del modello"
+ ],
+ "Text Size": [
+  "Taille du texte",
+  "Tamaño del texto",
+  "Textgröße",
+  "Dimensione testo"
+ ],
+ "Text and colour chips can only go on moodboards, so they stayed here.": [
+  "Les textes et pastilles de couleur ne vont que sur les moodboards ; ils sont restés ici.",
+  "El texto y las muestras de color solo van en moodboards, así que se quedaron aquí.",
+  "Texte und Farbfelder gehen nur auf Moodboards und sind daher hier geblieben.",
+  "Testi e campioni di colore vanno solo sui moodboard, quindi sono rimasti qui."
+ ],
+ "Text colour": [
+  "Couleur du texte",
+  "Color del texto",
+  "Textfarbe",
+  "Colore del testo"
+ ],
+ "That channel wasn’t found, or it’s private.": [
+  "Chaîne introuvable ou privée.",
+  "No se encontró el canal o es privado.",
+  "Dieser Kanal wurde nicht gefunden oder ist privat.",
+  "Canale non trovato o privato."
+ ],
+ "That file can’t be read as a picture.": [
+  "Ce fichier ne peut pas être lu comme une image.",
+  "Ese archivo no se puede leer como imagen.",
+  "Diese Datei kann nicht als Bild gelesen werden.",
+  "Il file non può essere letto come immagine."
+ ],
+ "That file couldn’t be used as a picture.": [
+  "Ce fichier n’a pas pu servir d’image.",
+  "Ese archivo no se pudo usar como imagen.",
+  "Diese Datei konnte nicht als Bild verwendet werden.",
+  "Impossibile usare il file come immagine."
+ ],
+ "That file isn’t a readable Frames project.": [
+  "Ce fichier n’est pas un projet Frames lisible.",
+  "Ese archivo no es un proyecto de Frames legible.",
+  "Diese Datei ist kein lesbares Frames-Projekt.",
+  "Il file non è un progetto Frames leggibile."
+ ],
+ "That kind of file can’t be imported.": [
+  "Ce type de fichier ne peut pas être importé.",
+  "Ese tipo de archivo no se puede importar.",
+  "Diese Dateiart kann nicht importiert werden.",
+  "Questo tipo di file non può essere importato."
+ ],
+ "That one can’t be added from here.": [
+  "Impossible d’ajouter cet élément d’ici.",
+  "Eso no se puede añadir desde aquí.",
+  "Das kann von hier nicht hinzugefügt werden.",
+  "Non è possibile aggiungerlo da qui."
+ ],
+ "That video can’t be played here. Try MP4 or MOV (H.264).": [
+  "Cette vidéo ne peut pas être lue. Essayez MP4 ou MOV (H.264).",
+  "Ese vídeo no se puede reproducir. Prueba MP4 o MOV (H.264).",
+  "Dieses Video kann hier nicht abgespielt werden. Versuche MP4 oder MOV (H.264).",
+  "Il video non può essere riprodotto. Prova MP4 o MOV (H.264)."
+ ],
+ "That video has no picture.": [
+  "Cette vidéo n’a pas d’image.",
+  "Ese vídeo no tiene imagen.",
+  "Dieses Video enthält kein Bild.",
+  "Il video non ha immagini."
+ ],
+ "The colour picker is not available here.": [
+  "La pipette n’est pas disponible ici.",
+  "El cuentagotas no está disponible aquí.",
+  "Die Pipette ist hier nicht verfügbar.",
+  "Il contagocce non è disponibile qui."
+ ],
+ "The export couldn’t be created.": [
+  "L’export n’a pas pu être créé.",
+  "No se pudo crear la exportación.",
+  "Der Export konnte nicht erstellt werden.",
+  "Impossibile creare l’esportazione."
+ ],
+ "The first backup is made at your next change.": [
+  "La première sauvegarde sera faite à votre prochaine modification.",
+  "La primera copia se hará con tu próximo cambio.",
+  "Die erste Sicherung erfolgt bei deiner nächsten Änderung.",
+  "Il primo backup verrà creato alla prossima modifica."
+ ],
+ "The folder has {0} fonts. The first 200 were added.": [
+  "Le dossier contient {0} polices. Les 200 premières ont été ajoutées.",
+  "La carpeta tiene {0} fuentes. Se añadieron las primeras 200.",
+  "Der Ordner enthält {0} Schriften. Die ersten 200 wurden hinzugefügt.",
+  "La cartella contiene {0} font. Sono stati aggiunti i primi 200."
+ ],
+ "The soundtrack file name is not valid.": [
+  "Le nom du fichier de la bande-son n’est pas valide.",
+  "El nombre del archivo de la banda sonora no es válido.",
+  "Der Dateiname der Tonspur ist ungültig.",
+  "Il nome del file della colonna sonora non è valido."
+ ],
+ "The video could not be made.\n{0}": [
+  "La vidéo n’a pas pu être créée.\n{0}",
+  "No se pudo crear el vídeo.\n{0}",
+  "Das Video konnte nicht erstellt werden.\n{0}",
+  "Impossibile creare il video.\n{0}"
+ ],
+ "The video encoder could not start: {0}": [
+  "L’encodeur vidéo n’a pas pu démarrer : {0}",
+  "No se pudo iniciar el codificador de vídeo: {0}",
+  "Der Videoencoder konnte nicht starten: {0}",
+  "Impossibile avviare il codificatore video: {0}"
+ ],
+ "Theme": [
+  "Thème",
+  "Tema",
+  "Erscheinungsbild",
+  "Tema"
+ ],
+ "There are no frames to export.": [
+  "Aucune vignette à exporter.",
+  "No hay fotogramas que exportar.",
+  "Es gibt keine Bilder zum Exportieren.",
+  "Non ci sono riquadri da esportare."
+ ],
+ "Thickness": [
+  "Épaisseur",
+  "Grosor",
+  "Strichstärke",
+  "Spessore"
+ ],
+ "This computer can’t keep the token safely.": [
+  "Cet ordinateur ne peut pas conserver le jeton de façon sûre.",
+  "Este equipo no puede guardar el token de forma segura.",
+  "Dieser Computer kann das Token nicht sicher speichern.",
+  "Questo computer non può conservare il token in modo sicuro."
+ ],
+ "This file’s colours couldn’t be read.": [
+  "Les couleurs de ce fichier n’ont pas pu être lues.",
+  "No se pudieron leer los colores de este archivo.",
+  "Die Farben dieser Datei konnten nicht gelesen werden.",
+  "Impossibile leggere i colori di questo file."
+ ],
+ "Those files couldn’t be read as fonts.": [
+  "Ces fichiers n’ont pas pu être lus comme des polices.",
+  "Esos archivos no se pudieron leer como fuentes.",
+  "Diese Dateien konnten nicht als Schriften gelesen werden.",
+  "Impossibile leggere quei file come font."
+ ],
+ "Tidy Up": [
+  "Ranger",
+  "Ordenar",
+  "Aufräumen",
+  "Riordina"
+ ],
+ "Tidy up (selection, or everything)": [
+  "Ranger (la sélection, ou tout)",
+  "Ordenar (la selección o todo)",
+  "Aufräumen (Auswahl oder alles)",
+  "Riordina (selezione o tutto)"
+ ],
+ "Try Again": [
+  "Réessayer",
+  "Reintentar",
+  "Erneut versuchen",
+  "Riprova"
+ ],
+ "Type a website address, such as cosmos.so.": [
+  "Saisissez l’adresse d’un site, par exemple cosmos.so.",
+  "Escribe la dirección de un sitio, por ejemplo cosmos.so.",
+  "Gib eine Website-Adresse ein, z. B. cosmos.so.",
+  "Scrivi l’indirizzo di un sito, per esempio cosmos.so."
+ ],
+ "Typography": [
+  "Typographie",
+  "Tipografía",
+  "Typografie",
+  "Tipografia"
+ ],
+ "Undo": [
+  "Annuler",
+  "Deshacer",
+  "Widerrufen",
+  "Annulla"
+ ],
+ "Ungroup": [
+  "Dégrouper",
+  "Desagrupar",
+  "Gruppierung aufheben",
+  "Separa"
+ ],
+ "Unmute": [
+  "Rétablir le son",
+  "Activar sonido",
+  "Ton einschalten",
+  "Riattiva audio"
+ ],
+ "Untitled": [
+  "Sans titre",
+  "Sin título",
+  "Ohne Titel",
+  "Senza titolo"
+ ],
+ "Use a folder, font files, or the fonts installed on this PC.": [
+  "Utilisez un dossier, des fichiers ou les polices installées sur ce PC.",
+  "Usa una carpeta, archivos o las fuentes instaladas en este PC.",
+  "Nutze einen Ordner, Schriftdateien oder die auf diesem PC installierten Schriften.",
+  "Usa una cartella, file di font o i font installati su questo PC."
+ ],
+ "View": [
+  "Affichage",
+  "Ver",
+  "Darstellung",
+  "Vista"
+ ],
+ "Visual References": [
+  "Références visuelles",
+  "Referencias visuales",
+  "Visuelle Referenzen",
+  "Riferimenti visivi"
+ ],
+ "Web": [
+  "Web",
+  "Web",
+  "Web",
+  "Web"
+ ],
+ "Website": [
+  "Site web",
+  "Sitio web",
+  "Website",
+  "Sito web"
+ ],
+ "Website address": [
+  "Adresse du site web",
+  "Dirección del sitio web",
+  "Website-Adresse",
+  "Indirizzo del sito web"
+ ],
+ "White": [
+  "Blanc",
+  "Blanco",
+  "Weiß",
+  "Bianco"
+ ],
+ "Workspace": [
+  "Espace de travail",
+  "Área de trabajo",
+  "Arbeitsbereich",
+  "Area di lavoro"
+ ],
+ "Write something": [
+  "Écrivez quelque chose",
+  "Escribe algo",
+  "Schreib etwas",
+  "Scrivi qualcosa"
+ ],
+ "Yellow": [
+  "Jaune",
+  "Amarillo",
+  "Gelb",
+  "Giallo"
+ ],
+ "Zoom in": [
+  "Zoom avant",
+  "Acercar",
+  "Vergrößern",
+  "Ingrandisci"
+ ],
+ "Zoom out": [
+  "Zoom arrière",
+  "Alejar",
+  "Verkleinern",
+  "Riduci"
+ ],
+ "{0} (right-click to replace)": [
+  "{0} (clic droit pour remplacer)",
+  "{0} (clic derecho para sustituir)",
+  "{0} (Rechtsklick zum Ersetzen)",
+  "{0} (clic destro per sostituire)"
+ ],
+ "{0} chosen": [
+  "Sélection : {0}",
+  "Elegidas: {0}",
+  "{0} ausgewählt",
+  "Scelti: {0}"
+ ],
+ "{0} copied": [
+  "{0} copié",
+  "{0} copiado",
+  "{0} kopiert",
+  "{0} copiato"
+ ],
+ "{0} copied and added to “{1}”": [
+  "{0} copié et ajouté à « {1} »",
+  "{0} copiado y añadido a «{1}»",
+  "{0} kopiert und zu „{1}“ hinzugefügt",
+  "{0} copiato e aggiunto a «{1}»"
+ ],
+ "{0} home": [
+  "Accueil {0}",
+  "Inicio de {0}",
+  "{0}-Startseite",
+  "Home di {0}"
+ ],
+ "{0} items couldn’t be imported. {1}": [
+  "{0} éléments n’ont pas pu être importés. {1}",
+  "No se pudieron importar {0} elementos. {1}",
+  "{0} Objekte konnten nicht importiert werden. {1}",
+  "Impossibile importare {0} elementi. {1}"
+ ],
+ "{0} shot": [
+  "{0} plan",
+  "{0} plano",
+  "{0} Einstellung",
+  "{0} inquadratura"
+ ],
+ "{0} shots": [
+  "{0} plans",
+  "{0} planos",
+  "{0} Einstellungen",
+  "{0} inquadrature"
+ ],
+ "{0} suggestions": [
+  "Suggestions : {0}",
+  "Sugerencias: {0}",
+  "Vorschläge: {0}",
+  "Suggerimenti: {0}"
+ ],
+ "Are.na's request limit was reached. Wait a minute and try again.": [
+  "La limite de requêtes d’Are.na est atteinte. Patientez une minute et réessayez.",
+  "Se alcanzó el límite de solicitudes de Are.na. Espera un minuto y vuelve a intentarlo.",
+  "Das Anfragelimit von Are.na ist erreicht. Warte eine Minute und versuche es erneut.",
+  "Limite di richieste di Are.na raggiunto. Attendi un minuto e riprova."
+ ],
+ "Each is your library as it was before that day's first change. Recovering adds a copy; nothing is replaced.": [
+  "Chacune correspond à votre bibliothèque avant la première modification du jour. La récupération ajoute une copie ; rien n’est remplacé.",
+  "Cada una es tu biblioteca antes del primer cambio de ese día. Al recuperar se añade una copia; no se sustituye nada.",
+  "Jede zeigt deine Mediathek vor der ersten Änderung des Tages. Beim Wiederherstellen wird eine Kopie hinzugefügt; nichts wird ersetzt.",
+  "Ognuno è la libreria com’era prima della prima modifica del giorno. Il recupero aggiunge una copia; nulla viene sostituito."
+ ],
+ "That channel wasn't found, or it's private.": [
+  "Chaîne introuvable ou privée.",
+  "No se encontró el canal o es privado.",
+  "Dieser Kanal wurde nicht gefunden oder ist privat.",
+  "Canale non trovato o privato."
+ ],
+ "That file couldn't be used as a picture.": [
+  "Ce fichier n’a pas pu servir d’image.",
+  "Ese archivo no se pudo usar como imagen.",
+  "Diese Datei konnte nicht als Bild verwendet werden.",
+  "Impossibile usare il file come immagine."
+ ],
+ "The export couldn't be created.": [
+  "L’export n’a pas pu être créé.",
+  "No se pudo crear la exportación.",
+  "Der Export konnte nicht erstellt werden.",
+  "Impossibile creare l’esportazione."
+ ],
+ "Those files couldn't be read as fonts.": [
+  "Ces fichiers n’ont pas pu être lus comme des polices.",
+  "Esos archivos no se pudieron leer como fuentes.",
+  "Diese Dateien konnten nicht als Schriften gelesen werden.",
+  "Impossibile leggere quei file come font."
+ ],
+ "Close panel (⇧⌘A)": [
+  "Fermer le panneau (⇧⌘A)",
+  "Cerrar panel (⇧⌘A)",
+  "Seitenleiste schließen (⇧⌘A)",
+  "Chiudi pannello (⇧⌘A)"
+ ],
+ "Export as image (⌘E)": [
+  "Exporter en image (⌘E)",
+  "Exportar como imagen (⌘E)",
+  "Als Bild exportieren (⌘E)",
+  "Esporta come immagine (⌘E)"
+ ],
+ "Hide the sidebar (⌃⌘S)": [
+  "Masquer la barre latérale (⌃⌘S)",
+  "Ocultar la barra lateral (⌃⌘S)",
+  "Seitenleiste ausblenden (⌃⌘S)",
+  "Nascondi la barra laterale (⌃⌘S)"
+ ],
+ "Show the sidebar (⌃⌘S)": [
+  "Afficher la barre latérale (⌃⌘S)",
+  "Mostrar la barra lateral (⌃⌘S)",
+  "Seitenleiste einblenden (⌃⌘S)",
+  "Mostra la barra laterale (⌃⌘S)"
+ ],
+ "Browse websites for references (⇧⌘A)": [
+  "Chercher des références sur le web (⇧⌘A)",
+  "Buscar referencias en la web (⇧⌘A)",
+  "Websites nach Referenzen durchsuchen (⇧⌘A)",
+  "Cerca riferimenti nei siti web (⇧⌘A)"
+ ],
+ "Group  ⌘G": [
+  "Grouper  ⌘G",
+  "Agrupar  ⌘G",
+  "Gruppieren  ⌘G",
+  "Raggruppa  ⌘G"
+ ],
+ "Ungroup  ⇧⌘G": [
+  "Dégrouper  ⇧⌘G",
+  "Desagrupar  ⇧⌘G",
+  "Gruppierung aufheben  ⇧⌘G",
+  "Separa  ⇧⌘G"
+ ],
+ "Match macOS": [
+  "Comme macOS",
+  "Igual que macOS",
+  "Wie macOS",
+  "Come macOS"
+ ],
+ "Quit and reopen Frames to change the language.": [
+  "Quittez puis rouvrez Frames pour changer de langue.",
+  "Cierra y vuelve a abrir Frames para cambiar el idioma.",
+  "Beende Frames und öffne es erneut, um die Sprache zu ändern.",
+  "Chiudi e riapri Frames per cambiare lingua."
+ ],
+ "Send Project with AirDrop…": [
+  "Envoyer le projet avec AirDrop…",
+  "Enviar el proyecto con AirDrop…",
+  "Projekt mit AirDrop senden…",
+  "Invia il progetto con AirDrop…"
+ ],
+ "Send with AirDrop…": [
+  "Envoyer avec AirDrop…",
+  "Enviar con AirDrop…",
+  "Mit AirDrop senden…",
+  "Invia con AirDrop…"
+ ],
+ "Press Return to use this text for every font": [
+  "Appuyez sur Retour pour utiliser ce texte pour toutes les polices",
+  "Pulsa Retorno para usar este texto en todas las fuentes",
+  "Zeilenschalter drücken, um den Text für alle Schriften zu nutzen",
+  "Premi A capo per usare questo testo per tutti i font"
+ ],
+ "Read access is enough. The token is stored in your Mac's Keychain.": [
+  "Un accès en lecture suffit. Le jeton est conservé dans le trousseau de votre Mac.",
+  "Basta con acceso de lectura. El token se guarda en el llavero de tu Mac.",
+  "Lesezugriff genügt. Das Token wird im Schlüsselbund deines Mac gespeichert.",
+  "Basta l’accesso in lettura. Il token è salvato nel portachiavi del Mac."
+ ],
+ "Connected, but the token couldn't be saved to your Keychain.": [
+  "Connecté, mais le jeton n’a pas pu être enregistré dans le trousseau.",
+  "Conectado, pero no se pudo guardar el token en el llavero.",
+  "Verbunden, aber das Token konnte nicht im Schlüsselbund gespeichert werden.",
+  "Collegato, ma non è stato possibile salvare il token nel portachiavi."
+ ],
+ "AirDrop isn't available. The project file is shown in the Finder so you can send it another way.": [
+  "AirDrop n’est pas disponible. Le fichier du projet est affiché dans le Finder pour l’envoyer autrement.",
+  "AirDrop no está disponible. El archivo del proyecto se muestra en el Finder para enviarlo de otra forma.",
+  "AirDrop ist nicht verfügbar. Die Projektdatei wird im Finder angezeigt, damit du sie anders senden kannst.",
+  "AirDrop non è disponibile. Il file del progetto è mostrato nel Finder per inviarlo in altro modo."
+ ],
+ "The video couldn't be exported: {0}": [
+  "La vidéo n’a pas pu être exportée : {0}",
+  "No se pudo exportar el vídeo: {0}",
+  "Das Video konnte nicht exportiert werden: {0}",
+  "Impossibile esportare il video: {0}"
+ ],
+ "Exporting video…": [
+  "Exportation de la vidéo…",
+  "Exportando vídeo…",
+  "Video wird exportiert…",
+  "Esportazione video…"
+ ],
+ "Preparing project…": [
+  "Préparation du projet…",
+  "Preparando proyecto…",
+  "Projekt wird vorbereitet…",
+  "Preparazione progetto…"
+ ],
+ "Title": [
+  "Titre",
+  "Título",
+  "Titel",
+  "Titolo"
+ ],
+ "Author": [
+  "Auteur",
+  "Autor",
+  "Urheber",
+  "Autore"
+ ],
+ "Source": [
+  "Source",
+  "Fuente",
+  "Quelle",
+  "Fonte"
+ ],
+ "Name": [
+  "Nom",
+  "Nombre",
+  "Name",
+  "Nome"
+ ],
+ "Description": [
+  "Description",
+  "Descripción",
+  "Beschreibung",
+  "Descrizione"
+ ],
+ "Aspect ratio": [
+  "Format",
+  "Proporción",
+  "Seitenverhältnis",
+  "Proporzioni"
+ ],
+ "Choose a folder of fonts. Fonts in the folders inside it are included.": [
+  "Choisissez un dossier de polices. Les sous-dossiers sont inclus.",
+  "Elige una carpeta de fuentes. Se incluyen las de sus subcarpetas.",
+  "Wähle einen Schriftordner. Schriften in Unterordnern werden einbezogen.",
+  "Scegli una cartella di font. Sono inclusi quelli nelle sottocartelle."
+ ],
+ "The folder has {0} fonts. The first {1} were added.": [
+  "Le dossier contient {0} polices. Les {1} premières ont été ajoutées.",
+  "La carpeta tiene {0} fuentes. Se añadieron las primeras {1}.",
+  "Der Ordner enthält {0} Schriften. Die ersten {1} wurden hinzugefügt.",
+  "La cartella contiene {0} font. Sono stati aggiunti i primi {1}."
+ ],
+ "One item": [
+  "Un élément",
+  "Un elemento",
+  "Ein Objekt",
+  "Un elemento"
+ ],
+ "{0} items": [
+  "{0} éléments",
+  "{0} elementos",
+  "{0} Objekte",
+  "{0} elementi"
+ ],
+ "{0} couldn't be imported. Use an image, or a MOV, MP4 or M4V video.": [
+  "Échec de l’importation ({0}). Utilisez une image ou une vidéo MOV, MP4 ou M4V.",
+  "No se pudo importar ({0}). Usa una imagen o un vídeo MOV, MP4 o M4V.",
+  "Import fehlgeschlagen ({0}). Verwende ein Bild oder ein MOV-, MP4- oder M4V-Video.",
+  "Importazione non riuscita ({0}). Usa un’immagine o un video MOV, MP4 o M4V."
+ ],
+ "Details are in import-log.txt in the Frames library folder.": [
+  "Détails dans import-log.txt, dans le dossier de la bibliothèque Frames.",
+  "Hay detalles en import-log.txt, en la carpeta de la biblioteca de Frames.",
+  "Details stehen in import-log.txt im Ordner der Frames-Bibliothek.",
+  "I dettagli sono in import-log.txt, nella cartella della libreria di Frames."
+ ],
+ " (file not found)": [
+  " (fichier introuvable)",
+  " (archivo no encontrado)",
+  " (Datei nicht gefunden)",
+  " (file non trovato)"
+ ],
+ "Your library could not be read. A copy was saved as {0} in {1}.": [
+  "Votre bibliothèque est illisible. Une copie a été enregistrée sous {0} dans {1}.",
+  "No se pudo leer tu biblioteca. Se guardó una copia como {0} en {1}.",
+  "Deine Mediathek konnte nicht gelesen werden. Eine Kopie wurde als {0} in {1} gesichert.",
+  "Impossibile leggere la libreria. Una copia è stata salvata come {0} in {1}."
+ ],
+ "That link isn't an image or video.": [
+  "Ce lien n’est ni une image ni une vidéo.",
+  "Ese enlace no es una imagen ni un vídeo.",
+  "Dieser Link ist weder Bild noch Video.",
+  "Questo link non è un’immagine né un video."
+ ],
+ "That file isn't a readable Frames project backup.": [
+  "Ce fichier n’est pas une sauvegarde de projet Frames lisible.",
+  "Ese archivo no es una copia de proyecto de Frames legible.",
+  "Diese Datei ist keine lesbare Frames-Projektsicherung.",
+  "Il file non è un backup leggibile di un progetto Frames."
+ ],
+ "The backup file couldn't be written or opened.": [
+  "Impossible d’écrire ou d’ouvrir le fichier de sauvegarde.",
+  "No se pudo escribir o abrir el archivo de copia.",
+  "Die Sicherungsdatei konnte nicht geschrieben oder geöffnet werden.",
+  "Impossibile scrivere o aprire il file di backup."
+ ],
+ "There's nothing in this section to export yet.": [
+  "Cette section n’a encore rien à exporter.",
+  "Todavía no hay nada que exportar en esta sección.",
+  "In diesem Abschnitt gibt es noch nichts zu exportieren.",
+  "In questa sezione non c’è ancora nulla da esportare."
+ ],
+ "Choose a Frames project backup. It's added as a new project.": [
+  "Choisissez une sauvegarde de projet Frames. Elle est ajoutée comme nouveau projet.",
+  "Elige una copia de proyecto de Frames. Se añade como proyecto nuevo.",
+  "Wähle eine Frames-Projektsicherung. Sie wird als neues Projekt hinzugefügt.",
+  "Scegli un backup di progetto Frames. Viene aggiunto come nuovo progetto."
+ ],
+ "A blank frame couldn't be made.": [
+  "Impossible de créer une vignette vierge.",
+  "No se pudo crear un fotograma en blanco.",
+  "Es konnte kein leeres Bild erstellt werden.",
+  "Impossibile creare un riquadro vuoto."
+ ],
+ "That audio file couldn't be used. Try MP3, M4A, WAV or AIFF.": [
+  "Ce fichier audio ne peut pas être utilisé. Essayez MP3, M4A, WAV ou AIFF.",
+  "No se pudo usar ese audio. Prueba con MP3, M4A, WAV o AIFF.",
+  "Diese Audiodatei kann nicht verwendet werden. Versuche MP3, M4A, WAV oder AIFF.",
+  "Impossibile usare il file audio. Prova MP3, M4A, WAV o AIFF."
+ ]
+}

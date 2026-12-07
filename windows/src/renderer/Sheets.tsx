@@ -1,22 +1,28 @@
+import { languages, tr } from '../shared/i18n'
+import { flush } from './store'
 import { useEffect, useMemo, useState } from 'react'
-import { Library, SectionKind, TemplateSection, UUID, deleteTemplate, kindTitle, saveTemplate, search, setTemplate } from '../shared/model'
-import { announce, edit, navigate, useApp } from './store'
+import {
+  Library, Project, SectionKind, TemplateSection, UUID, deleteTemplate, kindOf, kindTitle, moveItem, renewIdentifiers, saveTemplate, search, sectionAssets, sectionFiles,
+  setInfo, setTemplate,
+} from '../shared/model'
+import { edit, navigate, useApp } from './store'
 import { setSettings, useSettings } from './settings'
-import { ColorRow, Icon, Sheet, setUI, useUI } from './ui'
+import { ColorWell, Icon, IconButton, MenuButton, Sheet, Toggle, sectionIcon, setUI, useUI } from './ui'
 import { assetUrl } from './media'
 import { addFonts } from './Moodboard'
 import { exportDeck } from './exporting'
+import { sectionKinds } from './Sidebar'
 import { CropSheet, InfoSheet, PaletteSheet, PresentView, ShotSheet, SketchSheet } from './MediaSheets'
 
 export function Sheets() {
   const ui = useUI(u => u)
-  useEffect(() => { if (ui.deck) { setUI({ deck: false }); void exportDeck() } }, [ui.deck])
   return (
     <>
       {ui.search && <SearchSheet />}
       {ui.settings && <SettingsSheet />}
       {ui.templates && <TemplatesSheet />}
       {ui.saveTemplate && <SaveTemplateSheet projectID={ui.saveTemplate} />}
+      {ui.deck && <DeckSheet />}
       {ui.recovery && <RecoverySheet />}
       {ui.installedFonts && <InstalledFontsSheet sectionID={ui.installedFonts.sectionID} />}
       {ui.info && <InfoSheet asset={ui.info} />}
@@ -34,30 +40,29 @@ export function Sheets() {
 function SearchSheet() {
   const lib = useApp(s => s.lib)
   const [query, setQuery] = useState('')
-  const [index, setIndex] = useState(0)
-  const results = useMemo(() => search(lib, query, 60), [lib, query])
+  const results = useMemo(() => search(lib, query), [lib, query])
   const close = () => setUI({ search: false })
   const open = (r: (typeof results)[number]) => {
+    setUI({ reveal: r.itemID, search: false })
     navigate(l => { l.selectedProjectID = r.projectID; const p = l.projects.find(x => x.id === r.projectID); if (p) p.selectedSectionID = r.sectionID })
-    close()
   }
   return (
-    <Sheet onClose={close} width={560}>
-      <input autoFocus className="search-input" placeholder="Search projects, notes, tags, sources, colours…" value={query}
-        onChange={e => { setQuery(e.target.value); setIndex(0) }}
-        onKeyDown={e => {
-          if (e.key === 'ArrowDown') { e.preventDefault(); setIndex(i => Math.min(i + 1, results.length - 1)) }
-          else if (e.key === 'ArrowUp') { e.preventDefault(); setIndex(i => Math.max(i - 1, 0)) }
-          else if (e.key === 'Enter' && results[index]) open(results[index])
-        }} />
+    <Sheet onClose={close} width={520} className="search">
+      <div className="search-head">
+        <Icon name="search" size={14} />
+        <input autoFocus className="grow" placeholder={tr('Search tags, descriptions, text, sources…')} aria-label={tr('Search')} value={query}
+          onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && results[0]) open(results[0]) }} />
+        <button className="btn" onClick={close}>{tr('Close')}</button>
+      </div>
       <div className="results">
-        {results.map((r, i) => (
-          <button key={r.itemID} className={`result ${i === index ? 'sel' : ''}`} onClick={() => open(r)} onMouseEnter={() => setIndex(i)}>
-            {r.asset ? <img src={assetUrl(r.asset.fileName)} alt="" /> : <span className="thumb" />}
-            <span className="t"><b>{r.title || 'Untitled'}</b><small>{r.location}</small></span>
+        {results.map(r => (
+          <button key={`${r.sectionID}-${r.itemID}`} className="result" onClick={() => open(r)}>
+            {r.asset && r.asset.duration === undefined ? <img src={assetUrl(r.asset.fileName)} alt="" />
+              : r.asset ? <video className="thumb" src={assetUrl(r.asset.fileName)} preload="metadata" muted /> : <span className="thumb"><Icon name="aa" size={16} /></span>}
+            <span className="t"><span className="ellipsis">{r.title || tr('Untitled')}</span><span className="caption ellipsis">{r.location}</span></span>
           </button>
         ))}
-        {query.trim() && !results.length && <p className="none">Nothing found</p>}
+        {!results.length && <p className="none">{query ? tr('No matches') : tr('Find a reference in any project.')}</p>}
       </div>
     </Sheet>
   )
@@ -65,36 +70,132 @@ function SearchSheet() {
 
 // MARK: Settings
 
+const accents: [string, string][] = [
+  [tr('Match Windows'), ''], [tr('Yellow'), '#EDFF00'], [tr('Blue'), '#0A84FF'], [tr('Purple'), '#8E5CD9'], [tr('Pink'), '#E8508B'],
+  [tr('Red'), '#D64541'], [tr('Orange'), '#E8862E'], [tr('Green'), '#3FA66A'], [tr('Graphite'), '#8C8C8C'],
+]
+
+/** The window is loaded again, so that every label is made anew in the chosen language. */
+async function changeLanguage(language: string) {
+  setSettings({ language })
+  await flush()
+  await window.studio.reload()
+}
+
 function SettingsSheet() {
   const s = useSettings()
-  const [hex, setHex] = useState(s.accent)
-  const [token, setToken] = useState('')
-  const [arena, setArena] = useState<{ connected: boolean; user?: { name: string }; problem?: string }>()
+  const [problem, setProblem] = useState<string>()
   const close = () => setUI({ settings: false })
-  useEffect(() => { void window.studio.arenaToken().then(setArena) }, [])
-  const applyHex = (v: string) => { setHex(v); if (/^#[0-9a-f]{6}$/i.test(v)) setSettings({ accent: v.toUpperCase() }) }
+  const shown = /^#[0-9a-f]{6}$/i.test(s.accent) ? s.accent : getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toUpperCase()
+  const choosePicture = async () => {
+    try {
+      const name = await window.studio.chooseBackground()
+      if (name) { setSettings({ background: name }); setProblem(undefined) }
+    } catch { setProblem(tr('That file couldn’t be used as a picture.')) }
+  }
   return (
-    <Sheet title="Settings" onClose={close} width={460} footer={<button className="btn primary" onClick={close}>Done</button>}>
-      <div className="setting"><span>Theme</span>
-        <div className="seg">{(['system', 'light', 'dark'] as const).map(t => <button key={t} className={s.theme === t ? 'sel' : ''} onClick={() => setSettings({ theme: t })}>{t[0].toUpperCase() + t.slice(1)}</button>)}</div></div>
-      <div className="setting col"><span>Accent colour</span>
-        <ColorRow selected={s.accent} onPick={h => applyHex(h)} />
-        <div style={{ display: 'flex', gap: 8 }}><input value={hex} onChange={e => applyHex(e.target.value)} placeholder="#C3FF00" style={{ width: 120 }} />
-          <button className="btn" onClick={() => applyHex('#C3FF00')}>Reset</button></div></div>
-      <div className="setting"><span>Section tabs</span>
-        <label className="check"><input type="checkbox" checked={s.showTabs} onChange={e => setSettings({ showTabs: e.target.checked })} /> Show tabs above the board</label></div>
-      <div className="setting col"><span>Background picture</span>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <button className="btn" onClick={async () => { const name = await window.studio.chooseBackground(); if (name) setSettings({ background: name }) }}>Choose…</button>
-          <button className="btn" disabled={!s.background} onClick={async () => { await window.studio.clearBackground(); setSettings({ background: '' }) }}>Remove</button>
-          <input type="range" min={0} max={0.9} step={0.05} value={s.dim} disabled={!s.background} title="How much it is dimmed" onChange={e => setSettings({ dim: +e.target.value })} style={{ flex: 1 }} /></div></div>
-      <div className="setting col"><span>Are.na</span>
-        {arena?.connected
-          ? <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><span>Connected{arena.user ? ` as ${arena.user.name}` : ''}</span>
-              <button className="btn" onClick={async () => setArena(await window.studio.setArenaToken(null))}>Disconnect</button></div>
-          : <div style={{ display: 'flex', gap: 8 }}><input type="password" value={token} onChange={e => setToken(e.target.value)} placeholder="Personal access token" />
-              <button className="btn" disabled={!token.trim()} onClick={async () => { try { setArena(await window.studio.setArenaToken(token.trim())); setToken('') } catch (e) { announce((e as Error).message) } }}>Connect</button></div>}
-        <small style={{ color: 'var(--text3)' }}>Optional. Lets private channels and blocks be added at full size. Stored encrypted on this computer.</small></div>
+    <Sheet onClose={close} width={460} className="settings">
+      <div className="settings-head">{tr('Frames Settings')}<IconButton name="x" size={12} title={tr('Close')} onClick={close} /></div>
+      <div className="group">
+        <div className="setting"><span>{tr('Theme')}</span>
+          <div className="seg">{(['system', 'light', 'dark'] as const).map(t => <button key={t} className={s.theme === t ? 'on' : ''} aria-pressed={s.theme === t} onClick={() => setSettings({ theme: t })}>{tr(t === 'system' ? 'System' : t === 'light' ? 'Light' : 'Dark')}</button>)}</div>
+        </div>
+        <div className="setting"><span>{tr('Accent')}</span>
+          <div className="row" style={{ gap: 4 }}>
+            {accents.map(([name, hex]) => (
+              <button key={name} className={`swatch-btn ${s.accent.toUpperCase() === hex ? 'on' : ''}`} title={name} aria-label={name} aria-pressed={s.accent.toUpperCase() === hex} onClick={() => setSettings({ accent: hex })}>
+                <i style={{ background: hex || 'conic-gradient(red, yellow, green, blue, purple, red)' }} />
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="setting"><span>{tr('Custom accent')}</span><ColorWell value={shown} onPick={hex => setSettings({ accent: hex })} /></div>
+        <div className="setting"><span>{tr('Language')}</span>
+          <select value={s.language} aria-label={tr('Language')} onChange={e => void changeLanguage(e.target.value)}>
+            <option value="system">{tr('System')}</option>
+            {Object.entries(languages).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+          </select>
+        </div>
+      </div>
+
+      <div className="group-title">{tr('Workspace')}</div>
+      <div className="group">
+        <div className="setting"><span>{tr('Show section tabs above the board')}</span><Toggle label={tr('Show section tabs above the board')} on={s.showTabs} onChange={showTabs => setSettings({ showTabs })} /></div>
+        <div className="setting"><span className="caption">{tr('Sections are always listed under the open project in the sidebar.')}</span></div>
+      </div>
+
+      <div className="group-title">{tr('Background picture')}</div>
+      <div className="group">
+        <div className="setting" style={{ justifyContent: 'flex-start' }}>
+          <button className="btn" onClick={() => void choosePicture()}>{s.background ? tr('Change Picture…') : tr('Choose Picture…')}</button>
+          {s.background && <button className="btn" onClick={async () => { await window.studio.clearBackground(); setSettings({ background: '' }) }}>{tr('Remove')}</button>}
+        </div>
+        {s.background && <div className="setting"><span>{tr('Dimming')}</span><input type="range" aria-label={tr('Dimming')} min={0} max={0.9} step={0.01} value={s.dim} style={{ width: 180 }} onChange={e => setSettings({ dim: +e.target.value })} /></div>}
+        <div className="setting"><span className={`caption ${problem ? 'problem' : ''}`}>{problem ?? tr('Shown behind the sidebar and around the workspace, never inside it.')}</span></div>
+      </div>
+
+      <ArenaSettings />
+    </Sheet>
+  )
+}
+
+function ArenaSettings() {
+  const [token, setToken] = useState('')
+  const [state, setState] = useState<{ connected: boolean; user?: { name: string }; problem?: string }>()
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { void window.studio.arenaToken().then(setState) }, [])
+  const connect = async () => {
+    if (!token.trim() || busy) return
+    setBusy(true)
+    try { setState(await window.studio.setArenaToken(token.trim())); setToken('') }
+    catch (e) { setState({ connected: false, problem: (e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') }) }
+    finally { setBusy(false) }
+  }
+  return (
+    <>
+      <div className="group-title">Are.na</div>
+      <div className="group">
+        {state?.connected ? (
+          <div className="setting"><span>{state.user ? tr('Connected as {0}', state.user.name) : tr('Connected')}</span><button className="btn" onClick={async () => setState(await window.studio.setArenaToken(null))}>{tr('Disconnect')}</button></div>
+        ) : <>
+          <div className="setting"><input type="password" placeholder={tr('Personal access token')} aria-label={tr('Personal access token')} value={token} onChange={e => setToken(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void connect() }} /></div>
+          <div className="setting">
+            <button className="link" onClick={() => void window.studio.openExternal('https://www.are.na/settings/personal-access-tokens')}>{tr('Create a token on are.na')}</button>
+            <span className="grow" />
+            {busy && <span className="spinner" />}
+            <button className="btn" disabled={busy} onClick={() => void connect()}>{tr('Connect')}</button>
+          </div>
+          <div className="setting"><span className="caption">{tr('Read access is enough. The token is stored encrypted on this computer.')}</span></div>
+        </>}
+        {state?.problem && <div className="setting"><span className="caption problem">{state.problem}</span></div>}
+      </div>
+    </>
+  )
+}
+
+// MARK: Pitch deck
+
+function DeckSheet() {
+  const project = useApp(s => s.lib.projects.find(p => p.id === s.lib.selectedProjectID))
+  const [chosen, setChosen] = useState(() => new Set(project?.sections.filter(s => sectionAssets(s).length).map(s => s.id)))
+  const [subtitle, setSubtitle] = useState('')
+  const [dark, setDark] = useState(false)
+  const close = () => setUI({ deck: false })
+  if (!project) return null
+  return (
+    <Sheet title={tr('Pitch Deck')} onClose={close} width={380} footer={<>
+      <button className="btn" onClick={close}>{tr('Cancel')}</button>
+      <button className="btn primary" disabled={!chosen.size} onClick={() => { close(); void exportDeck(project, chosen, subtitle, dark) }}>{tr('Export PDF…')}</button>
+    </>}>
+      <div className="column">
+        <input placeholder={tr('Subtitle on the cover')} aria-label={tr('Subtitle on the cover')} value={subtitle} onChange={e => setSubtitle(e.target.value)} />
+        {project.sections.map(s => (
+          <label key={s.id} className="checkbox"><input type="checkbox" checked={chosen.has(s.id)}
+            onChange={e => setChosen(old => { const next = new Set(old); if (e.target.checked) next.add(s.id); else next.delete(s.id); return next })} />{s.name}</label>
+        ))}
+        <label className="checkbox"><input type="checkbox" checked={dark} onChange={e => setDark(e.target.checked)} />{tr('Dark moodboard pages')}</label>
+        <p className="caption">{tr('Pages follow the order of your section tabs. Empty sections are left out.')}</p>
+      </div>
     </Sheet>
   )
 }
@@ -102,121 +203,164 @@ function SettingsSheet() {
 // MARK: Templates
 
 function SaveTemplateSheet({ projectID }: { projectID: UUID }) {
-  const lib = useApp(s => s.lib)
-  const [name, setName] = useState(lib.projects.find(p => p.id === projectID)?.name ?? '')
+  const [name, setName] = useState(useApp(s => s.lib.projects.find(p => p.id === projectID)?.name) ?? '')
   const [content, setContent] = useState(false)
   const close = () => setUI({ saveTemplate: undefined })
-  const save = () => { edit(l => { saveTemplate(l, projectID, name.trim(), content) }); close() }
+  const save = () => { if (!name.trim()) return; edit(l => { saveTemplate(l, projectID, name.trim(), content) }); close() }
   return (
-    <Sheet title="Save as Template" onClose={close} width={400} footer={<><button className="btn" onClick={close}>Cancel</button><button className="btn primary" disabled={!name.trim()} onClick={save}>Save</button></>}>
-      <label className="field">Template name<input autoFocus value={name} onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && name.trim()) save() }} /></label>
-      <label className="check"><input type="checkbox" checked={content} onChange={e => setContent(e.target.checked)} /> Include images, text, sketches and soundtrack</label>
-      <p style={{ color: 'var(--text2)', fontSize: 12 }}>{content ? 'New projects start as a copy of everything here.' : 'New projects get the same sections and board settings, empty.'}</p>
+    <Sheet title={tr('Save as Template')} onClose={close} width={400} footer={<><button className="btn" onClick={close}>{tr('Cancel')}</button><button className="btn primary" disabled={!name.trim()} onClick={save}>{tr('Save')}</button></>}>
+      <div className="column">
+        <input autoFocus placeholder={tr('Template name')} aria-label={tr('Template name')} value={name} onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') save() }} />
+        <label className="checkbox"><input type="checkbox" checked={content} onChange={e => setContent(e.target.checked)} />{tr('Include images, text, sketches and soundtrack')}</label>
+        <p className="caption">{content ? tr('New projects start as a copy of everything here.') : tr('New projects get the same sections and board settings, empty.')}</p>
+      </div>
     </Sheet>
   )
 }
 
 interface Row { key: string; id?: UUID; name: string; kind: SectionKind }
+interface Draft { id?: UUID; name: string; rows: Row[] }
+
 function TemplatesSheet() {
-  const lib = useApp(s => s.lib)
-  const [draft, setDraft] = useState<{ id?: UUID; name: string; rows: Row[] }>()
+  const templates = useApp(s => s.lib.templates) ?? []
+  const [draft, setDraft] = useState<Draft>()
   const close = () => setUI({ templates: false })
-  const kinds: SectionKind[] = ['moodboard', 'storyboard', 'palette', 'typography']
-  if (draft) {
-    const set = (i: number, patch: Partial<Row>) => setDraft({ ...draft, rows: draft.rows.map((r, k) => (k === i ? { ...r, ...patch } : r)) })
-    const move = (i: number, d: number) => { const rows = [...draft.rows]; const [r] = rows.splice(i, 1); rows.splice(i + d, 0, r); setDraft({ ...draft, rows }) }
-    const save = () => {
-      const sections: TemplateSection[] = draft.rows.map(r => ({ id: r.id, name: r.name.trim() || kindTitle[r.kind], kind: r.kind }))
-      edit(l => setTemplate(l, draft.id, draft.name.trim(), sections)); setDraft(undefined)
-    }
-    return (
-      <Sheet title={draft.id ? 'Edit Template' : 'New Template'} onClose={() => setDraft(undefined)} width={460}
-        footer={<><button className="btn" onClick={() => setDraft({ ...draft, rows: [...draft.rows, { key: crypto.randomUUID(), name: '', kind: 'moodboard' }] })}>Add Section</button><span style={{ flex: 1 }} />
-          <button className="btn" onClick={() => setDraft(undefined)}>Cancel</button><button className="btn primary" disabled={!draft.name.trim() || !draft.rows.length} onClick={save}>Save</button></>}>
-        <label className="field">Template name<input autoFocus value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
-        <p style={{ color: 'var(--text2)', fontSize: 12, marginTop: 0 }}>Choose the sections a new project starts with.</p>
-        {draft.rows.map((r, i) => (
-          <div key={r.key} className="row-edit">
-            <select value={r.kind} disabled={!!r.id} onChange={e => set(i, { kind: e.target.value as SectionKind })}>{kinds.map(k => <option key={k} value={k}>{kindTitle[k]}</option>)}</select>
-            <input value={r.name} placeholder="Section name" onChange={e => set(i, { name: e.target.value })} />
-            <button className="icon-btn" title="Move up" disabled={i === 0} onClick={() => move(i, -1)}><Icon name="down" size={13} className="flip" /></button>
-            <button className="icon-btn" title="Move down" disabled={i === draft.rows.length - 1} onClick={() => move(i, 1)}><Icon name="down" size={13} /></button>
-            <button className="icon-btn" title="Remove" onClick={() => setDraft({ ...draft, rows: draft.rows.filter((_, k) => k !== i) })}><Icon name="x" size={13} /></button>
+  if (draft) return <TemplateEditor initial={draft} onClose={() => setDraft(undefined)} />
+  const blank = (): Draft => ({ name: '', rows: [{ key: crypto.randomUUID(), name: tr('Moodboard'), kind: 'moodboard' }] })
+  return (
+    <Sheet title={tr('My Templates')} onClose={close} width={440} footer={<><button className="btn" onClick={() => setDraft(blank())}>{tr('New Template')}</button><span className="grow" /><button className="btn primary" onClick={close}>{tr('Done')}</button></>}>
+      <div className="list" style={{ height: 240 }}>
+        {!templates.length && <p className="secondary list-row">{tr('None yet. Make one here, or right-click a project and choose Save as Template.')}</p>}
+        {templates.map(t => (
+          <div key={t.id} className="list-row">
+            <div className="grow"><div className="ellipsis">{t.name}</div><div className="caption ellipsis">{t.project.sections.map(s => s.name).join(', ')}</div></div>
+            <button className="btn" onClick={() => setDraft({ id: t.id, name: t.name, rows: t.project.sections.map(s => ({ key: s.id, id: s.id, name: s.name, kind: kindOf(s) })) })}>{tr('Edit')}</button>
+            <button className="btn danger" onClick={() => edit(l => deleteTemplate(l, t.id))}>{tr('Delete')}</button>
           </div>
         ))}
-      </Sheet>
-    )
-  }
-  const templates = lib.templates ?? []
-  return (
-    <Sheet title="My Templates" onClose={close} width={460} footer={<><button className="btn" onClick={() => setDraft({ name: '', rows: [{ key: crypto.randomUUID(), name: 'Moodboard', kind: 'moodboard' }] })}>New Template</button><span style={{ flex: 1 }} /><button className="btn primary" onClick={close}>Done</button></>}>
-      {!templates.length && <p style={{ color: 'var(--text2)' }}>None yet. Make one here, or right-click a project and choose Save as Template.</p>}
-      {templates.map(t => (
-        <div key={t.id} className="row-edit">
-          <div style={{ flex: 1, minWidth: 0 }}><div>{t.name}</div><small style={{ color: 'var(--text3)' }}>{t.project.sections.map(s => s.name).join(', ')}</small></div>
-          <button className="btn" onClick={() => setDraft({ id: t.id, name: t.name, rows: t.project.sections.map(s => ({ key: s.id, id: s.id, name: s.name, kind: 'storyboard' in s.content ? 'storyboard' : 'palette' in s.content ? 'palette' : s.content.moodboard._0.purpose === 'typography' ? 'typography' : 'moodboard' })) })}>Edit</button>
-          <button className="btn danger" onClick={() => edit(l => deleteTemplate(l, t.id))}>Delete</button>
-        </div>
-      ))}
+      </div>
     </Sheet>
   )
 }
 
-// MARK: Recovery
+function TemplateEditor({ initial, onClose }: { initial: Draft; onClose: () => void }) {
+  const [draft, setDraft] = useState(initial)
+  const set = (i: number, patch: Partial<Row>) => setDraft(d => ({ ...d, rows: d.rows.map((r, k) => (k === i ? { ...r, ...patch } : r)) }))
+  const save = () => {
+    const sections: TemplateSection[] = draft.rows.map(r => ({ id: r.id, name: r.name.trim() || tr(kindTitle[r.kind]), kind: r.kind }))
+    edit(l => setTemplate(l, draft.id, draft.name.trim(), sections))
+    onClose()
+  }
+  return (
+    <Sheet title={draft.id ? tr('Edit Template') : tr('New Template')} onClose={onClose} width={440}
+      footer={<><button className="btn" onClick={() => setDraft(d => ({ ...d, rows: [...d.rows, { key: crypto.randomUUID(), name: '', kind: 'moodboard' }] }))}>{tr('Add Section')}</button><span className="grow" />
+        <button className="btn" onClick={onClose}>{tr('Cancel')}</button><button className="btn primary" disabled={!draft.name.trim() || !draft.rows.length} onClick={save}>{tr('Save')}</button></>}>
+      <div className="column">
+        <input autoFocus placeholder={tr('Template name')} aria-label={tr('Template name')} value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} />
+        <p className="caption secondary">{tr('Choose the sections a new project starts with, and drag to reorder them.')}</p>
+        <div className="list" style={{ height: 240 }}>
+          {draft.rows.map((r, i) => (
+            <div key={r.key} className="list-row" onDragOver={e => e.preventDefault()}
+              onDrop={e => { e.preventDefault(); const from = e.dataTransfer.getData('text/plain'); if (from) setDraft(d => { const rows = [...d.rows]; moveItem(rows, +from, i); return { ...d, rows } }) }}>
+              <span className="secondary" draggable title={tr('Drag to reorder')} onDragStart={e => e.dataTransfer.setData('text/plain', String(i))}><Icon name="handle" size={12} /></span>
+              <MenuButton className="icon-btn" title={r.id ? tr(kindTitle[r.kind]) : tr('Kind of section')}
+                items={r.id ? [{ label: tr(kindTitle[r.kind]), disabled: true }] : sectionKinds.map(k => ({ label: tr(kindTitle[k]), icon: sectionIcon[k], onClick: () => set(i, { kind: k }) }))}>
+                <Icon name={sectionIcon[r.kind]} size={13} />
+              </MenuButton>
+              <input className="grow" value={r.name} placeholder={tr(kindTitle[r.kind])} aria-label={tr('Section name')} onChange={e => set(i, { name: e.target.value })} />
+              <IconButton name="minus" title={tr('Remove section')} onClick={() => setDraft(d => ({ ...d, rows: d.rows.filter((_, k) => k !== i) }))} />
+            </div>
+          ))}
+        </div>
+      </div>
+    </Sheet>
+  )
+}
+
+// MARK: Automatic backups
+
+/** Adds a project from a backup as a copy beside what is there now. */
+function recover(project: Project, from: Library, label: string) {
+  const copy = structuredClone(project)
+  renewIdentifiers(copy)
+  copy.name += ` (${label})`
+  edit(lib => {
+    lib.projects.push(copy)
+    lib.selectedProjectID = copy.id
+    for (const name of copy.sections.flatMap(sectionFiles)) {
+      const info = from.info?.[name]
+      if (info && !lib.info?.[name]) setInfo(lib, name, info)
+    }
+  })
+}
 
 function RecoverySheet() {
   const [list, setList] = useState<{ date: string; library: Library }[]>()
-  const [confirm, setConfirm] = useState<{ date: string; library: Library }>()
   const close = () => setUI({ recovery: false })
   useEffect(() => { void window.studio.snapshots().then(setList) }, [])
-  const restore = (snap: Library) => {
-    edit(l => { l.projects = snap.projects; l.selectedProjectID = snap.selectedProjectID; l.info = snap.info; l.templates = snap.templates })
-    announce('Restored. Undo brings back what you had.'); close()
-  }
-  const count = (l: Library) => `${l.projects.length} project${l.projects.length === 1 ? '' : 's'}`
   return (
-    <Sheet title="Recover an earlier version" onClose={close} width={440} footer={<button className="btn" onClick={close}>Close</button>}>
-      <p style={{ color: 'var(--text2)', marginTop: 0 }}>Frames keeps a copy for each day you use it, for two weeks.</p>
-      {!list && <p>Looking…</p>}
-      {list && !list.length && <p>No earlier versions yet.</p>}
-      {list?.map(s => (
-        <div key={s.date} className="row-edit"><div style={{ flex: 1 }}>{s.date}<br /><small style={{ color: 'var(--text3)' }}>{count(s.library)}</small></div>
-          {confirm?.date === s.date ? <><button className="btn" onClick={() => setConfirm(undefined)}>Cancel</button><button className="btn danger" onClick={() => restore(s.library)}>Replace current</button></>
-            : <button className="btn" onClick={() => setConfirm(s)}>Restore</button>}</div>
-      ))}
+    <Sheet title={tr('Automatic Backups')} onClose={close} width={420} footer={<button className="btn" onClick={close}>{tr('Close')}</button>}>
+      <p className="caption" style={{ marginBottom: 12 }}>{tr('Each is your library as it was before that day’s first change. Recovering adds a copy; nothing is replaced.')}</p>
+      <div className="list" style={{ height: 280 }}>
+        {list?.map(s => (
+          <div key={s.date}>
+            <div className="list-section">{s.date}</div>
+            {s.library.projects.map(p => (
+              <div key={p.id} className="list-row"><span className="grow ellipsis">{p.name}</span><button className="btn" onClick={() => { recover(p, s.library, s.date); close() }}>{tr('Recover')}</button></div>
+            ))}
+          </div>
+        ))}
+        {list && !list.length && <p className="secondary list-row">{tr('The first backup is made at your next change.')}</p>}
+      </div>
     </Sheet>
   )
 }
 
 // MARK: Installed fonts
 
+type LocalFont = { family: string; style: string; postscriptName: string }
+
 function InstalledFontsSheet({ sectionID }: { sectionID: UUID }) {
-  const lib = useApp(s => s.lib)
-  const project = lib.projects.find(p => p.sections.some(s => s.id === sectionID))
-  const [fonts, setFonts] = useState<{ family: string; style: string; postscriptName: string }[]>()
+  const project = useApp(s => s.lib.projects.find(p => p.sections.some(x => x.id === sectionID)))
+  const [fonts, setFonts] = useState<LocalFont[]>()
   const [problem, setProblem] = useState<string>()
   const [query, setQuery] = useState('')
   const [chosen, setChosen] = useState<Set<string>>(new Set())
   const close = () => setUI({ installedFonts: undefined })
   useEffect(() => {
-    if (!window.queryLocalFonts) { setProblem('Installed fonts can’t be listed here. Use Fonts from a Folder instead.'); return }
-    window.queryLocalFonts().then(list => setFonts(list.sort((a, b) => a.family.localeCompare(b.family) || a.style.localeCompare(b.style)))).catch(() => setProblem('Frames wasn’t allowed to list the installed fonts.'))
+    const unavailable = () => setProblem(tr('Installed fonts can’t be listed here. Add a folder of fonts instead.'))
+    if (!window.queryLocalFonts) return unavailable()
+    window.queryLocalFonts().then(setFonts).catch(unavailable)
   }, [])
-  const shown = (fonts ?? []).filter(f => `${f.family} ${f.style}`.toLowerCase().includes(query.toLowerCase())).slice(0, 300)
+  const families = useMemo(() => [...new Set((fonts ?? []).map(f => f.family))].sort((a, b) => a.localeCompare(b)), [fonts])
   const add = () => {
     if (!project) return
-    addFonts(project.id, sectionID, (fonts ?? []).filter(f => chosen.has(f.postscriptName)).map(f => ({ postScript: f.postscriptName, family: f.family, style: f.style })))
+    // Every style of a family, to a sensible number.
+    const faces = [...chosen].sort().flatMap(family => (fonts ?? []).filter(f => f.family === family).slice(0, 12))
     close()
+    addFonts(project.id, sectionID, faces.map(f => ({ postScript: f.postscriptName, family: f.family, style: f.style })))
   }
   return (
-    <Sheet title="Installed fonts" onClose={close} width={460} footer={<><button className="btn" onClick={close}>Cancel</button><button className="btn primary" disabled={!chosen.size} onClick={add}>Add {chosen.size || ''}</button></>}>
-      {problem ? <p>{problem}</p> : !fonts ? <p>Loading…</p> : <>
-        <input autoFocus placeholder="Filter" value={query} onChange={e => setQuery(e.target.value)} />
-        <div className="font-list">{shown.map(f => (
-          <label key={f.postscriptName} className="check"><input type="checkbox" checked={chosen.has(f.postscriptName)}
-            onChange={() => setChosen(s => { const n = new Set(s); n.has(f.postscriptName) ? n.delete(f.postscriptName) : n.add(f.postscriptName); return n })} />
-            <span style={{ fontFamily: `'${f.family}'` }}>{f.family}</span> <small style={{ color: 'var(--text3)' }}>{f.style}</small></label>
-        ))}</div></>}
+    <Sheet title={tr('Installed Fonts')} onClose={close} width={400}>
+      <div className="column">
+        <input autoFocus placeholder={tr('Search')} aria-label={tr('Search')} value={query} onChange={e => setQuery(e.target.value)} />
+        <div className="list" style={{ height: 300 }}>
+          {problem && <p className="secondary list-row">{problem}</p>}
+          {families.filter(f => f.toLowerCase().includes(query.toLowerCase())).map(family => (
+            <button key={family} className="list-row" aria-pressed={chosen.has(family)}
+              onClick={() => setChosen(old => { const next = new Set(old); if (!next.delete(family)) next.add(family); return next })}>
+              {/* Off-screen names aren't drawn, so hundreds of fonts don't all load at once. */}
+              <span className="grow ellipsis" style={{ fontFamily: `'${family}'`, fontSize: 14, contentVisibility: 'auto' }}>{family}</span>
+              {chosen.has(family) && <Icon name="check" size={12} />}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="sheet-footer">
+        <span className="caption grow">{tr('{0} chosen', chosen.size)}</span>
+        <button className="btn" onClick={close}>{tr('Cancel')}</button>
+        <button className="btn primary" disabled={!chosen.size} onClick={add}>{tr('Add')}</button>
+      </div>
     </Sheet>
   )
 }

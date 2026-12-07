@@ -3,6 +3,7 @@ import { toHex } from '../shared/model'
 /** The dominant colours of a picture, most common first, skipping near-duplicates. */
 export async function dominantColours(url: string, count = 6): Promise<string[]> {
   const img = new Image()
+  img.crossOrigin = 'anonymous'
   img.src = url
   await img.decode()
   const side = 96

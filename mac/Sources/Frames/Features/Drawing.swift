@@ -90,8 +90,8 @@ struct DrawBar: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .help(choice.name)
-                    .accessibilityLabel(choice.name)
+                    .help(LocalizedStringKey(choice.name))
+                    .accessibilityLabel(LocalizedStringKey(choice.name))
                 }
                 Divider().frame(height: 16).padding(.horizontal, 4)
                 Slider(value: $tools.width, in: 1...48).frame(width: 90).help("Thickness")

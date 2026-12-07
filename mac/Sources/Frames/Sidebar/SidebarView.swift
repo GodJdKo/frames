@@ -197,7 +197,7 @@ struct SidebarView: View {
         ForEach(project.sections) { section in sectionRow(section, in: project) }
         Menu {
             ForEach(SectionKind.allCases, id: \.self) { kind in
-                Button { add(kind, to: project) } label: { Label(kind.title, systemImage: kind.symbol) }
+                Button { add(kind, to: project) } label: { Label(LocalizedStringKey(kind.title), systemImage: kind.symbol) }
             }
         } label: {
             // Small and quiet: it adds a section to this project, not a project.

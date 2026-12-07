@@ -4,6 +4,9 @@ const call = (channel: string, ...args: unknown[]) => ipcRenderer.invoke(channel
 
 contextBridge.exposeInMainWorld('studio', {
   platform: process.platform,
+  popupMenu: () => call('menu:popup'),
+  setTheme: (theme: string) => call('theme:set', theme),
+  systemAccent: () => call('system:accent'),
   loadLibrary: () => call('library:load'),
   saveLibrary: (lib: unknown) => call('library:save', lib),
   snapshots: () => call('library:snapshots'),
@@ -31,6 +34,8 @@ contextBridge.exposeInMainWorld('studio', {
   openExternal: (url: string) => call('shell:openExternal', url),
   webviewPreload: () => call('webview:preload'),
   onOpenFile: (handler: (path: string) => void) => { ipcRenderer.on('open-file', (_e, p) => handler(p)) },
+  setLanguage: (code: string) => ipcRenderer.invoke('language:set', code),
+  reload: () => ipcRenderer.invoke('window:reload'),
   onMenu: (handler: (command: string) => void) => { ipcRenderer.on('menu', (_e, c) => handler(c)) },
   onFullScreen: (handler: (on: boolean) => void) => { ipcRenderer.on('fullscreen', (_e, on) => handler(on)) },
   setTitleBarColors: (symbol: string) => call('window:titleColors', symbol),

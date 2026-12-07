@@ -168,7 +168,7 @@ private struct FocusedField: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        TextField(prompt, text: $text, axis: .vertical)
+        TextField(LocalizedStringKey(prompt), text: $text, axis: .vertical)
             .textFieldStyle(.plain)
             .focused($focused)
             .onAppear { DispatchQueue.main.async { focused = true } }

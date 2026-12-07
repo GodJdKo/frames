@@ -1,147 +1,380 @@
+import { tr } from '../shared/i18n'
 import { useEffect, useRef, useState } from 'react'
-import { isPinPage, arenaBlockID, pinterestCandidates } from '../shared/web'
-import { boardInsert, moodboardOf, storyboardOf, uuid, type Point } from '../shared/model'
-import { openSpot, placement } from '../shared/board'
-import { announce, edit, getState } from './store'
-import { Icon, IconButton, MenuButton, setUI } from './ui'
-import { getSettings, setSettings, toggleFavourite, useFavourites, useSettings } from './settings'
+import { ArenaBlock, arenaBlockID, arenaCredit, arenaMedia, arenaSlug, isPinPage, websiteFrom, sameAddress } from '../shared/web'
+import { Project, boardInsert, moodboardOf, selectedSection, storyboardOf, uuid } from '../shared/model'
+import { openSpot, placement, rect } from '../shared/board'
+import { announce, edit, getState, setActivity, useProject, warn } from './store'
+import { Anchor, Icon, IconButton, Popover, anchorOf, setUI, useUI } from './ui'
+import { setSettings, toggleFavourite, useFavourites, useSettings } from './settings'
 import { Imported, importWeb, rememberWebDrag, resolveArena, webPickFrom } from './media'
+import { measureText } from './fonts'
 import type { WebviewElement } from './webview.d'
 
-const sites: Record<string, { name: string; url: string }> = {
-  arena: { name: 'Are.na', url: 'https://www.are.na/' },
-  pinterest: { name: 'Pinterest', url: 'https://www.pinterest.com/' },
+const builtIn: Record<string, { name: string; url: string }> = {
+  arena: { name: 'Are.na', url: 'https://www.are.na' },
+  pinterest: { name: 'Pinterest', url: 'https://www.pinterest.com' },
+}
+const web = { name: tr('Web'), url: 'https://duckduckgo.com/?ia=images&iax=images' }
+/** Where each site was left, so closing the panel or switching sites doesn't lose your place. */
+const leftAt = new Map<string, string>()
+
+const message = (e: unknown) => (e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
+
+/** The section that is open now, which may not be the one open when a download began. */
+function target(projectID: string, sectionID: string) {
+  return getState().lib.projects.find(p => p.id === projectID)?.sections.find(s => s.id === sectionID)
+}
+function openTarget(): { project: string; section: string } | undefined {
+  const lib = getState().lib
+  const p = lib.projects.find(x => x.id === lib.selectedProjectID)
+  return p && { project: p.id, section: selectedSection(p).id }
 }
 
-/** Puts what was imported on the board that is open. */
-export function addToOpenBoard(list: Imported[]) {
+/** Appends imported files to a section, in whichever way suits its type. */
+function place(list: Imported[], to: { project: string; section: string }) {
   if (!list.length) return
-  const lib = getState().lib
-  const project = lib.projects.find(p => p.id === lib.selectedProjectID)
-  const section = project?.sections.find(s => s.id === project.selectedSectionID)
-  if (!project || !section) return
   const assets = list.map(i => i.asset)
-  if (!moodboardOf(section) && !storyboardOf(section)) { setUI({ palette: { asset: assets[0], sectionID: section.id } }); return }
+  const name = target(to.project, to.section)?.name
   edit(l => {
-    const s = l.projects.find(p => p.id === project.id)?.sections.find(x => x.id === section.id)
+    const s = l.projects.find(p => p.id === to.project)?.sections.find(x => x.id === to.section)
     if (!s) return
     const m = moodboardOf(s), b = storyboardOf(s)
     if (b) boardInsert(b, assets)
     if (m) {
-      const spot = openSpot(m)
-      const frames = placement(assets, [spot[0] + 220, spot[1] + 180] as Point)
+      const frames = placement(assets, openSpot(m))
       assets.forEach((asset, k) => m.items.push({ id: uuid(), content: { image: { _0: asset } }, frame: frames[k], note: '' }))
     }
   })
-  announce(`Added ${assets.length} to ${section.name}`)
+  if (name) announce(tr('Added to {0}', name))
+}
+
+async function addBlock(block: ArenaBlock) {
+  const to = openTarget(), media = arenaMedia(block)
+  if (!to || !media) return
+  if (media.kind === 'text') {
+    edit(l => {
+      const s = l.projects.find(p => p.id === to.project)?.sections.find(x => x.id === to.section)
+      const m = s && moodboardOf(s)
+      if (!m) return
+      const width = 300, height = measureText(media.text, 13, width), at = openSpot(m)
+      m.items.push({ id: uuid(), content: { text: { _0: media.text, _1: 'small' } }, frame: rect(at[0] - width / 2, at[1] - height / 2, width, height), note: '' })
+    })
+  } else place(await importWeb([{ urls: [media.url], info: arenaCredit(block) }]), to)
 }
 
 export function BrowsePanel() {
   const settings = useSettings()
   const favourites = useFavourites()
+  const project = useProject()
+  const [sites, setSites] = useState<Anchor>()
+  const [adding, setAdding] = useState<string>()
+  const [resizing, setResizing] = useState(false)
+  const aside = useRef<HTMLElement>(null)
+
+  const all = [
+    ...Object.entries(builtIn).map(([id, s]) => ({ id, ...s })),
+    ...favourites.map(f => ({ id: f.url, name: f.name, url: f.url })),
+  ]
+  const isWeb = settings.browseSite === 'web'
+  const site = isWeb ? { id: 'web', ...web } : all.find(s => s.id === settings.browseSite) ?? all[0]
+
+  // The board always keeps room beside the panel.
+  const taken = (settings.sidebarHidden ? 0 : 222) + 340 + 18
+  const shown = settings.browseExpanded ? `max(280px, calc(100vw - ${taken}px))` : `max(280px, min(${settings.browseWidth}px, calc(100vw - ${taken}px)))`
+
+  const startResize = (e: React.PointerEvent) => {
+    e.preventDefault()
+    const x = e.clientX, start = aside.current!.querySelector<HTMLElement>('.browse-card')!.offsetWidth
+    setResizing(true)
+    const move = (m: PointerEvent) => setSettings({ browseExpanded: false, browseWidth: Math.round(Math.min(Math.max(start - (m.clientX - x), 280), innerWidth - taken)) })
+    const up = () => { setResizing(false); removeEventListener('pointermove', move); removeEventListener('pointerup', up) }
+    addEventListener('pointermove', move); addEventListener('pointerup', up)
+  }
+  const closeSites = () => { setSites(undefined); setAdding(undefined) }
+  const choose = (id: string) => { setSettings({ browseSite: id }); closeSites() }
+  const addSite = () => {
+    const found = websiteFrom(adding ?? '')
+    if (!found) return warn(tr('Type a website address, such as cosmos.so.'))
+    const known = favourites.find(f => sameAddress(f.url, found.url))
+    if (!known) toggleFavourite(found.url, found.name)
+    choose(known?.url ?? found.url)
+  }
+  const row = (id: string, name: string, icon: string) => (
+    <button key={id} className="site-row" onClick={() => choose(id)}>
+      <Icon name={icon} size={11} /><span className="ellipsis">{name}</span>{site.id === id && <span className="check"><Icon name="check" size={11} /></span>}
+    </button>
+  )
+
+  return (
+    <aside ref={aside} className="browse">
+      <div className={`browse-handle no-drag ${resizing ? 'live' : ''}`} title={tr('Drag to resize')} onPointerDown={startResize}><i /></div>
+      <div className="browse-card" style={{ width: shown, flex: 'none' }}>
+        <div className="browse-head drag">
+          <button className="site-btn no-drag" title={tr('Choose a website. Starred sites are favourites; star any page you visit to keep it.')} onClick={e => sites ? closeSites() : setSites(anchorOf(e))}>
+            <Icon name={isWeb ? 'globe' : 'starFill'} size={11} /><span className="ellipsis">{site.name}</span><Icon name="down" size={9} />
+          </button>
+          <div className="push" />
+          <IconButton name={settings.browseExpanded ? 'shrink' : 'expand'} title={settings.browseExpanded ? tr('Restore width') : tr('Expand')} size={14} onClick={() => setSettings({ browseExpanded: !settings.browseExpanded })} />
+          <IconButton name="sidebarRight" title={tr('Close panel (Ctrl+Shift+A)')} size={15} onClick={() => setSettings({ showsBrowser: false })} />
+        </div>
+        {project && (site.id === 'arena'
+          ? <ArenaPanel project={project} resizing={resizing} />
+          : <SiteView key={site.id} site={site} project={project} resizing={resizing} />)}
+      </div>
+      {sites && <Popover at={sites} width={210} className="sites" onClose={closeSites}>
+        {Object.entries(builtIn).map(([id, s]) => row(id, s.name, 'starFill'))}
+        {favourites.map(f => (
+          <div key={f.id} className="site-fav">
+            {row(f.url, f.name, 'starFill')}
+            <button className="remove" title={tr('Remove {0} from favourites', f.name)} aria-label={tr('Remove {0} from favourites', f.name)}
+              onClick={() => { toggleFavourite(f.url, f.name); if (site.id === f.url) setSettings({ browseSite: 'web' }) }}><Icon name="x" size={9} /></button>
+          </div>
+        ))}
+        <div className="menu-divider" />
+        {row('web', tr('Browse the web'), 'globe')}
+        {adding === undefined
+          ? <button className="site-row" onClick={() => setAdding('')}><Icon name="plus" size={11} /><span>{tr('Add a website…')}</span></button>
+          : <input className="site-add" autoFocus placeholder="cosmos.so" aria-label={tr('Website address')} spellCheck={false} value={adding}
+              onChange={e => setAdding(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') addSite() }} />}
+      </Popover>}
+    </aside>
+  )
+}
+
+// MARK: A website
+
+function SiteView({ site, project, resizing }: { site: { id: string; name: string; url: string }; project: Project; resizing: boolean }) {
+  const favourites = useFavourites()
   const view = useRef<WebviewElement>(null)
   const [preload, setPreload] = useState<string>()
-  const [url, setUrl] = useState('')
-  const [address, setAddress] = useState('')
-  const [nav, setNav] = useState({ back: false, forward: false })
-  const [resizing, setResizing] = useState(false)
-  const siteRef = useRef(settings.browseSite)
-  siteRef.current = settings.browseSite
-
-  const home = settings.browseSite in sites ? sites[settings.browseSite].url : settings.browseSite
-  const [start] = useState(home)
+  const [start] = useState(() => leftAt.get(site.id) ?? site.url)
+  const [nav, setNav] = useState({ url: '', title: '', back: false, forward: false, loading: true })
+  const [address, setAddress] = useState(start)
+  const typing = useRef(false)
+  const dragging = useUI(s => !!(s.crop || s.sketch))
 
   useEffect(() => { void window.studio.webviewPreload().then(setPreload) }, [])
   useEffect(() => {
     const el = view.current
     if (!el || !preload) return
-    const sync = () => { try { setUrl(el.getURL()); setAddress(el.getURL()); setNav({ back: el.canGoBack(), forward: el.canGoForward() }) } catch { /* not ready yet */ } }
-    const message = async (e: Event) => {
-      const { channel, args } = e as unknown as { channel: string; args: [{ link: string; image: string; title: string }] }
-      if (channel === 'frames-drag') rememberWebDrag(args[0], siteRef.current)
-      if (channel === 'frames-add') {
-        const pick = webPickFrom(args[0], siteRef.current, el.getURL())
-        if (!pick) { announce('That one can’t be added from here'); return }
-        announce('Adding…')
-        addToOpenBoard(await importWeb([await resolveArena(pick)]))
-      }
+    const sync = () => {
+      try {
+        const url = el.getURL()
+        leftAt.set(site.id, url)
+        setNav(n => ({ ...n, url, title: el.getTitle(), back: el.canGoBack(), forward: el.canGoForward() }))
+        if (!typing.current) setAddress(url)
+      } catch { /* not ready yet */ }
     }
-    const events = ['did-navigate', 'did-navigate-in-page', 'dom-ready', 'did-stop-loading']
+    const loading = (on: boolean) => () => { setNav(n => ({ ...n, loading: on })); sync() }
+    const began = loading(true), ended = loading(false)
+    const onMessage = async (e: Event) => {
+      const { channel, args } = e as unknown as { channel: string; args: [{ link: string; image: string; title: string }] }
+      if (channel === 'frames-drag') rememberWebDrag(args[0], site.id)
+      if (channel !== 'frames-add') return
+      const to = openTarget(), pick = webPickFrom(args[0], site.id, el.getURL())
+      if (!to || !pick) return warn(tr('That one can’t be added from here.'))
+      setActivity(tr('Adding…'))
+      try { place(await importWeb([await resolveArena(pick)]), to) } finally { setActivity(undefined) }
+    }
+    const events = ['did-navigate', 'did-navigate-in-page', 'dom-ready', 'page-title-updated']
     events.forEach(n => el.addEventListener(n, sync))
-    el.addEventListener('ipc-message', message)
-    return () => { events.forEach(n => el.removeEventListener(n, sync)); el.removeEventListener('ipc-message', message) }
-  }, [preload])
+    el.addEventListener('did-start-loading', began); el.addEventListener('did-stop-loading', ended)
+    el.addEventListener('ipc-message', onMessage)
+    return () => {
+      events.forEach(n => el.removeEventListener(n, sync))
+      el.removeEventListener('did-start-loading', began); el.removeEventListener('did-stop-loading', ended)
+      el.removeEventListener('ipc-message', onMessage)
+    }
+  }, [preload, site.id])
 
-  // Changing site loads its home page.
-  const first = useRef(true)
-  useEffect(() => {
-    if (first.current) { first.current = false; return }
-    const el = view.current
-    if (el) void el.loadURL(home).catch(() => undefined)
-  }, [home])
-
-  const go = (text: string) => {
-    let t = text.trim()
-    if (!t) return
-    if (!/^[a-z]+:\/\//i.test(t)) t = /\s/.test(t) || !t.includes('.') ? `https://www.google.com/search?q=${encodeURIComponent(t)}` : `https://${t}`
-    void view.current?.loadURL(t).catch(() => undefined)
+  const load = (url: string) => void view.current?.loadURL(url).catch(() => undefined)
+  /** Opens an address, or searches for the words typed. */
+  const go = (typed: string) => {
+    const text = typed.trim()
+    if (!text) return
+    if (!text.includes(' ') && (text.includes('.') || text.includes('://'))) {
+      const url = text.includes('://') ? text : `https://${text}`
+      if (/^https?:\/\//i.test(url)) load(url)
+    } else load(`https://duckduckgo.com/?q=${encodeURIComponent(text)}&iax=images&ia=images`)
   }
-  const starred = favourites.some(f => f.url === url)
-  const pin = isPinPage(url)
-  const block = arenaBlockID(url)
 
-  const addThisPage = async () => {
-    const el = view.current
-    if (!el) return
-    announce('Adding…')
+  const section = selectedSection(project)
+  const canAdd = site.id === 'arena' ? arenaBlockID(nav.url) !== undefined : site.id === 'pinterest' && isPinPage(nav.url)
+  const add = async () => {
+    const el = view.current, to = openTarget()
+    if (!el || !to) return
+    setActivity(tr('Adding…'))
     try {
-      if (block !== undefined) { addToOpenBoard(await importWeb([await resolveArena({ urls: [`arena-block:${url}`] })])); return }
-      const image = String(await el.executeJavaScript(`document.querySelector('meta[property="og:image"]')?.content || ''`))
-      if (!image) { announce('No picture found on this page'); return }
-      addToOpenBoard(await importWeb([{ urls: pinterestCandidates(image), info: { source: url } }]))
-    } catch (e) { announce((e as Error).message) }
+      const block = arenaBlockID(nav.url)
+      if (site.id === 'arena' && block !== undefined) { await addBlock(await window.studio.arena(`blocks/${block}`)); return }
+      // The main picture of the pin page.
+      const found = await el.executeJavaScript(`(() => {
+        const area = i => i.getBoundingClientRect().width * i.getBoundingClientRect().height
+        const best = [...document.images].filter(i => i.src.includes('pinimg.com')).sort((a, b) => area(b) - area(a))[0]
+        return best ? [best.currentSrc || best.src, best.alt || ''] : null
+      })()`) as [string, string] | null
+      const pick = found && webPickFrom({ link: nav.url, image: found[0], title: found[1] }, 'pinterest', nav.url)
+      if (!pick) return warn(tr('No picture was found on this pin yet. Try again once it has loaded.'))
+      place(await importWeb([pick]), to)
+    } catch (e) { warn(message(e)) } finally { setActivity(undefined) }
   }
 
-  const startResize = (e: React.PointerEvent) => {
-    e.currentTarget.setPointerCapture(e.pointerId)
-    setResizing(true)
-    const move = (ev: PointerEvent) => setSettings({ browseWidth: Math.round(Math.min(Math.max(innerWidth - ev.clientX - 8, 320), innerWidth * 0.8)) })
-    const up = () => { setResizing(false); removeEventListener('pointermove', move); removeEventListener('pointerup', up) }
-    addEventListener('pointermove', move); addEventListener('pointerup', up)
-  }
-  const expanded = settings.browseExpanded
-  const width = expanded ? `calc(100vw - ${settings.sidebarHidden ? 16 : 248}px)` : settings.browseWidth
-
-  const siteName = settings.browseSite in sites ? sites[settings.browseSite].name : favourites.find(f => f.url === settings.browseSite)?.name ?? 'Web'
+  const starrable = site.id !== 'arena' && site.id !== 'pinterest' && !!nav.url
+  const starred = favourites.some(f => sameAddress(f.url, nav.url))
+  let host = 'Site'
+  try { host = new URL(nav.url).hostname } catch { /* no page yet */ }
   return (
-    <aside className="browse" style={{ width }}>
-      {!expanded && <div className={`browse-handle no-drag ${resizing ? 'live' : ''}`} onPointerDown={startResize}><i /></div>}
-      <div className="browse-card">
-        <div className="browse-head drag">
-          <MenuButton className="site-btn no-drag" title="Choose a site" items={() => [
-            ...Object.entries(sites).map(([id, s]) => ({ label: s.name, checked: settings.browseSite === id, onClick: () => setSettings({ browseSite: id }) })),
-            ...(favourites.length ? [{ label: '', divider: true }, ...favourites.map(f => ({ label: f.name, checked: settings.browseSite === f.url, onClick: () => setSettings({ browseSite: f.url }) }))] : []),
-          ]}>{siteName} <Icon name="down" size={11} /></MenuButton>
-          <button className={`site-btn star no-drag ${starred ? 'on' : ''}`} title={starred ? 'Remove from favourites' : 'Add this page to your favourites'} disabled={!url}
-            onClick={() => { let name = url; try { name = new URL(url).hostname.replace(/^www\./, '') } catch { /* keep */ } toggleFavourite(url, name) }}><Icon name="star" size={13} /></button>
-          <div className="push" />
-          <IconButton name={expanded ? 'shrink' : 'expand'} title={expanded ? 'Shrink the panel' : 'Fill the window'} onClick={() => setSettings({ browseExpanded: !expanded })} />
-          <IconButton name="x" title="Close the browse panel" onClick={() => setSettings({ showsBrowser: false })} />
-        </div>
-        <div className="nav-row">
-          <IconButton name="left" title="Back" size={14} disabled={!nav.back} onClick={() => view.current?.goBack()} />
-          <IconButton name="right" title="Forward" size={14} disabled={!nav.forward} onClick={() => view.current?.goForward()} />
-          <IconButton name="refresh" title="Reload" size={14} onClick={() => view.current?.reload()} />
-          <IconButton name="home" title="Home" size={14} onClick={() => void view.current?.loadURL(home)} />
-          <input value={address} onChange={e => setAddress(e.target.value)} onFocus={e => e.target.select()} onKeyDown={e => { if (e.key === 'Enter') go(address) }} placeholder="Search or enter an address" spellCheck={false} />
-        </div>
-        <div className="webwrap">
-          {preload && <webview ref={view as React.RefObject<HTMLElement>} src={start} partition="persist:browse" preload={preload} />}
-          {(pin || block !== undefined) && <button className="cta add-this no-drag" onClick={addThisPage}>{pin ? 'Add this pin' : 'Add this block'}</button>}
-          {resizing && <div className="shield" />}
-        </div>
+    <>
+      <div className="nav-row">
+        <IconButton name="left" title={tr('Back')} size={13} disabled={!nav.back} onClick={() => view.current?.goBack()} />
+        <IconButton name="right" title={tr('Forward')} size={13} disabled={!nav.forward} onClick={() => view.current?.goForward()} />
+        <IconButton name="refresh" title={tr('Reload')} size={13} onClick={() => view.current?.reload()} />
+        <IconButton name="home" title={tr('{0} home', site.name)} size={13} onClick={() => load(site.url)} />
+        <input className="grow" value={address} placeholder={tr('Search or enter an address')} aria-label={tr('Address')} spellCheck={false}
+          onChange={e => setAddress(e.target.value)} onFocus={e => { typing.current = true; e.target.select() }} onBlur={() => { typing.current = false }}
+          onKeyDown={e => { if (e.key === 'Enter') { go(address); e.currentTarget.blur() } }} />
+        {starrable && <IconButton name={starred ? 'starFill' : 'star'} size={13} title={starred ? tr('Remove from favourites') : tr('Add to favourites')}
+          onClick={() => toggleFavourite(nav.url, nav.title ? nav.title.slice(0, 24) : host)} />}
+        {nav.loading && <span className="spinner" />}
       </div>
-    </aside>
+      <div className="webwrap">
+        {preload && <webview ref={view as React.RefObject<HTMLElement>} src={start} partition="persist:browse" preload={preload} /* React drops a plain boolean here */ allowpopups={'true' as unknown as boolean} />}
+        {/* A web page would otherwise swallow the pointer while the panel is being resized. */}
+        {(resizing || dragging) && <div className="shield" />}
+      </div>
+      {canAdd && <button className="cta add-this ellipsis" onClick={() => void add()}>{tr(site.id === 'arena' ? 'Add this block to {0}' : 'Add this pin to {0}', section.name)}</button>}
+    </>
   )
 }
-void getSettings
+
+// MARK: Are.na
+
+interface Channel { id: number; slug: string; title: string; counts?: { contents?: number } | null }
+type Entry = ArenaBlock | (Channel & { type: 'Channel' })
+
+function ArenaPanel({ project, resizing }: { project: Project; resizing: boolean }) {
+  const settings = useSettings()
+  const settingsOpen = useUI(s => s.settings)
+  const [account, setAccount] = useState<{ connected: boolean; user?: { name: string; id?: number }; problem?: string }>()
+  const [path, setPath] = useState<{ slug: string; title: string }[]>([])
+  const [link, setLink] = useState('')
+  const [linkProblem, setLinkProblem] = useState<string>()
+  useEffect(() => { if (!settingsOpen) void window.studio.arenaToken().then(setAccount) }, [settingsOpen])
+  useEffect(() => { setPath([]) }, [account?.user?.id])
+  const channel = path[path.length - 1]
+  const user = account?.user
+
+  return (
+    <>
+      <div className="seg arena-switch">
+        {([[true, tr('Website')], [false, tr('Channels')]] as const).map(([value, label]) => (
+          <button key={label} className={settings.arenaShowsWebsite === value ? 'on' : ''} aria-pressed={settings.arenaShowsWebsite === value} onClick={() => setSettings({ arenaShowsWebsite: value })}>{label}</button>
+        ))}
+      </div>
+      {settings.arenaShowsWebsite ? <SiteView site={{ id: 'arena', ...builtIn.arena }} project={project} resizing={resizing} />
+        : channel ? <>
+          <div className="arena-header">
+            <IconButton name="left" title={tr('Back')} size={13} onClick={() => setPath(path.slice(0, -1))} />
+            <span className="ellipsis">{channel.title}</span>
+          </div>
+          <Pages<Entry> key={channel.slug} path={`channels/${channel.slug}/contents`} query={{ per: '40' }}>
+            {items => (
+              <div className="arena-grid">
+                {items.map(entry => entry.type === 'Channel'
+                  ? <button key={`channel-${entry.id}`} className="block-tile" onClick={() => setPath([...path, entry as Channel])}><span className="words row"><Icon name="folder" size={12} />{entry.title}</span></button>
+                  : <BlockTile key={`block-${entry.id}`} block={entry as ArenaBlock} project={project} />)}
+              </div>
+            )}
+          </Pages>
+        </> : (
+          <div className="arena-home">
+            <input placeholder={tr('Paste a channel link')} aria-label={tr('Paste a channel link')} value={link} onChange={e => setLink(e.target.value)}
+              onKeyDown={e => {
+                if (e.key !== 'Enter') return
+                const slug = arenaSlug(link)
+                if (!slug) return setLinkProblem(tr('Paste a link like are.na/name/channel.'))
+                setPath([{ slug, title: slug }]); setLink(''); setLinkProblem(undefined)
+              }} />
+            {linkProblem && <span className="caption problem">{linkProblem}</span>}
+            {user?.id !== undefined ? (
+              <Pages<Channel> key={user.id} path={`users/${user.id}/contents`} query={{ type: 'Channel', sort: 'updated_at_desc', per: '50' }}>
+                {items => items.map(c => (
+                  <button key={c.id} className="channel-row" onClick={() => setPath([c])}>
+                    <span className="ellipsis">{c.title}</span><span className="secondary">{c.counts?.contents ?? ''}</span>
+                  </button>
+                ))}
+              </Pages>
+            ) : <>
+              <p className="secondary">{account ? tr('Connect your account to see your channels. Public channels work from a link.') : tr('Connecting…')}</p>
+              <button className="link" onClick={() => setUI({ settings: true })}>{tr('Connect in Settings')}</button>
+              {account?.problem && <span className="caption problem">{account.problem}</span>}
+            </>}
+          </div>
+        )}
+    </>
+  )
+}
+
+/** A list that Are.na hands out a page at a time. */
+function Pages<T extends { id: number }>({ path, query, children }: { path: string; query: Record<string, string>; children: (items: T[]) => React.ReactNode }) {
+  const [state, setState] = useState<{ items: T[]; next?: number; loading: boolean; problem?: string }>({ items: [], next: 1, loading: false })
+  const busy = useRef(false)
+  const more = async () => {
+    const page = state.next
+    if (!page || busy.current) return
+    busy.current = true
+    setState(s => ({ ...s, loading: true, problem: undefined }))
+    try {
+      const result = await window.studio.arena(path, { ...query, page: String(page) })
+      setState(s => {
+        const known = new Set(s.items.map(i => i.id))
+        return {
+          items: [...s.items, ...(result.data as T[]).filter(i => i && !known.has(i.id))],
+          next: result.meta.has_more_pages ? result.meta.current_page + 1 : undefined, loading: false,
+        }
+      })
+    } catch (e) { setState(s => ({ ...s, loading: false, problem: message(e) })) }
+    finally { busy.current = false }
+  }
+  useEffect(() => { void more() }, [])
+  return (
+    <div className="arena-scroll">
+      {children(state.items)}
+      <div className="pager">
+        {state.problem ? <><span className="caption">{state.problem}</span><button className="btn" onClick={() => void more()}>{tr('Try Again')}</button></>
+          : state.loading ? <span className="spinner" />
+          : state.next ? <button className="btn" onClick={() => void more()}>{tr('Load More')}</button>
+          : !state.items.length ? <span className="caption">{tr('Nothing here')}</span> : null}
+      </div>
+    </div>
+  )
+}
+
+function BlockTile({ block, project }: { block: ArenaBlock; project: Project }) {
+  const [adding, setAdding] = useState(false)
+  const media = arenaMedia(block)
+  const section = selectedSection(project)
+  // Text can only go on a moodboard.
+  const usable = media && !(media.kind === 'text' && storyboardOf(section)) ? media : undefined
+  const thumbnail = block.image?.small?.src ?? block.image?.src
+  const add = async () => {
+    setAdding(true)
+    try { await addBlock(block) } catch (e) { warn(message(e)) } finally { setAdding(false) }
+  }
+  return (
+    <div className={`block-tile ${usable ? '' : 'unusable'}`} title={block.title ?? block.type} draggable={!!usable && usable.kind !== 'text'}
+      onDragStart={e => {
+        if (!usable || usable.kind === 'text') return
+        const page = `https://www.are.na/block/${block.id}`
+        rememberWebDrag({ link: page, image: usable.url, title: block.title ?? '' }, 'arena')
+        e.dataTransfer.setData('text/uri-list', page)
+      }}>
+      {media?.kind === 'text' ? <div className="words">{media.text}</div>
+        : thumbnail?.startsWith('https:') ? <img src={thumbnail} alt={block.title ?? ''} loading="lazy" draggable={false} />
+        : <div className="words">{block.title ?? block.type}</div>}
+      {media?.kind === 'video' && <span className="round mark"><Icon name="play" size={9} /></span>}
+      {adding ? <span className="round"><span className="spinner" /></span>
+        : usable && <button className="round" title={tr('Add to {0}', section.name)} aria-label={tr('Add to {0}', section.name)} onClick={() => void add()}><Icon name="plus" size={10} /></button>}
+    </div>
+  )
+}

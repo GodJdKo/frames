@@ -1,5 +1,8 @@
-import { ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { AssetRef, UUID } from '../shared/model'
+import { tr } from '../shared/i18n'
+import { CSSProperties, ReactNode, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
+import type { AssetRef, SectionKind, UUID } from '../shared/model'
+import { ColorPanel } from './ColorPanel'
 
 // MARK: Sheets and passing UI state
 
@@ -18,90 +21,150 @@ export interface UIState {
   crop?: { sectionID: UUID; itemID: UUID }
   installedFonts?: { sectionID: UUID }
   reveal?: UUID
-  fullScreen: boolean
 }
-let ui: UIState = { search: false, templates: false, deck: false, recovery: false, settings: false, fullScreen: false }
+let ui: UIState = { search: false, templates: false, deck: false, recovery: false, settings: false }
 const listeners = new Set<() => void>()
 export const getUI = () => ui
 export function setUI(change: Partial<UIState>) { ui = { ...ui, ...change }; listeners.forEach(l => l()) }
 export function useUI<T>(select: (s: UIState) => T): T { return useSyncExternalStore(cb => { listeners.add(cb); return () => listeners.delete(cb) }, () => select(ui)) }
 
-// MARK: Icons
+/** True while a dialog is up, when the workspace should ignore the keyboard. */
+export const modalOpen = () => !!document.querySelector('.scrim, .present')
+export const isTyping = (t: EventTarget | null) => t instanceof HTMLInputElement && t.type !== 'range' && t.type !== 'checkbox' || t instanceof HTMLTextAreaElement
+export const endTextEditing = () => { (document.activeElement as HTMLElement | null)?.blur() }
+export const copyText = (text: string) => { void navigator.clipboard.writeText(text) }
+
+// MARK: Icons, drawn to look like the symbols the Mac app uses
+
+const rr = (x: number, y: number, w: number, h: number, r = 2) =>
+  `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${-(w - 2 * r)}a${r} ${r} 0 0 1 ${-r} ${-r}v${-(h - 2 * r)}a${r} ${r} 0 0 1 ${r} ${-r}z`
+const circle = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`
+const star = 'M12 3.2l2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6-4.4-4.2 6-.8z'
 
 const paths: Record<string, string> = {
-  plus: 'M12 5v14M5 12h14', x: 'M6 6l12 12M18 6L6 18', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
-  gear: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1',
-  sidebar: 'M4 5h16v14H4zM9 5v14', sidebarRight: 'M4 5h16v14H4zM15 5v14', play: 'M8 5l11 7-11 7z', pause: 'M8 5v14M16 5v14',
-  share: 'M12 3v12M8 7l4-4 4 4M5 13v7h14v-7', star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
-  globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
-  down: 'M6 9l6 6 6-6', left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', refresh: 'M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5', home: 'M4 11l8-7 8 7v9H4z',
-  expand: 'M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7', shrink: 'M20 10h-6V4M4 14h6v6M14 10l7-7M3 21l7-7',
-  photoPlus: 'M4 6h12v9H4zM4 15l3-3 3 3 2-2 4 4M19 3v6M16 6h6', pencil: 'M4 20l1-4L16 5l3 3L8 19z', scribble: 'M4 16c2-6 4-9 6-9s0 8 3 8 2-6 4-6 2 3 3 3',
-  eyedropper: 'M14 5l5 5M4 20l1-4 9-9 4 4-9 9zM16 3l5 5', music: 'M9 18V6l10-2v12M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3zM19 16a3 3 0 1 1-3-3 3 3 0 0 1 3 3z',
-  grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', text: 'M5 6h14M12 6v13M9 19h6',
-  camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 11a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z', tidy: 'M4 4h7v7H4zM13 4h7v4h-7zM13 11h7v9h-7zM4 14h7v6H4z',
-  folder: 'M3 6h6l2 2h10v11H3z', filePlus: 'M6 3h8l4 4v14H6zM12 11v6M9 14h6', blank: 'M4 5h16v14H4zM12 9v6M9 12h6', check: 'M5 12l5 5 9-10',
-  eraser: 'M5 16l9-9 5 5-5 5H8zM11 19h9', line: 'M5 19L19 5', arrow: 'M5 19L19 5M10 5h9v9', marker: 'M5 19l4-1 9-9-3-3-9 9zM14 6l4 4',
-  crayon: 'M5 19l3-1 10-10-2-2L6 16zM14 7l3 3', pen: 'M4 20l4-1 11-11-3-3L5 16z', pencil2: 'M4 20l1-4L16 5l3 3L8 19z', align: 'M4 5v14M8 8h10M8 14h6',
-  tint: 'M12 4c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z', shield: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z',
+  plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', x: 'M6 6l12 12M18 6L6 18', check: 'M5 12.5l4.5 4.5L19 7', ellipsis: 'M5 12h.01M12 12h.01M19 12h.01',
+  search: circle(10.5, 10.5, 6.5) + 'M15.5 15.5L20 20',
+  gear: circle(12, 12, 3) + 'M10.3 3h3.4l.5 2.6 1.5.9 2.5-.9 1.7 3-2 1.7v1.8l2 1.7-1.7 3-2.5-.9-1.5.9-.5 2.6h-3.4l-.5-2.6-1.5-.9-2.5.9-1.7-3 2-1.7v-1.8l-2-1.7 1.7-3 2.5.9 1.5-.9z',
+  sidebar: rr(3, 5, 18, 14, 3) + 'M9.5 5v14', sidebarRight: rr(3, 5, 18, 14, 3) + 'M14.5 5v14',
+  down: 'M6 9.5l6 6 6-6', left: 'M14.5 5l-7 7 7 7', right: 'M9.5 5l7 7-7 7',
+  refresh: 'M19.5 12.5a7.5 7.5 0 1 1-2-5.6M18 2.8v4.4h-4.4', home: 'M3.5 11.5L12 4l8.5 7.5M6 10v10h4.5v-5.5h3V20H18V10',
+  expand: 'M14 5h5v5M19 5l-6 6M10 19H5v-5M5 19l6-6', shrink: 'M19 10h-5V5M14 10l6-6M5 14h5v5M10 14l-6 6',
+  photoPlus: rr(3, 5, 15, 12.5, 2) + 'M3.5 15l4-4 4 4 2-2 4 4' + circle(18, 17, 4) + 'M18 15v4M16 17h4',
+  photo: rr(3, 5, 18, 14, 2.5) + 'M3.5 17l5-5 4.5 4.5 2.5-2.5 5 5' + circle(15.5, 9.5, 1.3),
+  scribble: 'M4 17c2-6 5-11 7-10s-2 9 0 10 3-6 5-5-1 5 1 5 2-2 3-3',
+  eyedropper: 'M13 7.5l3.5 3.5M14.5 9l2.6-5.2a2 2 0 0 1 3.1 3.1L15 9.5M13 7.5L5 15.5 4 20l4.5-1 8-8',
+  tidy: rr(3, 6, 7, 5, 1) + rr(3, 14, 7, 4, 1) + rr(13, 6, 8, 12, 1),
+  align: 'M4 4v16' + rr(7, 7, 13, 4, 1) + rr(7, 14, 8, 4, 1),
+  share: 'M12 15V3.5M8.5 7L12 3.5 15.5 7M8 10H6v10.5h12V10h-2',
+  zoomFit: circle(10.5, 10.5, 6.5) + 'M15.5 15.5L20 20M8.5 12.5l4-4M9.5 8.5h3v3M11.5 12.5h-3v-3',
+  play: 'M8 5l11 7-11 7z', pause: 'M8.5 5v14M15.5 5v14', back: 'M18 6l-8 6 8 6zM6 6v12', forward: 'M6 6l8 6-8 6zM18 6v12',
+  playRect: rr(3, 5, 18, 14, 2.5) + 'M10 9l5.5 3-5.5 3z', plusRect: rr(3, 5, 18, 14, 2.5) + 'M12 9v6M9 12h6',
+  plusSquare: rr(4, 4, 16, 16, 3) + 'M12 8v8M8 12h8',
+  music: 'M10 18V6l9-2v12' + circle(7.5, 18, 2.5) + circle(16.5, 16, 2.5), musicList: 'M11 18V8l6-1.5V16M3 6h8M3 10h5M3 14h4' + circle(8.5, 18, 2.5) + circle(14.5, 16, 2.5),
+  grid: rr(4, 4, 7, 7, 1.5) + rr(13, 4, 7, 7, 1.5) + rr(4, 13, 7, 7, 1.5) + rr(13, 13, 7, 7, 1.5),
+  film: rr(3, 5, 18, 14, 2) + 'M7 5v14M17 5v14M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4',
+  swatches: rr(4, 4, 6, 16, 1.5) + 'M10 9l4-4 4 4-8 8M10 20h10v-6h-4' + circle(7, 17, .6),
+  notes: rr(5, 3, 14, 10, 2) + 'M5.5 11l3.5-3 3 2.5 2-1.5 4 3M5 17h14M5 21h9',
+  camera: 'M3 8.5a2 2 0 0 1 2-2h2.5l1.5-2h6l1.5 2H19a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z' + circle(12, 12.5, 3.5),
+  folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+  folderPlus: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 10.5v5M9.5 13h5',
+  filePlus: 'M6 3h8l4 4v14H6zM14 3v4h4M12 11v6M9 14h6', alignLeft: 'M4 6h16M4 10h10M4 14h16M4 18h10',
+  categoryPlus: rr(4, 11, 13, 9, 2) + 'M7 8h10M9 5h6M20 12v6M17 15h6', handle: 'M5 8h14M5 12h14M5 16h14',
+  pen: 'M12 3L7 20M12 3l5 17M8.5 14h7', pencil: 'M4 20l1-4L16 5l3 3L8 19z', marker: 'M8 15l8-10 3 2.5-8 10-4 .5zM4 21h16',
+  crayon: 'M20 4c-3 0-8 5-10 8l2.5 2.5c3-2.500 7.5-7.5 7.5-10.5zM9 13c-3 0-2 5-6 7 4 1 9 0 8.500-5', line: 'M5 19L19 5', arrow: 'M6 18L18 6M9 6h9v9',
+  eraser: 'M4 15l9.5-9.500 6.500 6.500-7.500 7.500H8zM9 10l6.500 6.500M12.500 19.500H21',
+  star, starFill: star, globe: circle(12, 12, 8.5) + 'M3.5 12h17M12 3.5c3 3 3 14 0 17M12 3.5c-3 3-3 14 0 17',
+  speaker: 'M4 9.500h4l5-4v13l-5-4H4zM16.500 9a4 4 0 0 1 0 6', speakerOff: 'M4 9.500h4l5-4v13l-5-4H4zM16 9.500l5 5M21 9.500l-5 5',
+  text: 'M5 6h14M12 6v13M9 19h6',
 }
+const filled = new Set(['starFill'])
+
+export const sectionIcon: Record<SectionKind, string> = { moodboard: 'grid', storyboard: 'film', palette: 'swatches', typography: 'aa' }
+
 export function Icon({ name, size = 16, className }: { name: string; size?: number; className?: string }) {
+  if (name === 'aa') return <span className={`aa ${className ?? ''}`} style={{ fontSize: size * 0.8, width: size }} aria-hidden>Aa</span>
   return (
-    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill={filled.has(name) ? 'currentColor' : 'none'}
+      stroke="currentColor" strokeWidth={size < 12 ? 2.4 : 1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden style={{ flex: 'none' }}>
       <path d={paths[name] ?? paths.plus} />
     </svg>
   )
 }
-export function IconButton({ name, title, onClick, size = 16, active, disabled, className = '' }: {
-  name: string; title: string; onClick?: (e: React.MouseEvent) => void; size?: number; active?: boolean; disabled?: boolean; className?: string
+export function IconButton({ name, title, onClick, size = 16, disabled, className = '' }: {
+  name: string; title: string; onClick?: (e: React.MouseEvent) => void; size?: number; disabled?: boolean; className?: string
 }) {
-  return <button className={`icon-btn ${active ? 'on' : ''} ${className}`} title={title} aria-label={title} onClick={onClick} disabled={disabled}><Icon name={name} size={size} /></button>
+  return <button className={`icon-btn ${className}`} title={title} aria-label={title} onClick={onClick} disabled={disabled}><Icon name={name} size={size} /></button>
+}
+
+// MARK: Text fields
+
+/** A name being edited in place. Return or clicking away keeps it; Escape does not. */
+export function Rename({ initial, onDone, style }: { initial: string; onDone: (name: string | null) => void; style?: CSSProperties }) {
+  const [text, setText] = useState(initial)
+  const done = useRef(false)
+  const finish = (v: string | null) => { if (!done.current) { done.current = true; onDone(v) } }
+  return <input className="rename" autoFocus value={text} style={style} spellCheck={false} onFocus={e => e.target.select()} onChange={e => setText(e.target.value)}
+    onBlur={() => finish(text)} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') finish(text); if (e.key === 'Escape') finish(null) }}
+    onClick={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()} />
 }
 
 // MARK: Menus, popovers and sheets
 
 export interface MenuItem { label: string; onClick?: () => void; disabled?: boolean; danger?: boolean; checked?: boolean; icon?: string; items?: MenuItem[]; divider?: boolean }
+export const divider: MenuItem = { label: '', divider: true }
 
 export function Menu({ items, x, y, onClose }: { items: MenuItem[]; x: number; y: number; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState({ x, y })
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (el) setPos({ x: Math.max(4, Math.min(x, innerWidth - el.offsetWidth - 4)), y: Math.max(4, y + el.offsetHeight > innerHeight - 4 ? y - el.offsetHeight : y) })
+  }, [x, y])
   useEffect(() => {
-    const r = ref.current?.getBoundingClientRect()
-    if (r) setPos({ x: Math.max(4, Math.min(x, innerWidth - r.width - 4)), y: Math.max(4, Math.min(y, innerHeight - r.height - 4)) })
-    const close = (e: Event) => { if (!ref.current?.contains(e.target as Node)) onClose() }
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    addEventListener('pointerdown', close, true); addEventListener('keydown', key); addEventListener('blur', onClose)
-    return () => { removeEventListener('pointerdown', close, true); removeEventListener('keydown', key); removeEventListener('blur', onClose) }
-  }, [x, y, onClose])
-  return (
-    <div className="menu" ref={ref} style={{ left: pos.x, top: pos.y }} role="menu">
+    const close = (e: Event) => { if (!(e.target as HTMLElement).closest?.('.menu')) onClose() }
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }
+    addEventListener('pointerdown', close, true); addEventListener('keydown', key, true); addEventListener('blur', onClose)
+    return () => { removeEventListener('pointerdown', close, true); removeEventListener('keydown', key, true); removeEventListener('blur', onClose) }
+  }, [onClose])
+  // Drawn at the top of the page, so a menu opened from a bar or a row isn't clipped or clicked through to it.
+  return createPortal(
+    <div className="menu no-drag" ref={ref} style={{ left: pos.x, top: pos.y }} role="menu"
+      onPointerDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()} onContextMenu={e => { e.preventDefault(); e.stopPropagation() }}>
       <MenuList items={items} onClose={onClose} />
-    </div>
-  )
+    </div>, document.body)
 }
 function MenuList({ items, onClose }: { items: MenuItem[]; onClose: () => void }) {
   const [open, setOpen] = useState<number>()
   return <>{items.map((it, i) => it.divider ? <div key={i} className="menu-divider" /> : (
     <div key={i} className="menu-row-wrap" onMouseEnter={() => setOpen(it.items ? i : undefined)}>
-      <button className={`menu-row ${it.danger ? 'danger' : ''}`} disabled={it.disabled} role="menuitem"
-        onClick={() => { if (it.items) return; onClose(); it.onClick?.() }}>
+      <button className={`menu-row ${open === i ? 'open' : ''}`} disabled={it.disabled} role="menuitem" onClick={() => { if (it.items) return; onClose(); it.onClick?.() }}>
         <span className="menu-check">{it.checked ? <Icon name="check" size={12} /> : it.icon ? <Icon name={it.icon} size={13} /> : null}</span>
         <span className="menu-label">{it.label}</span>
-        {it.items && <Icon name="right" size={11} />}
+        {it.items && <Icon name="right" size={10} />}
       </button>
-      {it.items && open === i && <div className="menu submenu"><MenuList items={it.items} onClose={onClose} /></div>}
+      {it.items && open === i && !it.disabled && <Submenu items={it.items} onClose={onClose} />}
     </div>
   ))}</>
 }
+function Submenu({ items, onClose }: { items: MenuItem[]; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current!, r = el.getBoundingClientRect()
+    if (r.right > innerWidth - 4) { el.style.left = 'auto'; el.style.right = 'calc(100% - 4px)' }
+    if (r.bottom > innerHeight - 4) el.style.top = `${innerHeight - 4 - r.bottom - 5}px`
+  }, [])
+  return <div className="menu submenu" ref={ref}><MenuList items={items} onClose={onClose} /></div>
+}
 
-/** A button that opens a menu below it. */
-export function MenuButton({ items, children, className = '', title, align = 'left' }: { items: MenuItem[] | (() => MenuItem[]); children: ReactNode; className?: string; title?: string; align?: 'left' | 'right' }) {
+/** A button that opens a menu below it, or above it near the bottom of the window. */
+export function MenuButton({ items, children, className = '', title, style }: { items: MenuItem[] | (() => MenuItem[]); children: ReactNode; className?: string; title?: string; style?: CSSProperties }) {
   const [at, setAt] = useState<{ x: number; y: number }>()
   return (
     <>
-      <button className={className} title={title} onClick={e => {
+      <button className={className} title={title} aria-label={title} style={style} onClick={e => {
+        e.stopPropagation()
         const r = e.currentTarget.getBoundingClientRect()
-        setAt({ x: align === 'right' ? r.right - 190 : r.left, y: r.bottom + 4 })
+        setAt({ x: r.left, y: r.bottom + 60 > innerHeight ? r.top - 4 : r.bottom + 4 })
       }}>{children}</button>
       {at && <Menu items={typeof items === 'function' ? items() : items} x={at.x} y={at.y} onClose={() => setAt(undefined)} />}
     </>
@@ -116,41 +179,77 @@ export function useContextMenu() {
   }
 }
 
-export function Sheet({ title, children, onClose, width = 400, footer }: { title?: string; children: ReactNode; onClose: () => void; width?: number; footer?: ReactNode }) {
+export interface Anchor { left: number; right: number; top: number; bottom: number }
+export const anchorOf = (e: { currentTarget: Element }): Anchor => e.currentTarget.getBoundingClientRect()
+
+/** A bubble with an arrow pointing at what it belongs to. */
+export function Popover({ at, onClose, children, width = 240, className = '' }: { at: Anchor; onClose: () => void; children: ReactNode; width?: number; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState<{ left: number; top: number; arrow: number; above: boolean }>()
+  useLayoutEffect(() => {
+    const el = ref.current!
+    const middle = (at.left + at.right) / 2
+    const left = Math.max(8, Math.min(middle - width / 2, innerWidth - width - 8))
+    const above = at.bottom + el.offsetHeight + 14 > innerHeight && at.top - el.offsetHeight - 14 > 0
+    setPos({ left, above, top: above ? at.top - el.offsetHeight - 10 : at.bottom + 10, arrow: Math.max(18, Math.min(middle - left, width - 18)) })
+  }, [at.left, at.right, at.top, at.bottom, width])
   useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    const close = (e: Event) => { const t = e.target as HTMLElement; if (!ref.current?.contains(t) && !t.closest?.('.menu, .color-panel')) onClose() }
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.color-panel')) { e.stopPropagation(); onClose() } }
+    addEventListener('pointerdown', close, true); addEventListener('keydown', key, true)
+    return () => { removeEventListener('pointerdown', close, true); removeEventListener('keydown', key, true) }
+  }, [onClose])
+  return createPortal(
+    <div className={`popover no-drag ${pos?.above ? 'above' : ''} ${className}`} ref={ref} onPointerDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}
+      style={{ width, left: pos?.left ?? 0, top: pos?.top ?? 0, visibility: pos ? 'visible' : 'hidden', ['--arrow' as string]: `${pos?.arrow ?? 0}px` }}>
+      {children}
+    </div>, document.body)
+}
+
+/** A dialog. Like a sheet on the Mac, only its own buttons and Escape close it. */
+export function Sheet({ title, children, onClose, width = 400, footer, className = '' }: { title?: string; children: ReactNode; onClose: () => void; width?: number; footer?: ReactNode; className?: string }) {
+  const close = useRef(onClose)
+  close.current = onClose
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.color-panel')) close.current() }
     addEventListener('keydown', key)
     return () => removeEventListener('keydown', key)
-  }, [onClose])
-  return (
-    <div className="scrim" onPointerDown={e => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="sheet" style={{ width }} role="dialog" aria-label={title}>
+  }, [])
+  return createPortal(
+    <div className="scrim">
+      <div className={`sheet no-drag ${className}`} style={{ width }} role="dialog" aria-label={title}>
         {title && <h2>{title}</h2>}
         {children}
         {footer && <div className="sheet-footer">{footer}</div>}
       </div>
-    </div>
-  )
+    </div>, document.body)
 }
 
-export function Popover({ at, onClose, children, width = 240 }: { at: { x: number; y: number }; onClose: () => void; children: ReactNode; width?: number }) {
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const close = (e: Event) => { if (!ref.current?.contains(e.target as Node)) onClose() }
-    addEventListener('pointerdown', close, true)
-    return () => removeEventListener('pointerdown', close, true)
-  }, [onClose])
-  return <div className="popover" ref={ref} style={{ left: Math.max(8, Math.min(at.x, innerWidth - width - 8)), top: at.y, width }}>{children}</div>
+export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
+  return <button className={`switch ${on ? 'on' : ''}`} role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}><i /></button>
 }
 
 export const SWATCHES = ['#111111', '#FFFFFF', '#8C8C8C', '#E0402F', '#F08C1E', '#F5D90A', '#2FA25A', '#2B6BE4', '#8E5CD9', '#E8508B']
 export function ColorRow({ selected, onPick }: { selected?: string; onPick: (hex: string) => void }) {
+  const value = selected && /^#[0-9a-f]{6}$/i.test(selected) ? selected : '#111111'
   return (
     <div className="color-row">
       {SWATCHES.map(h => <button key={h} className={`dot ${selected?.toUpperCase() === h ? 'on' : ''}`} style={{ background: h }} title={h} aria-label={h} onClick={() => onPick(h)} />)}
-      <label className="dot custom" title="Custom colour"><input type="color" value={selected && /^#[0-9a-f]{6}$/i.test(selected) ? selected : '#888888'} onChange={e => onPick(e.target.value.toUpperCase())} /></label>
+      <ColorWell value={value} onPick={onPick} />
     </div>
   )
 }
+/** The oblong well that opens the colour chooser. */
+export function ColorWell({ value, onPick }: { value: string; onPick: (hex: string) => void }) {
+  const [at, setAt] = useState<Anchor>()
+  return <>
+    <button className="well" title={tr('Custom colour')} aria-label={tr('Custom colour')} style={{ background: value }} onClick={e => setAt(at ? undefined : anchorOf(e))} />
+    {at && <ColorPanel at={at} value={value} onPick={onPick} onClose={() => setAt(undefined)} />}
+  </>
+}
 
-export function FloatingBar({ children, className = '' }: { children: ReactNode; className?: string }) { return <div className={`floating-bar ${className}`}>{children}</div> }
+export function FloatingBar({ children, className = '' }: { children: ReactNode; className?: string }) {
+  // Clicks on the bar must not reach the board underneath.
+  return <div className={`floating-bar no-drag ${className}`} onPointerDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()} onContextMenu={e => { e.preventDefault(); e.stopPropagation() }}>{children}</div>
+}
+export const BarSep = () => <span className="sep" />

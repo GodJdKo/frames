@@ -39,10 +39,10 @@ final class Favourites {
 
     func site(_ id: String) -> SiteRef { all.first { $0.id == id } ?? (id == "web" ? .web : .arena) }
 
-    func isFavourite(_ url: URL?) -> Bool { added.contains { $0.url == url } }
+    func isFavourite(_ url: URL?) -> Bool { added.contains { favourite in url.map { sameAddress(favourite.url, $0) } ?? false } }
 
     func toggle(_ url: URL, name: String) {
-        if let i = added.firstIndex(where: { $0.url == url }) {
+        if let i = added.firstIndex(where: { sameAddress($0.url, url) }) {
             added.remove(at: i)
         } else {
             added.append(Favourite(id: UUID().uuidString, name: name, url: url))
@@ -238,7 +238,7 @@ struct SiteView: View {
                 BarButton(symbol: "chevron.right", help: "Forward") { browser.webView.goForward() }
                     .disabled(!browser.canGoForward)
                 BarButton(symbol: "arrow.clockwise", help: "Reload") { browser.webView.reload() }
-                BarButton(symbol: "house", help: "\(site.name) home") { browser.webView.load(URLRequest(url: site.home)) }
+                BarButton(symbol: "house", help: String(localized: "\(site.name) home")) { browser.webView.load(URLRequest(url: site.home)) }
                 if !browser.loading || site.id == "web" || !site.isBuiltIn {
                     TextField("Search or enter an address", text: $address)
                         .textFieldStyle(.roundedBorder)
@@ -262,7 +262,8 @@ struct SiteView: View {
                 .padding(.horizontal, 6)
                 .padding(.bottom, 6)
             if let url = browser.url, canAdd(url) {
-                Button("Add this \(site.id == "arena" ? "block" : "pin") to \(project.selectedSection.name)") { add(url, browser) }
+                Button(site.id == "arena" ? String(localized: "Add this block to \(project.selectedSection.name)")
+                                          : String(localized: "Add this pin to \(project.selectedSection.name)")) { add(url, browser) }
                     .buttonStyle(AccentButtonStyle())
                     .lineLimit(1)
                     .padding(.bottom, 10)
@@ -284,7 +285,7 @@ struct SiteView: View {
                 source = .web(url)
             } else {
                 let forms = await browser.currentPin()
-                guard !forms.isEmpty else { store.warning = "No picture was found on this pin yet. Try again once it has loaded."; return }
+                guard !forms.isEmpty else { store.warning = String(localized: "No picture was found on this pin yet. Try again once it has loaded."); return }
                 source = .anyOf(forms)
             }
             MediaImport.add([source], store: store) { refs in

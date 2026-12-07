@@ -3,6 +3,9 @@ import type { Library, Project, AssetInfo } from '../shared/model'
 export interface FontFace2 { path: string; family: string; style: string; postScript: string }
 export interface FramesApi {
   platform: string
+  popupMenu(): Promise<void>
+  setTheme(theme: 'system' | 'light' | 'dark'): Promise<void>
+  systemAccent(): Promise<string>
   loadLibrary(): Promise<{ library: Library | null; warning?: string }>
   saveLibrary(lib: Library): Promise<void>
   snapshots(): Promise<{ date: string; library: Library }[]>
@@ -31,6 +34,8 @@ export interface FramesApi {
   webviewPreload(): Promise<string>
   onOpenFile(handler: (path: string) => void): void
   onMenu(handler: (command: string) => void): void
+  setLanguage(code: string): Promise<void>
+  reload(): Promise<void>
   onFullScreen(handler: (on: boolean) => void): void
   setTitleBarColors(symbol: string): Promise<void>
 }

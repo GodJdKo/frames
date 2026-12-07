@@ -1,111 +1,151 @@
-import { useState } from 'react'
-import { BoardSection, ColourPalette, PaletteCategory, Project, UUID, isLight, normaliseHex, paletteAdd, paletteMove, paletteOf, paletteRemove, paletteSlots, uuid } from '../shared/model'
-import { announce, edit } from './store'
-import { Icon, FloatingBar, useContextMenu, Popover, setUI } from './ui'
-import { importDrop } from './media'
-import { pickFromScreen } from './colours'
+import { tr } from '../shared/i18n'
+import { useRef, useState } from 'react'
+import {
+  BoardSection, ColourPalette, PaletteCategory, PaletteColor, Project, UUID, isLight, moveItem, paletteAdd, paletteMove, paletteOf, paletteRemove, paletteSlots, uuid,
+} from '../shared/model'
+import { edit, endCoalescing, warn } from './store'
+import { Anchor, BarSep, ColorWell, FloatingBar, Icon, IconButton, Popover, anchorOf, copyText, divider, useContextMenu } from './ui'
+import { dominantColours, pickFromScreen } from './colours'
 import { exportSection } from './exporting'
 
-function mutatePalette(projectID: UUID, sectionID: UUID, fn: (p: ColourPalette) => void, coalesce?: string) {
-  edit(lib => {
-    const s = lib.projects.find(p => p.id === projectID)?.sections.find(x => x.id === sectionID)
-    const p = s && paletteOf(s)
-    if (p) fn(p)
-  }, { coalesce })
+/** The dominant colours of each picture file that can be read. */
+async function coloursOf(files: File[]): Promise<string[]> {
+  const all = await Promise.all(files.filter(f => f.type.startsWith('image/')).map(async file => {
+    const url = URL.createObjectURL(file)
+    try { return await dominantColours(url) } catch { return [] } finally { URL.revokeObjectURL(url) }
+  }))
+  return all.flat()
 }
 
 export function PaletteView({ project, section, palette }: { project: Project; section: BoardSection; palette: ColourPalette }) {
-  const mutate = (fn: (p: ColourPalette) => void, coalesce?: string) => mutatePalette(project.id, section.id, fn, coalesce)
-  const [adding, setAdding] = useState<{ x: number; y: number; category: UUID }>()
-  const [hex, setHex] = useState('#')
-  const [over, setOver] = useState<string>()
+  const [active, setActive] = useState<UUID>()
+  const [editing, setEditing] = useState<{ id: UUID; at: Anchor }>()
+  const [adding, setAdding] = useState<Anchor>()
+  const [newColour, setNewColour] = useState('#0A84FF')
+  const picker = useRef<HTMLInputElement>(null)
   const menu = useContextMenu()
 
-  const dropOn = async (e: React.DragEvent, category: PaletteCategory, at?: number) => {
-    e.preventDefault(); e.stopPropagation(); setOver(undefined)
-    const text = e.dataTransfer.getData('text/plain')
-    if (text.startsWith('colour:')) { mutate(p => paletteMove(p, text.slice(7), category.id, at)); return }
-    const got = await importDrop(e.dataTransfer)
-    if (got[0]) setUI({ palette: { asset: got[0].asset, sectionID: section.id } })
+  const mutate = (fn: (p: ColourPalette) => void, coalesce?: string) => edit(lib => {
+    const s = lib.projects.find(p => p.id === project.id)?.sections.find(x => x.id === section.id)
+    const p = s && paletteOf(s)
+    if (p) fn(p)
+  }, { coalesce })
+  const colourEdit = (id: UUID, fn: (c: PaletteColor) => void, coalesce: string) =>
+    mutate(p => { for (const c of p.categories) for (const k of c.colors) if (k.id === id) fn(k) }, coalesce)
+
+  const current: PaletteCategory | undefined = palette.categories.find(c => c.id === active) ?? palette.categories[0]
+  const editingColour = editing && palette.categories.flatMap(c => c.colors).find(k => k.id === editing.id)
+
+  const addCategory = () => {
+    const id = uuid()
+    mutate(p => { p.categories.push({ id, name: tr('New category'), colors: [] }) })
+    setActive(id)
   }
-  const eyedrop = async (category: PaletteCategory) => {
-    const picked = await pickFromScreen()
-    if (picked) mutate(p => { paletteAdd(p, [picked], category.id) })
-    else if (!window.EyeDropper) announce('The colour picker is not available here')
+  const addFrom = async (files: File[], category?: UUID) => {
+    const hexes = await coloursOf(files)
+    if (!hexes.length) return warn(tr('No picture was found to take colours from.'))
+    mutate(p => { paletteAdd(p, hexes, category) })
   }
-  const addHex = () => {
-    const h = normaliseHex(hex)
-    if (!h || !adding) { announce('Enter a colour like #C3FF00'); return }
-    mutate(p => { paletteAdd(p, [h], adding.category) })
-    setAdding(undefined); setHex('#')
+  const eyedrop = async () => {
+    const target = current?.id
+    const hex = await pickFromScreen()
+    if (!hex) { if (!window.EyeDropper) warn(tr('The colour picker is not available here.')); return }
+    copyText(hex)
+    mutate(p => { paletteAdd(p, [hex], target) })
   }
+
+  /** A swatch or a category dragged from this palette, or picture files from outside. */
+  const drop = (category: PaletteCategory, at?: number) => ({
+    onDragOver: (e: React.DragEvent) => e.preventDefault(),
+    onDrop: (e: React.DragEvent) => {
+      e.preventDefault(); e.stopPropagation()
+      const text = e.dataTransfer.getData('text/plain')
+      if (text.startsWith('swatch:')) mutate(p => paletteMove(p, text.slice(7), category.id, at))
+      else if (text.startsWith('category:')) mutate(p => moveItem(p.categories, p.categories.findIndex(c => c.id === text.slice(9)), p.categories.findIndex(c => c.id === category.id)))
+      else if (e.dataTransfer.files.length) void addFrom([...e.dataTransfer.files], category.id)
+    },
+  })
 
   return (
     <div className="palette">
-      <div className="palette-scroll">
-        {palette.categories.map(category => {
-          const slots = paletteSlots(category)
-          return (
-            <section key={category.id} className="category">
+      <div className="palette-scroll" onDragOver={e => e.preventDefault()}
+        onDrop={e => { e.preventDefault(); if (e.dataTransfer.files.length) void addFrom([...e.dataTransfer.files], current?.id) }}>
+        <div className="palette-body">
+          {palette.categories.map(category => (
+            <section key={category.id} className="category" onClick={() => setActive(category.id)} {...drop(category)}>
               <header>
-                <input className="category-name" defaultValue={category.name} key={category.id} onBlur={e => mutate(p => { const c = p.categories.find(k => k.id === category.id); if (c) c.name = e.target.value })}
-                  onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} />
-                <button className="icon-btn" title="Pick a colour from the screen" onClick={() => eyedrop(category)}><Icon name="eyedropper" size={14} /></button>
-                <button className="icon-btn" title="Add a colour by code" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setAdding({ x: r.left, y: r.bottom + 6, category: category.id }) }}><Icon name="plus" size={14} /></button>
-                <button className="icon-btn" title="Remove this category" disabled={palette.categories.length < 2}
-                  onClick={() => mutate(p => { p.categories = p.categories.filter(c => c.id !== category.id) })}><Icon name="x" size={13} /></button>
+                <span className="grip" title={tr('Drag to reorder')} draggable onDragStart={e => e.dataTransfer.setData('text/plain', `category:${category.id}`)}><Icon name="handle" size={12} /></span>
+                <input className="category-name" aria-label={tr('Category name')} placeholder={tr('Category name')} value={category.name}
+                  onChange={e => { const name = e.target.value; mutate(p => { const c = p.categories.find(k => k.id === category.id); if (c) c.name = name }, `name-${category.id}`) }}
+                  onBlur={() => endCoalescing()} onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur() }} />
+                <span className="count">{category.colors.length}</span>
+                {category.id === current?.id && <span className="active-dot" title={tr('New colours go here')} />}
+                {palette.categories.length > 1 && <button className="remove" title={tr('Remove category')} aria-label={tr('Remove category')}
+                  onClick={e => { e.stopPropagation(); mutate(p => { p.categories = p.categories.filter(c => c.id !== category.id) }) }}><Icon name="x" size={10} /></button>}
               </header>
-              <div className={`boxes ${over === category.id ? 'over' : ''}`} onDragOver={e => { e.preventDefault(); setOver(category.id) }} onDragLeave={() => setOver(undefined)} onDrop={e => dropOn(e, category)}>
-                {Array.from({ length: slots }, (_, i) => {
+              <div className="boxes">
+                {Array.from({ length: paletteSlots(category) }, (_, i) => {
                   const colour = category.colors[i]
-                  if (!colour) return <div key={`e${i}`} className="box empty" onDrop={e => dropOn(e, category, i)} onDragOver={e => e.preventDefault()} />
+                  if (!colour) return <div key={`empty-${i}`} className="box empty" {...drop(category)} />
                   return (
-                    <div key={colour.id} className="box" draggable style={{ background: colour.hex, color: isLight(colour.hex) ? '#000' : '#fff' }}
-                      onDragStart={e => e.dataTransfer.setData('text/plain', `colour:${colour.id}`)}
-                      onDragOver={e => e.preventDefault()} onDrop={e => dropOn(e, category, i)}
-                      onClick={() => { void navigator.clipboard.writeText(colour.hex); announce(`Copied ${colour.hex}`) }}
-                      onContextMenu={e => menu.open(e, [
-                        { label: 'Copy Hex', onClick: () => void navigator.clipboard.writeText(colour.hex) },
-                        { label: 'Rename…', onClick: () => { const n = window.prompt('Name this colour', colour.name ?? ''); if (n !== null) mutate(p => { for (const c of p.categories) for (const k of c.colors) if (k.id === colour.id) { if (n.trim()) k.name = n.trim(); else delete k.name } }) } },
-                        { label: 'Add to a Moodboard', onClick: () => addToMoodboard(project, colour.hex) },
-                        { label: '', divider: true },
-                        { label: 'Remove', danger: true, onClick: () => mutate(p => paletteRemove(p, colour.id)) },
-                      ])}>
-                      <span className="hex">{colour.hex}</span>
-                      {colour.name && <span className="cname">{colour.name}</span>}
-                    </div>
+                    <button key={colour.id} className="box" draggable aria-label={tr('Colour {0}', colour.hex)}
+                      style={{ background: colour.hex, color: isLight(colour.hex) ? '#000' : '#fff' }}
+                      onDragStart={e => e.dataTransfer.setData('text/plain', `swatch:${colour.id}`)} {...drop(category, i)}
+                      onClick={e => { setActive(category.id); setEditing({ id: colour.id, at: anchorOf(e) }) }}
+                      onContextMenu={e => {
+                        const at = anchorOf(e)
+                        const others = palette.categories.filter(c => c.id !== category.id)
+                        menu.open(e, [
+                          { label: tr('Copy {0}', colour.hex), onClick: () => copyText(colour.hex) },
+                          { label: tr('Edit…'), onClick: () => setEditing({ id: colour.id, at }) },
+                          { label: tr('Move to'), disabled: !others.length, items: others.map(c => ({ label: c.name, onClick: () => mutate(p => paletteMove(p, colour.id, c.id)) })) },
+                          divider,
+                          { label: tr('Delete'), danger: true, onClick: () => mutate(p => paletteRemove(p, colour.id)) },
+                        ])
+                      }}>
+                      <span className="hex ellipsis">{colour.name ?? colour.hex}</span>
+                      <span className="more"><Icon name="ellipsis" size={12} /></span>
+                    </button>
                   )
                 })}
               </div>
             </section>
-          )
-        })}
-        <button className="btn add-category" onClick={() => mutate(p => { p.categories.push({ id: uuid(), name: 'New category', colors: [] }) })}><Icon name="plus" size={13} /> Category</button>
+          ))}
+          <button className="add-category" onClick={addCategory}><Icon name="plus" size={13} /> {tr('Add category')}</button>
+        </div>
       </div>
-      <FloatingBar className="bottom"><button className="bar-pill" title="Export as PDF" onClick={() => void exportSection('pdf')}><Icon name="share" size={14} /> Export</button><span className="bar-pill">Drop a picture on a category to take its colours · click a colour to copy it</span></FloatingBar>
-      {adding && (
-        <Popover at={adding} onClose={() => setAdding(undefined)} width={210}>
-          <div style={{ display: 'flex', gap: 6 }}>
-            <input autoFocus value={hex} onChange={e => setHex(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') addHex() }} placeholder="#C3FF00" />
-            <button className="btn primary" onClick={addHex}>Add</button>
+
+      <FloatingBar>
+        <IconButton name="eyedropper" title={tr('Pick a colour from anywhere on screen')} onClick={() => void eyedrop()} />
+        <IconButton name="plusSquare" title={tr('Add a colour')} onClick={e => setAdding(anchorOf(e))} />
+        <IconButton name="photo" title={tr('Take the colours of a picture')} onClick={() => picker.current?.click()} />
+        <BarSep />
+        <IconButton name="categoryPlus" title={tr('Add a category')} onClick={addCategory} />
+        <IconButton name="share" title={tr('Export as image (Ctrl+E)')} onClick={() => void exportSection()} />
+        <span className="target">→ {current?.name ?? tr('Colours')}</span>
+      </FloatingBar>
+      <input ref={picker} type="file" accept="image/*" multiple hidden onChange={e => { const files = [...(e.target.files ?? [])]; e.target.value = ''; if (files.length) void addFrom(files, current?.id) }} />
+
+      {editing && editingColour && <Popover at={editing.at} width={240} onClose={() => { setEditing(undefined); endCoalescing() }}>
+        <div className="stack">
+          <div style={{ fontFamily: 'var(--mono)', fontSize: 14 }}>{editingColour.hex}</div>
+          <input placeholder={tr('Name (optional)')} value={editingColour.name ?? ''}
+            onChange={e => { const name = e.target.value; colourEdit(editing.id, k => { if (name) k.name = name; else delete k.name }, `colour-name-${editing.id}`) }} />
+          <div className="row"><span className="grow">{tr('Colour')}</span><ColorWell value={editingColour.hex} onPick={hex => colourEdit(editing.id, k => { k.hex = hex }, `colour-${editing.id}`)} /></div>
+          <div className="row">
+            <button className="btn" onClick={() => copyText(editingColour.hex)}>{tr('Copy hex')}</button>
+            <span className="grow" />
+            <button className="btn danger" onClick={() => { setEditing(undefined); mutate(p => paletteRemove(p, editing.id)) }}>{tr('Delete')}</button>
           </div>
-        </Popover>
-      )}
+        </div>
+      </Popover>}
+      {adding && <Popover at={adding} width={240} onClose={() => setAdding(undefined)}>
+        <div className="stack">
+          <div className="row"><span className="grow">{tr('Colour')}</span><ColorWell value={newColour} onPick={setNewColour} /></div>
+          <button className="cta" onClick={() => { mutate(p => { paletteAdd(p, [newColour], current?.id) }); setAdding(undefined) }}>{tr('Add to “{0}”', current?.name ?? tr('Colours'))}</button>
+        </div>
+      </Popover>}
       {menu.element}
     </div>
   )
-}
-
-/** Puts a colour on the first moodboard of the project, as a swatch. */
-function addToMoodboard(project: Project, hex: string) {
-  const target = project.sections.find(s => 'moodboard' in s.content && s.content.moodboard._0.purpose !== 'typography')
-  if (!target) { announce('This project has no moodboard yet'); return }
-  edit(lib => {
-    const s = lib.projects.find(p => p.id === project.id)?.sections.find(x => x.id === target.id)
-    if (!s || !('moodboard' in s.content)) return
-    const m = s.content.moodboard._0
-    const at = [-m.viewport.offset[0] / m.viewport.scale + 200, -m.viewport.offset[1] / m.viewport.scale + 200] as [number, number]
-    m.items.push({ id: uuid(), content: { swatch: { _0: hex } }, frame: [[at[0], at[1]], [96, 96]], note: '' })
-  })
-  announce(`Added ${hex} to ${target.name}`)
 }

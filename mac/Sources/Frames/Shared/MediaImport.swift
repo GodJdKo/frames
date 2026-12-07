@@ -116,9 +116,9 @@ enum MediaImport {
             let refs = imported.map(\.asset)
             let failed = expected - refs.count
             if failed > 0 {
-                let what = failed == 1 ? "One item" : "\(failed) items"
-                store.warning = "\(what) couldn't be imported. Use an image, or a MOV, MP4 or M4V video."
-                    + " Details are in import-log.txt in the Frames library folder."
+                let what = failed == 1 ? String(localized: "One item") : String(localized: "\(String(failed)) items")
+                store.warning = String(localized: "\(what) couldn't be imported. Use an image, or a MOV, MP4 or M4V video.")
+                    + " " + String(localized: "Details are in import-log.txt in the Frames library folder.")
                 record(problems, dragTypes: dragTypes, in: assets.directory.deletingLastPathComponent())
             }
             if !refs.isEmpty { completion(refs) }

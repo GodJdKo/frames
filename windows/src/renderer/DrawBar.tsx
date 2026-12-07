@@ -1,4 +1,5 @@
-import { useState, useSyncExternalStore } from 'react'
+import { tr } from '../shared/i18n'
+import { useSyncExternalStore } from 'react'
 import type { PenTool } from '../shared/model'
 import { penWidths } from '../shared/model'
 import { ColorRow, Icon } from './ui'
@@ -16,23 +17,21 @@ export function chooseMode(mode: DrawMode) {
 export const eraserRadius = 10
 
 const choices: { mode: DrawMode; icon: string; name: string }[] = [
-  { mode: 'pen', icon: 'pen', name: 'Pen' }, { mode: 'pencil', icon: 'pencil2', name: 'Pencil' }, { mode: 'marker', icon: 'marker', name: 'Marker' },
-  { mode: 'crayon', icon: 'crayon', name: 'Crayon' }, { mode: 'line', icon: 'line', name: 'Line' }, { mode: 'arrow', icon: 'arrow', name: 'Arrow' },
-  { mode: 'eraser', icon: 'eraser', name: 'Eraser (removes whole strokes)' },
+  { mode: 'pen', icon: 'pen', name: tr('Pen') }, { mode: 'pencil', icon: 'pencil', name: tr('Pencil') }, { mode: 'marker', icon: 'marker', name: tr('Marker') },
+  { mode: 'crayon', icon: 'crayon', name: tr('Crayon') }, { mode: 'line', icon: 'line', name: tr('Line') }, { mode: 'arrow', icon: 'arrow', name: tr('Arrow') },
+  { mode: 'eraser', icon: 'eraser', name: tr('Eraser (removes whole strokes)') },
 ]
 
-export function DrawBar({ done, extra }: { done: () => void; extra?: React.ReactNode }) {
+export function DrawBar({ done, className = '' }: { done: () => void; className?: string }) {
   const t = useTools()
-  const [, force] = useState(0)
-  void force
   return (
-    <div className="draw-bar no-drag">
+    // Presses on the bar must not draw on, or select, what is underneath.
+    <div className={`draw-bar no-drag ${className}`} onPointerDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()} onContextMenu={e => { e.preventDefault(); e.stopPropagation() }}>
       <div className="row">
         {choices.map(c => <button key={c.mode} className={`tool ${t.mode === c.mode ? 'sel' : ''}`} title={c.name} aria-label={c.name} onClick={() => chooseMode(c.mode)}><Icon name={c.icon} size={15} /></button>)}
         <span className="sep" />
-        <input type="range" min={1} max={48} value={t.width} title="Thickness" onChange={e => { const w = +e.target.value; setTools({ width: w, widths: { ...t.widths, [t.mode]: w } }) }} />
-        {extra}
-        <button className="btn" onClick={done}>Done</button>
+        <input type="range" min={1} max={48} value={t.width} title={tr('Thickness')} aria-label={tr('Thickness')} onChange={e => { const w = +e.target.value; setTools({ width: w, widths: { ...t.widths, [t.mode]: w } }) }} />
+        <button className="btn" onClick={done}>{tr('Done')}</button>
       </div>
       <ColorRow selected={t.color} onPick={color => setTools({ color })} />
     </div>

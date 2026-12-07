@@ -1,62 +1,68 @@
+import { tr } from '../shared/i18n'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
-  BoardSection, CanvasItem, FontSpecimen, Moodboard, Point, Project, Rect, Stroke, TextSize, UUID, isVideo, moodboardOf, projectAddToPalette, textPoints, uuid,
+  BoardSection, CanvasItem, FontSpecimen, Moodboard, Point, Project, Rect, Size, Stroke, TextSize, UUID, Viewport, isVideo, moodboardOf, projectAddToPalette, textPoints, uuid,
 } from '../shared/model'
 import {
-  Alignment, Corner, addSpecimens, addSwatches, align, arrangeLines, autoArrange, bringToFront, contentAspect, corners, distribute, drawStroke, eraseAt, expandGroups,
-  fitting, group, intersects, itemAsset, itemBounds, itemRotation, offsetRect, openSpot, placement, recolor, removeItems, resizeFromCorner, resizeTurned, rect, rh, rw, rx, ry,
-  scaleRange, sendToBack, snapRect, toCanvas, toScreen, ungroup, unionRects, updateItem, zoomed, midX, midY,
+  Alignment, Corner, addSpecimens, addSwatches, align, arrangeLines, autoArrange, bringToFront, corners, distribute, drawStroke, duplicateItem, eraseAt, expandGroups,
+  fitting, group, intersects, itemAsset, itemBounds, itemRotation, offsetRect, onScreen, openSpot, placement, recolor, rect, removeItems, resizeFromCorner, resizeTurned,
+  rh, rw, rx, ry, sendToBack, snapRect, specimenHeight, toCanvas, toScreen, toStored, ungroup, unionRects, updateItem, zoomed, midX, midY,
 } from '../shared/board'
 import { pinterestCandidates } from '../shared/web'
-import { announce, edit, navigate } from './store'
-import { Icon, IconButton, MenuItem, MenuButton, useContextMenu, setUI, FloatingBar, ColorRow } from './ui'
-import { Imported, assetUrl, chooseAndImport, importDrop, importFiles, importWeb } from './media'
-import { DrawBar, eraserRadius, getTools, useTools } from './DrawBar'
+import { announce, edit, endCoalescing, navigate, warn } from './store'
+import { BarSep, ColorRow, FloatingBar, Icon, IconButton, MenuButton, MenuItem, SWATCHES, copyText, divider, isTyping, modalOpen, setUI, useContextMenu, useUI } from './ui'
+import { Imported, chooseAndImport, importDrop, importFiles, importWeb } from './media'
+import { MediaView } from './MediaView'
+import { DrawBar, eraserRadius, getTools } from './DrawBar'
 import { paintStrokes } from './strokes'
 import { measureText, useFont } from './fonts'
 import { pickFromScreen } from './colours'
 import { exportSection } from './exporting'
+import { sendItems } from './transfer'
 
 type Gesture =
   | { kind: 'pan'; start: Point; offset: Point }
   | { kind: 'marquee'; start: Point; base: Set<UUID> }
-  | { kind: 'move'; start: Point; ids: UUID[]; frames: Map<UUID, Rect>; moved: boolean }
+  | { kind: 'move'; start: Point; ids: UUID[]; frames: Map<UUID, Rect>; moved: boolean; toggle?: UUID }
   | { kind: 'resize'; id: UUID; corner: Corner; start: Point; frame: Rect }
   | { kind: 'rotate'; id: UUID }
-  | { kind: 'draw'; stroke: Stroke; start: Point }
+  | { kind: 'draw'; stroke: Stroke }
 type Override = { frame: Rect; rotation?: number }
 
-const sampleText = 'The quick brown fox jumps over the lazy dog'
-const textFont = 'var(--font)'
+const sampleDefault = 'The quick brown fox jumps over the lazy dog'
+const colourNames = ['Black', 'White', 'Grey', 'Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'Pink'].map(n => tr(n))
+const alignments: [string, Alignment][] = [[tr('Align Left'), 'left'], [tr('Align Centres'), 'centerX'], [tr('Align Right'), 'right'], [tr('Align Top'), 'top'], [tr('Align Middles'), 'centerY'], [tr('Align Bottom'), 'bottom']]
 
 function findBoard(lib: { projects: Project[] }, projectID: UUID, sectionID: UUID): Moodboard | undefined {
   const s = lib.projects.find(p => p.id === projectID)?.sections.find(x => x.id === sectionID)
   return s ? moodboardOf(s) : undefined
 }
 
-/** Adds font specimens to a typography board, from the sheets that pick fonts. */
-export function addFonts(projectID: UUID, sectionID: UUID, faces: { postScript: string; family: string; style: string; path?: string }[]) {
+/** Told to the open board, which selects the new specimens and brings them into view. */
+let fontsAdded: ((ids: Set<UUID>) => void) | undefined
+
+/** Adds font specimens to a typography board, from the bar or the installed fonts sheet. */
+export function addFonts(projectID: UUID, sectionID: UUID, faces: { postScript: string; family: string; style: string; path?: string }[], sample = sampleDefault) {
+  let added = new Set<UUID>()
   edit(lib => {
     const m = findBoard(lib, projectID, sectionID)
     if (!m) return
-    const list: FontSpecimen[] = faces.map(f => ({ ...f, sample: sampleText, points: 36 }))
-    const known = new Set(m.items.flatMap(i => ('font' in i.content ? [i.content.font._0.postScript] : [])))
-    const fresh = list.filter(f => !known.has(f.postScript))
-    const lowest = m.items.reduce((y, i) => Math.max(y, ry(i.frame) + rh(i.frame)), 0)
-    const origin: Point = m.items.length ? [Math.min(...m.items.map(i => rx(i.frame))), lowest + 24] : openSpot(m)
-    addSpecimens(m, fresh, origin)
+    const list: FontSpecimen[] = faces.map(f => ({ postScript: f.postScript, family: f.family, style: f.style, path: f.path, sample: sample || sampleDefault, points: 36 }))
+    const spot = openSpot(m)
+    added = addSpecimens(m, list, [spot[0] - 260, spot[1] - 100])
   })
-  announce(`Added ${faces.length} font${faces.length === 1 ? '' : 's'}`)
+  fontsAdded?.(added)
 }
 
 export function MoodboardView({ project, section, board }: { project: Project; section: BoardSection; board: Moodboard }) {
   const typography = board.purpose === 'typography'
   const root = useRef<HTMLDivElement>(null)
-  const [size, setSize] = useState<[number, number]>([800, 600])
-  const [view, setView] = useState(board.viewport)
+  const [size, setSize] = useState<Size>([800, 600])
+  const [stored, setStored] = useState(board.viewport)
+  const view = onScreen(stored, size)
   const [sel, setSel] = useState<Set<UUID>>(new Set())
   const [over, setOverState] = useState<Map<UUID, Override>>(new Map())
-  const overRef = useRef<Map<UUID, Override>>(new Map())
+  const overRef = useRef(over)
   const setOver = (m: Map<UUID, Override>) => { overRef.current = m; setOverState(m) }
   const [marquee, setMarquee] = useState<Rect>()
   const [guides, setGuides] = useState<{ v?: number; h?: number }>({})
@@ -64,12 +70,12 @@ export function MoodboardView({ project, section, board }: { project: Project; s
   const [dropping, setDropping] = useState(false)
   const [drawing, setDrawing] = useState(false)
   const [live, setLive] = useState<Stroke>()
+  const [fitWhenReady, setFitWhenReady] = useState(false)
   const gesture = useRef<Gesture | undefined>(undefined)
   const sketch = useRef<UUID | undefined>(undefined)
-  const space = useRef(false)
-  const viewTimer = useRef<number | undefined>(undefined)
-  const tools = useTools()
+  const pending = useRef<{ timer: number; value: Viewport } | undefined>(undefined)
   const menu = useContextMenu()
+  const reveal = useUI(s => s.reveal)
 
   const mutate = useCallback((fn: (m: Moodboard) => void, coalesce?: string) =>
     edit(lib => { const m = findBoard(lib, project.id, section.id); if (m) fn(m) }, { coalesce }), [project.id, section.id])
@@ -83,113 +89,214 @@ export function MoodboardView({ project, section, board }: { project: Project; s
     return () => ro.disconnect()
   }, [])
 
-  const commitView = (v: typeof view) => {
-    setView(v)
-    window.clearTimeout(viewTimer.current)
-    viewTimer.current = window.setTimeout(() => navigate(lib => { const m = findBoard(lib, project.id, section.id); if (m) m.viewport = v }), 350)
-  }
+  // The view position is saved a moment after it stops changing, and on leaving the board.
+  const save = useCallback(() => {
+    const p = pending.current
+    if (!p) return
+    window.clearTimeout(p.timer)
+    pending.current = undefined
+    navigate(lib => { const m = findBoard(lib, project.id, section.id); if (m) m.viewport = p.value })
+  }, [project.id, section.id])
+  useEffect(() => save, [save])
 
   const items = board.items
+  const latest = useRef({ view, sel, items, drawing })
+  latest.current = { view, sel, items, drawing }
+
+  // Read from the element, so listeners registered once still see the present size.
+  const sizeNow = (): Size => [root.current!.clientWidth, root.current!.clientHeight]
+  const commitView = (v: Viewport) => {
+    const value = toStored(v, sizeNow())
+    setStored(value)
+    window.clearTimeout(pending.current?.timer)
+    pending.current = { value, timer: window.setTimeout(save, 350) }
+    latest.current = { ...latest.current, view: v }
+  }
+
   const byId = new Map(items.map(i => [i.id, i]))
   const shown = (i: CanvasItem): CanvasItem => { const o = over.get(i.id); return o ? { ...i, frame: o.frame, rotation: o.rotation ?? i.rotation } : i }
   const local = (e: { clientX: number; clientY: number }): Point => { const r = root.current!.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] }
   const canvasPoint = (e: { clientX: number; clientY: number }) => toCanvas(view, local(e))
-  const centre = (): Point => toCanvas(view, [size[0] / 2, size[1] / 2])
-  const latest = useRef({ view, sel, items, editing, drawing })
-  latest.current = { view, sel, items, editing, drawing }
+  const centre = (): Point => { const s = sizeNow(); return toCanvas(latest.current.view, [s[0] / 2, s[1] / 2]) }
 
-  // Wheel: scroll to pan, pinch (or Ctrl) to zoom.
+  const fit = () => {
+    const all = latest.current.items
+    const s = sizeNow()
+    commitView(all.length ? fitting(unionRects(all.map(itemBounds)), s) : { offset: [s[0] / 2, s[1] / 2], scale: 1 })
+  }
+  const zoomTo = (scale: number) => { const s = sizeNow(); commitView(zoomed(latest.current.view, scale, [s[0] / 2, s[1] / 2])) }
+
+  // Scroll to pan; pinch, or Ctrl and scroll, to zoom.
   useEffect(() => {
     const el = root.current!
     const wheel = (e: WheelEvent) => {
       e.preventDefault()
-      const { view: v } = latest.current
+      const v = latest.current.view
       const r = el.getBoundingClientRect()
-      if (e.ctrlKey || e.metaKey) commitView(zoomed(v, v.scale * Math.exp(-e.deltaY * 0.01), [e.clientX - r.left, e.clientY - r.top]))
+      const step = Math.max(-40, Math.min(40, e.deltaY))
+      if (e.ctrlKey || e.metaKey) commitView(zoomed(v, v.scale * Math.exp(-step * 0.006), [e.clientX - r.left, e.clientY - r.top]))
       else commitView({ ...v, offset: [v.offset[0] - e.deltaX, v.offset[1] - e.deltaY] })
     }
     el.addEventListener('wheel', wheel, { passive: false })
     return () => el.removeEventListener('wheel', wheel)
   }, [])
 
-  // MARK: Adding things
+  // Fonts added from a sheet or the bar are selected and brought into view once they are on the board.
+  useEffect(() => {
+    fontsAdded = ids => { setSel(ids); setFitWhenReady(true) }
+    return () => { fontsAdded = undefined }
+  }, [])
+  useEffect(() => { if (fitWhenReady) { setFitWhenReady(false); fit() } }, [fitWhenReady, items])
+
+  // A search result is selected and centred.
+  useEffect(() => {
+    const item = reveal ? items.find(i => i.id === reveal) : undefined
+    if (!item) return
+    const s = sizeNow(), v = latest.current.view
+    setSel(new Set([item.id]))
+    commitView({ scale: v.scale, offset: [s[0] / 2 - midX(item.frame) * v.scale, s[1] / 2 - midY(item.frame) * v.scale] })
+    setUI({ reveal: undefined })
+  }, [reveal])
+
+  // MARK: Adding and changing things
 
   const addImported = (list: Imported[], at: Point) => {
     if (!list.length) return
     const frames = placement(list.map(i => i.asset), at)
-    const ids = new Set<UUID>()
-    mutate(m => list.forEach((it, k) => { const id = uuid(); ids.add(id); m.items.push({ id, content: { image: { _0: it.asset } }, frame: frames[k], note: '' }) }))
-    setSel(ids)
+    const added: CanvasItem[] = list.map((it, k) => ({ id: uuid(), content: { image: { _0: it.asset } }, frame: frames[k], note: '' }))
+    mutate(m => { m.items.push(...added) })
+    setSel(new Set(added.map(i => i.id)))
   }
-  const addText = (at: Point, text = '') => {
-    const id = uuid()
-    const width = 240
-    mutate(m => m.items.push({ id, content: { text: { _0: text, _1: 'medium' } }, frame: rect(at[0] - width / 2, at[1] - 16, width, measureText(text, textPoints.medium, width)), note: '' }))
+  const finishEditing = () => {
+    const current = editing
+    if (!current) return
+    setEditing(undefined)
+    if (current.kind === 'text') {
+      // A text element left empty is removed.
+      let empty = false
+      mutate(m => {
+        const c = m.items.find(i => i.id === current.id)?.content
+        if (c && 'text' in c && !c.text._0.trim()) { removeItems(m, new Set([current.id])); empty = true }
+      }, `text-${current.id}`)
+      if (empty) setSel(new Set())
+    }
+    endCoalescing()
+  }
+  const addText = (at: Point) => {
+    finishEditing()
+    const id = uuid(), width = 260, height = measureText('', textPoints.medium, width)
+    // Shares the typing key, so one undo removes the new element and its text.
+    mutate(m => { m.items.push({ id, content: { text: { _0: '', _1: 'medium' } }, frame: rect(at[0], at[1] - height / 2, width, height), note: '' }) }, `text-${id}`)
     setSel(new Set([id])); setEditing({ kind: 'text', id })
   }
   const addMedia = async () => addImported(await chooseAndImport('media'), centre())
   const pickColour = async () => {
+    const at = centre()
     const hex = await pickFromScreen()
-    if (hex) { mutate(m => { addSwatches(m, [hex], centre()) }); announce(`Added ${hex}`) }
-    else if (!window.EyeDropper) announce('The colour picker is not available here')
+    if (!hex) { if (!window.EyeDropper) warn(tr('The colour picker is not available here.')); return }
+    copyText(hex)
+    // A chip where you're looking, and a place in the palette.
+    let palette = '', added = new Set<UUID>()
+    edit(lib => {
+      const m = findBoard(lib, project.id, section.id)
+      if (m) added = addSwatches(m, [hex], at)
+      const p = lib.projects.find(x => x.id === project.id)
+      if (p) { const used = projectAddToPalette(p, [hex]); palette = p.sections.find(s => s.id === used.section)?.name ?? '' }
+    })
+    setSel(added)
+    announce(tr('{0} copied and added to “{1}”', hex, palette))
   }
+  const remove = (ids: Set<UUID>) => { setEditing(undefined); mutate(m => removeItems(m, ids)); setSel(new Set()) }
+  const duplicate = (ids: Set<UUID>) => {
+    const groups = new Map<UUID, UUID>()
+    const copies = latest.current.items.filter(i => ids.has(i.id)).map(i => ({ ...duplicateItem(i, groups), frame: offsetRect(i.frame, 24, 24) }))
+    mutate(m => { m.items.push(...copies) })
+    setSel(new Set(copies.map(c => c.id)))
+  }
+  const replace = async (id: UUID) => {
+    const [first] = await chooseAndImport('media')
+    if (!first) return
+    // Same place and width; height follows the new proportions.
+    mutate(m => updateItem(m, id, i => {
+      i.content = { image: { _0: first.asset } }
+      delete i.crop
+      i.frame = rect(rx(i.frame), ry(i.frame), rw(i.frame), (rw(i.frame) * first.asset.pixelHeight) / first.asset.pixelWidth)
+    }))
+  }
+  const turn = (ids: Set<UUID>, degrees?: number) => mutate(m => {
+    for (const i of m.items) {
+      if (!ids.has(i.id)) continue
+      const r = degrees === undefined ? 0 : ((((i.rotation ?? 0) + degrees) % 360) + 360) % 360
+      if (r) i.rotation = r; else delete i.rotation
+    }
+  })
+  const arrangeItems = (ids: Set<UUID>): MenuItem[] => [
+    ...alignments.map(([label, edge]) => ({ label, disabled: ids.size < 2, onClick: () => mutate(m => align(m, ids, edge)) })),
+    divider,
+    { label: tr('Distribute Horizontally'), disabled: ids.size < 3, onClick: () => mutate(m => distribute(m, ids, 'horizontal')) },
+    { label: tr('Distribute Vertically'), disabled: ids.size < 3, onClick: () => mutate(m => distribute(m, ids, 'vertical')) },
+    { label: tr('Tidy Up'), disabled: ids.size < 2, onClick: () => mutate(m => autoArrange(m, ids)) },
+    divider,
+    { label: tr('Group'), disabled: ids.size < 2, onClick: () => mutate(m => group(m, ids)) },
+    { label: tr('Ungroup'), disabled: !items.some(i => ids.has(i.id) && i.groupID), onClick: () => mutate(m => ungroup(m, ids)) },
+  ]
 
-  // Paste, and the keyboard.
+  // Paste and the keyboard. Registered again on each render so the handlers are never stale.
   useEffect(() => {
-    const typing = (t: EventTarget | null) => t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t as HTMLElement)?.isContentEditable
     const paste = async (e: ClipboardEvent) => {
-      if (typing(e.target) || document.querySelector('.scrim')) return
+      if (isTyping(e.target) || modalOpen()) return
       const files = [...(e.clipboardData?.files ?? [])]
       const text = e.clipboardData?.getData('text/plain')?.trim()
       if (files.length) { e.preventDefault(); addImported(await importFiles(files), centre()) }
-      else if (text && /^https:\/\/\S+$/.test(text) && /\.(png|jpe?g|gif|webp|avif|mp4|webm)(\?|$)/i.test(text)) { e.preventDefault(); addImported(await importWeb([{ urls: pinterestCandidates(text), info: { source: text } }]), centre()) }
-      else if (text) { e.preventDefault(); addText(centre(), text) }
+      else if (text && /^https:\/\/\S+$/.test(text)) { e.preventDefault(); addImported(await importWeb([{ urls: pinterestCandidates(text), info: { source: text } }]), centre()) }
     }
-    const down = (e: KeyboardEvent) => {
-      if (e.code === 'Space' && !typing(e.target)) { space.current = true; if (e.target === document.body) e.preventDefault() }
-      if (typing(e.target) || document.querySelector('.scrim')) return
-      const { sel: s, items: all } = latest.current
+    const key = (e: KeyboardEvent) => {
+      if (isTyping(e.target) || modalOpen()) return
+      const { sel: s, items: all, drawing: sketching, view: v } = latest.current
       const mod = e.ctrlKey || e.metaKey
-      const key = e.key.toLowerCase()
-      if (key === 'escape') { if (latest.current.drawing) setDrawing(false); else setSel(new Set()) }
-      else if ((key === 'delete' || key === 'backspace') && s.size) { e.preventDefault(); mutate(m => removeItems(m, expandGroups(m, s))); setSel(new Set()) }
-      else if (mod && key === 'a') { e.preventDefault(); setSel(new Set(all.map(i => i.id))) }
-      else if (mod && key === 'g' && s.size) { e.preventDefault(); mutate(m => (e.shiftKey ? ungroup(m, s) : group(m, s))) }
-      else if (mod && key === '0') { e.preventDefault(); fit() }
-      else if (mod && (key === '=' || key === '+')) { e.preventDefault(); zoomBy(1.25) }
-      else if (mod && key === '-') { e.preventDefault(); zoomBy(0.8) }
-      else if (e.key.startsWith('Arrow') && s.size) {
-        e.preventDefault()
+      const k = e.key.toLowerCase()
+      if (k === 'escape') { if (sketching) setDrawing(false); else setSel(new Set()) }
+      else if ((k === 'delete' || k === 'backspace') && s.size) remove(s)
+      else if (mod && k === 'a') setSel(new Set(all.map(i => i.id)))
+      else if (mod && k === 'g' && s.size) mutate(m => (e.shiftKey ? ungroup(m, s) : group(m, s)))
+      else if (mod && k === 'd' && s.size) duplicate(s)
+      else if (mod && (k === '=' || k === '+')) zoomTo(v.scale * 1.25)
+      else if (mod && k === '-') zoomTo(v.scale / 1.25)
+      else if (mod && k === '0') zoomTo(1)
+      else if (mod && k === '1') fit()
+      else if (!mod && k === ']' && s.size) mutate(m => bringToFront(m, s))
+      else if (!mod && k === '[' && s.size) mutate(m => sendToBack(m, s))
+      else if (k.startsWith('arrow') && s.size) {
         const step = e.shiftKey ? 10 : 1
-        const d: Point = [e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0, e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0]
-        mutate(m => { for (const id of expandGroups(m, s)) updateItem(m, id, i => { i.frame = offsetRect(i.frame, d[0], d[1]) }) }, 'nudge')
-      }
+        const dx = k === 'arrowleft' ? -step : k === 'arrowright' ? step : 0, dy = k === 'arrowup' ? -step : k === 'arrowdown' ? step : 0
+        mutate(m => { for (const id of s) updateItem(m, id, i => { i.frame = offsetRect(i.frame, dx, dy) }) }, `nudge-${[...s].join()}`)
+      } else return
+      e.preventDefault()
     }
-    const up = (e: KeyboardEvent) => { if (e.code === 'Space') space.current = false }
-    addEventListener('paste', paste); addEventListener('keydown', down); addEventListener('keyup', up)
-    return () => { removeEventListener('paste', paste); removeEventListener('keydown', down); removeEventListener('keyup', up) }
-  }, [mutate])
-
-  const fit = () => {
-    const { items: all } = latest.current
-    commitView(all.length ? fitting(unionRects(all.map(itemBounds)), [root.current!.clientWidth, root.current!.clientHeight]) : { offset: [0, 0], scale: 1 })
-  }
-  const zoomBy = (factor: number) => { const { view: v } = latest.current; commitView(zoomed(v, v.scale * factor, [size[0] / 2, size[1] / 2])) }
+    addEventListener('paste', paste); addEventListener('keydown', key)
+    return () => { removeEventListener('paste', paste); removeEventListener('keydown', key) }
+  })
 
   // MARK: Pointer gestures
 
   const onPointerDown = (e: React.PointerEvent) => {
     const target = e.target as HTMLElement
-    if (target.closest('.floating-bar, .draw-bar, .menu, .popover, textarea, input')) return
-    try { root.current!.setPointerCapture(e.pointerId) } catch { /* not an active pointer */ }
+    // Presses in menus and popovers reach here through React although they are drawn elsewhere.
+    if (!root.current!.contains(target) || target.closest('textarea, input')) return
+    finishEditing()
     const p = local(e), cp = toCanvas(view, p)
-    if (e.button === 1 || space.current) { gesture.current = { kind: 'pan', start: p, offset: view.offset }; return }
-    if (e.button !== 0) return
+    if (e.button === 2) return
+    try { root.current!.setPointerCapture(e.pointerId) } catch { /* not an active pointer */ }
+    if (e.button === 1) { gesture.current = { kind: 'pan', start: p, offset: view.offset }; return }
     if (drawing) {
       const t = getTools()
-      if (t.mode === 'eraser') { gesture.current = { kind: 'draw', stroke: { id: uuid(), tool: 'pen', color: '', width: 0, points: [] }, start: cp }; mutate(m => eraseAt(m, cp, eraserRadius / view.scale), 'erase'); return }
+      if (t.mode === 'eraser') {
+        gesture.current = { kind: 'draw', stroke: { id: uuid(), tool: 'pen', color: '', width: 0, points: [] } }
+        mutate(m => eraseAt(m, cp, eraserRadius / view.scale), `erase-${section.id}`)
+        return
+      }
       const stroke: Stroke = { id: uuid(), tool: t.mode, color: t.color, width: t.width / view.scale, points: [cp] }
-      gesture.current = { kind: 'draw', stroke, start: cp }; setLive(stroke); return
+      gesture.current = { kind: 'draw', stroke }; setLive(stroke); return
     }
     const handle = target.closest<HTMLElement>('[data-handle]')?.dataset.handle
     if (handle && sel.size === 1) {
@@ -198,18 +305,19 @@ export function MoodboardView({ project, section, board }: { project: Project; s
       return
     }
     const id = target.closest<HTMLElement>('[data-item]')?.dataset.item
+    const adding = e.shiftKey || e.ctrlKey || e.metaKey
     if (id) {
-      let next = sel
-      if (e.shiftKey) { next = new Set(sel); if (next.has(id)) next.delete(id); else next.add(id) }
-      else if (!sel.has(id)) next = new Set([id])
+      const own = expandGroups(board, new Set([id]))
+      const next = sel.has(id) ? sel : new Set([...(adding ? sel : []), ...own])
       setSel(next)
-      const ids = [...expandGroups({ items } as Moodboard, next)]
-      gesture.current = { kind: 'move', start: cp, ids, frames: new Map(ids.map(i => [i, byId.get(i)!.frame])), moved: false }
+      const ids = [...expandGroups(board, next)]
+      // Shift or Ctrl on a selected item takes it out again, but only if it wasn't dragged.
+      gesture.current = { kind: 'move', start: cp, ids, frames: new Map(ids.map(i => [i, byId.get(i)!.frame])), moved: false, toggle: adding && sel.has(id) ? id : undefined }
       return
     }
-    if (!e.shiftKey) setSel(new Set())
-    setEditing(undefined)
-    gesture.current = { kind: 'marquee', start: p, base: e.shiftKey ? sel : new Set() }
+    if (e.altKey) { gesture.current = { kind: 'pan', start: p, offset: view.offset }; return }
+    if (!adding) setSel(new Set())
+    gesture.current = { kind: 'marquee', start: p, base: adding ? sel : new Set() }
   }
 
   const onPointerMove = (e: React.PointerEvent) => {
@@ -222,18 +330,16 @@ export function MoodboardView({ project, section, board }: { project: Project; s
       setMarquee(r)
       const tl = toCanvas(view, [rx(r), ry(r)])
       const area = rect(tl[0], tl[1], rw(r) / view.scale, rh(r) / view.scale)
-      const hit = items.filter(i => intersects(itemBounds(i), area)).map(i => i.id)
-      setSel(new Set([...g.base, ...hit]))
+      setSel(expandGroups(board, new Set([...g.base, ...items.filter(i => intersects(itemBounds(i), area)).map(i => i.id)])))
     } else if (g.kind === 'move') {
       let dx = cp[0] - g.start[0], dy = cp[1] - g.start[1]
       if (!g.moved && Math.hypot(dx, dy) * view.scale < 3) return
       g.moved = true
-      const moving = unionRects(g.ids.map(id => itemBounds({ ...byId.get(id)!, frame: g.frames.get(id)! })))
-      const others = items.filter(i => !g.ids.includes(i.id)).map(itemBounds)
-      if (!e.altKey) {
-        const snap = snapRect(offsetRect(moving, dx, dy), others, 6 / view.scale)
+      if (!e.ctrlKey && !e.metaKey) {
+        const moving = unionRects(g.ids.map(id => itemBounds({ ...byId.get(id)!, frame: g.frames.get(id)! })))
+        const snap = snapRect(offsetRect(moving, dx, dy), items.filter(i => !g.ids.includes(i.id)).map(itemBounds), 6 / view.scale)
         dx += snap.dx; dy += snap.dy; setGuides({ v: snap.vertical, h: snap.horizontal })
-      }
+      } else setGuides({})
       setOver(new Map(g.ids.map(id => [id, { frame: offsetRect(g.frames.get(id)!, dx, dy) }])))
     } else if (g.kind === 'resize') {
       const item = byId.get(g.id)!
@@ -247,11 +353,12 @@ export function MoodboardView({ project, section, board }: { project: Project; s
     } else if (g.kind === 'rotate') {
       const item = byId.get(g.id)!
       let deg = (Math.atan2(cp[1] - midY(item.frame), cp[0] - midX(item.frame)) * 180) / Math.PI + 90
-      if (e.shiftKey) deg = Math.round(deg / 15) * 15
       deg = ((deg % 360) + 360) % 360
+      const snapped = Math.round(deg / 45) * 45
+      if (Math.abs(deg - snapped) <= 4) deg = snapped % 360
       setOver(new Map([[g.id, { frame: item.frame, rotation: deg }]]))
     } else if (g.kind === 'draw') {
-      if (getTools().mode === 'eraser') { mutate(m => eraseAt(m, cp, eraserRadius / view.scale), 'erase'); return }
+      if (getTools().mode === 'eraser') { mutate(m => eraseAt(m, cp, eraserRadius / view.scale), `erase-${section.id}`); return }
       const pts = g.stroke.points
       const last = pts[pts.length - 1]
       if (g.stroke.tool === 'line' || g.stroke.tool === 'arrow') g.stroke = { ...g.stroke, points: [pts[0], cp] }
@@ -265,39 +372,39 @@ export function MoodboardView({ project, section, board }: { project: Project; s
     gesture.current = undefined
     setMarquee(undefined); setGuides({})
     if (!g) return
-    if (g.kind === 'move' && g.moved) {
+    if (g.kind === 'move') {
       const o = overRef.current
-      mutate(m => { for (const [id, v] of o) updateItem(m, id, i => { i.frame = v.frame }) })
+      if (g.moved) mutate(m => { for (const [id, v] of o) updateItem(m, id, i => { i.frame = v.frame }) })
+      else if (g.toggle) { const next = new Set(sel); for (const id of expandGroups(board, new Set([g.toggle]))) next.delete(id); setSel(next) }
     } else if (g.kind === 'resize' || g.kind === 'rotate') {
       const o = overRef.current
       mutate(m => { for (const [id, v] of o) updateItem(m, id, i => {
         i.frame = v.frame
         if (g.kind === 'rotate') { if (Math.round(v.rotation ?? 0) % 360 === 0) delete i.rotation; else i.rotation = Math.round((v.rotation ?? 0) * 10) / 10 }
-        if (g.kind === 'resize' && 'text' in i.content) i.content = { text: { _0: i.content.text._0, _1: i.content.text._1 } }
       }) })
     } else if (g.kind === 'draw') {
       const stroke = g.stroke
       if (stroke.points.length) {
         if (stroke.points.length === 1) stroke.points = [stroke.points[0], [stroke.points[0][0] + 0.01, stroke.points[0][1]]]
         mutate(m => { sketch.current = drawStroke(m, stroke, sketch.current) })
-      }
+      } else endCoalescing()
       setLive(undefined)
     }
     setOver(new Map())
   }
 
   const onDoubleClick = (e: React.MouseEvent) => {
-    if (drawing || (e.target as HTMLElement).closest('.floating-bar, textarea, input')) return
-    const id = (e.target as HTMLElement).closest<HTMLElement>('[data-item]')?.dataset.item
+    if (drawing || !root.current!.contains(e.target as HTMLElement) || (e.target as HTMLElement).closest('textarea, input')) return
+    // The pointer is captured on press, so ask what is really under it.
+    const under = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null
+    const id = under?.closest<HTMLElement>('[data-item]')?.dataset.item
     const item = id ? byId.get(id) : undefined
-    if (item && 'text' in item.content) setEditing({ kind: 'text', id: item.id })
-    else if (item) setEditing({ kind: 'note', id: item.id })
-    else addText(canvasPoint(e))
+    if (!item) addText(canvasPoint(e))
+    else if ('text' in item.content) { setSel(new Set([item.id])); setEditing({ kind: 'text', id: item.id }) }
+    else if ('swatch' in item.content) { copyText(item.content.swatch._0); announce(tr('{0} copied', item.content.swatch._0)) }
+    else if ('image' in item.content) setEditing({ kind: 'note', id: item.id })
   }
 
-  // MARK: Drops
-
-  const onDragOver = (e: React.DragEvent) => { e.preventDefault(); setDropping(true) }
   const onDrop = async (e: React.DragEvent) => {
     e.preventDefault(); setDropping(false)
     const at = canvasPoint(e)
@@ -306,90 +413,108 @@ export function MoodboardView({ project, section, board }: { project: Project; s
 
   // MARK: Context menu
 
-  const contextFor = (e: React.MouseEvent) => {
+  const onContextMenu = (e: React.MouseEvent) => {
     const id = (e.target as HTMLElement).closest<HTMLElement>('[data-item]')?.dataset.item
-    if (!id) return menu.open(e, [
-      { label: 'Add Images or Videos…', onClick: addMedia }, { label: 'Add Text', onClick: () => addText(canvasPoint(e)) },
-      { label: 'Pick Colour from Screen…', onClick: pickColour }, { label: '', divider: true },
-      { label: 'Select All', onClick: () => setSel(new Set(items.map(i => i.id))) }, { label: 'Fit All', onClick: fit },
-    ])
-    const ids = sel.has(id) ? sel : new Set([id])
-    if (!sel.has(id)) setSel(ids)
-    const all = expandGroups({ items } as Moodboard, ids)
-    const one = ids.size === 1 ? byId.get(id)! : undefined
-    const asset = one && itemAsset(one)
-    const swatch = one && 'swatch' in one.content ? one.content.swatch._0 : undefined
-    const aligns: [string, Alignment][] = [['Left', 'left'], ['Centre Horizontally', 'centerX'], ['Right', 'right'], ['Top', 'top'], ['Centre Vertically', 'centerY'], ['Bottom', 'bottom']]
-    const items2: MenuItem[] = [
+    const item = id ? byId.get(id) : undefined
+    if (!item || drawing) { e.preventDefault(); return }
+    const targets = sel.has(item.id) ? sel : expandGroups(board, new Set([item.id]))
+    if (!sel.has(item.id)) setSel(targets)
+    const c = item.content
+    const asset = itemAsset(item)
+    menu.open(e, [
+      ...('text' in c ? [
+        { label: tr('Edit Text'), onClick: () => { setSel(new Set([item.id])); setEditing({ kind: 'text' as const, id: item.id }) } },
+        { label: tr('Text Size'), items: (['small', 'medium', 'large'] as TextSize[]).map(s => ({
+          label: tr(s[0].toUpperCase() + s.slice(1)), checked: c.text._1 === s,
+          onClick: () => mutate(m => updateItem(m, item.id, i => {
+            i.content = { text: { _0: c.text._0, _1: s } }
+            i.frame = rect(rx(i.frame), ry(i.frame), rw(i.frame), measureText(c.text._0, textPoints[s], rw(i.frame)))
+          })),
+        })) },
+      ] : [{ label: item.note ? tr('Edit Note') : tr('Add Note'), onClick: () => { setSel(new Set([item.id])); setEditing({ kind: 'note' as const, id: item.id }) } }]),
+      ...('swatch' in c ? [{ label: tr('Copy {0}', c.swatch._0), onClick: () => copyText(c.swatch._0) }] : []),
+      ...('text' in c || 'drawing' in c ? [{ label: tr('Colour'), items: SWATCHES.map((hex, k) => ({ label: colourNames[k], onClick: () => mutate(m => recolor(m, targets, hex)) })) }] : []),
       ...(asset ? [
-        { label: 'Colours from Image…', onClick: () => setUI({ palette: { asset, sectionID: section.id, itemID: id } }) },
-        ...(!isVideo(asset) ? [{ label: 'Crop…', onClick: () => setUI({ crop: { sectionID: section.id, itemID: id } }) }] : []),
-        { label: 'Info & Tags…', onClick: () => setUI({ info: asset }) }, { label: '', divider: true },
+        { label: tr('Replace…'), onClick: () => void replace(item.id) },
+        ...(!isVideo(asset) ? [{ label: tr('Crop…'), onClick: () => setUI({ crop: { sectionID: section.id, itemID: item.id } }) }] : []),
+        { label: tr('Colour Palette…'), onClick: () => setUI({ palette: { asset, sectionID: section.id, itemID: item.id } }) },
+        { label: tr('Details & Tags…'), onClick: () => setUI({ info: asset }) },
       ] : []),
-      ...(swatch ? [{ label: 'Add to Palette', onClick: () => { edit(l => { const p = l.projects.find(x => x.id === project.id); if (p) projectAddToPalette(p, [swatch]) }); announce(`Added ${swatch} to the palette`) } }, { label: '', divider: true }] : []),
-      { label: one?.note ? 'Edit Note' : 'Add Note', onClick: () => setEditing({ kind: 'note', id }) },
-      { label: 'Bring to Front', onClick: () => mutate(m => bringToFront(m, all)) }, { label: 'Send to Back', onClick: () => mutate(m => sendToBack(m, all)) },
-      { label: 'Rotate 90°', onClick: () => mutate(m => { for (const i of m.items) if (all.has(i.id)) { const r = ((i.rotation ?? 0) + 90) % 360; if (r) i.rotation = r; else delete i.rotation } }) },
-      { label: 'Reset Rotation', disabled: ![...all].some(i => itemRotation(byId.get(i)!)), onClick: () => mutate(m => { for (const i of m.items) if (all.has(i.id)) delete i.rotation }) },
-      { label: '', divider: true },
-      { label: 'Group', disabled: ids.size < 2, onClick: () => mutate(m => group(m, ids)) },
-      { label: 'Ungroup', disabled: ![...all].some(i => byId.get(i)?.groupID), onClick: () => mutate(m => ungroup(m, all)) },
-      { label: 'Align', disabled: all.size < 2, items: aligns.map(([label, edge]) => ({ label, onClick: () => mutate(m => align(m, all, edge)) })) },
-      { label: 'Distribute', disabled: all.size < 3, items: [{ label: 'Horizontally', onClick: () => mutate(m => distribute(m, all, 'horizontal')) }, { label: 'Vertically', onClick: () => mutate(m => distribute(m, all, 'vertical')) }] },
-      { label: 'Arrange in Rows', disabled: all.size < 2, onClick: () => mutate(m => autoArrange(m, all)) },
-      { label: '', divider: true },
-      { label: 'Delete', danger: true, onClick: () => { mutate(m => removeItems(m, all)); setSel(new Set()) } },
-    ]
-    menu.open(e, items2)
+      divider,
+      { label: tr('Arrange'), items: arrangeItems(targets) },
+      { label: tr('Rotate'), items: [
+        { label: tr('15° Left'), onClick: () => turn(targets, -15) }, { label: tr('15° Right'), onClick: () => turn(targets, 15) },
+        { label: tr('90° Right'), onClick: () => turn(targets, 90) }, { label: tr('Straighten'), onClick: () => turn(targets) },
+      ] },
+      ...sendItems({ project: project.id, section: section.id }, targets),
+      divider,
+      { label: tr('Bring to Front'), onClick: () => mutate(m => bringToFront(m, targets)) },
+      { label: tr('Send to Back'), onClick: () => mutate(m => sendToBack(m, targets)) },
+      { label: tr('Duplicate'), onClick: () => duplicate(targets) },
+      divider,
+      { label: tr('Delete'), danger: true, onClick: () => remove(targets) },
+    ])
   }
 
   // MARK: Rendering
 
   const selected = items.filter(i => sel.has(i.id)).map(shown)
-  const single = selected.length === 1 && !drawing ? selected[0] : undefined
-  const textSel = selected.filter(i => 'text' in i.content)
+  const single = selected.length === 1 && !drawing && !editing ? selected[0] : undefined
   const colourable = selected.filter(i => 'text' in i.content || 'drawing' in i.content)
-  const dots = view.scale > 0.3 ? 24 * view.scale : 0
+  const first = colourable[0]
+  const currentColour = first && ('drawing' in first.content ? first.content.drawing._0.strokes[0]?.color : first.color)
+  let step = 28 * view.scale
+  while (step < 14) step *= 2
+  const dot = Math.min(Math.max(view.scale, 0.6), 1.6) * 1.1
+  const tidied = (selected.length > 1 ? selected : items).map(i => i.id)
 
   return (
     <div ref={root} className={`mood ${drawing ? 'drawing' : ''}`} tabIndex={-1}
-      style={{ backgroundImage: dots ? 'radial-gradient(circle, var(--dot) 1px, transparent 1.3px)' : 'none', backgroundSize: `${dots}px ${dots}px`, backgroundPosition: `${view.offset[0]}px ${view.offset[1]}px` }}
+      style={{ backgroundImage: `radial-gradient(circle, var(--dot) ${dot}px, transparent ${dot + 0.5}px)`, backgroundSize: `${step}px ${step}px`, backgroundPosition: `${view.offset[0] - step / 2}px ${view.offset[1] - step / 2}px` }}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
-      onDoubleClick={onDoubleClick} onContextMenu={contextFor}
-      onDragOver={onDragOver} onDragLeave={() => setDropping(false)} onDrop={onDrop}>
+      onDoubleClick={onDoubleClick} onContextMenu={onContextMenu}
+      onDragOver={e => { e.preventDefault(); setDropping(true) }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropping(false) }} onDrop={onDrop}>
       <div className="mood-world" style={{ transform: `translate(${view.offset[0]}px, ${view.offset[1]}px) scale(${view.scale})` }}>
         {items.map(raw => {
           const item = shown(raw)
-          return <ItemView key={item.id} item={item} scale={view.scale} picked={sel.has(item.id)}
-            editing={editing?.kind === 'text' && editing.id === item.id}
-            onText={text => mutate(m => updateItem(m, item.id, i => {
-              if (!('text' in i.content)) return
-              i.content = { text: { _0: text, _1: i.content.text._1 } }
-              i.frame = rect(rx(i.frame), ry(i.frame), rw(i.frame), measureText(text, textPoints[i.content.text._1], rw(i.frame)))
-            }), `text-${item.id}`)}
-            onDone={() => {
-              setEditing(undefined)
-              const t = 'text' in raw.content ? raw.content.text._0 : undefined
-              if (t !== undefined && !t.trim()) { mutate(m => removeItems(m, new Set([raw.id]))); setSel(new Set()) }
-            }} />
+          return (
+            <div key={item.id} className="mood-item" data-item={item.id}
+              style={{ left: rx(item.frame), top: ry(item.frame), width: rw(item.frame), height: rh(item.frame), transform: item.rotation ? `rotate(${item.rotation}deg)` : undefined }}>
+              <Content item={item} scale={view.scale} editing={editing?.kind === 'text' && editing.id === item.id} onDone={finishEditing}
+                onText={text => mutate(m => updateItem(m, item.id, i => {
+                  if (!('text' in i.content)) return
+                  i.content = { text: { _0: text, _1: i.content.text._1 } }
+                  i.frame = rect(rx(i.frame), ry(i.frame), rw(i.frame), measureText(text, textPoints[i.content.text._1], rw(i.frame)))
+                }), `text-${item.id}`)} />
+            </div>
+          )
         })}
       </div>
 
       <div className="mood-over">
         {guides.v !== undefined && <i className="guide v" style={{ left: guides.v * view.scale + view.offset[0] }} />}
         {guides.h !== undefined && <i className="guide h" style={{ top: guides.h * view.scale + view.offset[1] }} />}
-        {selected.map(item => <Outline key={item.id} item={item} view={view} handles={item === single} />)}
-        {items.filter(i => i.note || (editing?.kind === 'note' && editing.id === i.id)).map(raw => {
-          const item = shown(raw)
+        {selected.map(item => {
           const r = toScreen(view, item.frame)
-          const isEditing = editing?.kind === 'note' && editing.id === item.id
-          if (!isEditing && view.scale < 0.35) return null
+          return (
+            <div key={item.id} className="outline picked" style={{ left: rx(r), top: ry(r), width: rw(r), height: rh(r), transform: `rotate(${itemRotation(item)}deg)` }}>
+              {item.id === single?.id && <>
+                {corners.map(c => <b key={c} className={`handle ${c}`} data-handle={c} />)}
+                <b className="handle rotate" data-handle="rotate" title={tr('Drag to rotate')} />
+              </>}
+            </div>
+          )
+        })}
+        {items.map(raw => {
+          const isEditing = editing?.kind === 'note' && editing.id === raw.id
+          if (!isEditing && (!raw.note || view.scale < 0.35)) return null
+          const item = shown(raw), r = toScreen(view, item.frame)
           return (
             <div key={item.id} className="item-note" style={{ left: rx(r), top: ry(r) + rh(r) + 6, width: Math.max(rw(r), 140) }}>
               {isEditing
-                ? <input autoFocus placeholder="Note" defaultValue={item.note} onBlur={e => { setEditing(undefined); const v = e.target.value; mutate(m => updateItem(m, item.id, i => { i.note = v })) }}
+                ? <input autoFocus placeholder={tr('Note')} defaultValue={item.note} onBlur={e => { const v = e.target.value; setEditing(undefined); mutate(m => updateItem(m, item.id, i => { i.note = v })) }}
                     onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur() }} />
-                : <span>{item.note}</span>}
+                : item.note}
             </div>
           )
         })}
@@ -398,66 +523,91 @@ export function MoodboardView({ project, section, board }: { project: Project; s
       </div>
 
       {!items.length && !drawing && (
-        <div className="empty-hint">{typography ? 'Add fonts from a folder, your files, or the ones installed' : 'Drop images or videos here'}
-          <small>{typography ? 'Then drag, arrange and compare them' : 'Paste, double-click to write, or use the bar below'}</small></div>
+        <div className="empty-hint">{typography ? tr('Add fonts to compare them') : tr('Drop images or videos anywhere')}
+          <small>{typography ? tr('Use a folder, font files, or the fonts installed on this PC.') : tr('Double-click to write. Scroll to pan, pinch to zoom.')}</small></div>
       )}
       {dropping && <div className="drop-ring" />}
 
-      {drawing && <div className="floating-bar top draw"><DrawBar done={() => setDrawing(false)} /></div>}
-      {!drawing && selected.length > 0 && (textSel.length > 0 || colourable.length > 0) && (
-        <FloatingBar className="top">
-          {textSel.length > 0 && (['small', 'medium', 'large'] as TextSize[]).map(s => {
-            const on = textSel.every(i => 'text' in i.content && i.content.text._1 === s)
-            return <button key={s} className={`bar-pill ${on ? 'sel' : ''}`} onClick={() => mutate(m => { for (const i of m.items) if (sel.has(i.id) && 'text' in i.content) {
-              i.content = { text: { _0: i.content.text._0, _1: s } }
-              i.frame = rect(rx(i.frame), ry(i.frame), rw(i.frame), measureText(i.content.text._0, textPoints[s], rw(i.frame))) } })}>{s === 'small' ? 'S' : s === 'medium' ? 'M' : 'L'}</button>
-          })}
-          {textSel.length > 0 && <span className="sep" />}
-          <ColorRow selected={colourable[0]?.color ?? (colourable[0] && 'drawing' in colourable[0].content ? colourable[0].content.drawing._0.strokes[0]?.color : undefined)} onPick={hex => mutate(m => recolor(m, sel, hex))} />
+      {!drawing && typography && <TypographyBar project={project} section={section} board={board} mutate={mutate} fit={() => setFitWhenReady(true)} />}
+      {!drawing && first && (
+        <FloatingBar className={`top ${typography ? 'second' : ''}`}>
+          <span>{'text' in first.content ? tr('Text colour') : tr('Colour')}</span>
+          <ColorRow selected={currentColour} onPick={hex => mutate(m => recolor(m, sel, hex), `colour-${[...sel].join()}`)} />
+          {colourable.some(i => i.color) && <button onClick={() => mutate(m => { for (const i of m.items) if (sel.has(i.id)) delete i.color })}>{tr('Default')}</button>}
         </FloatingBar>
       )}
 
-      <FloatingBar className="bottom">
-        <MenuButton className="bar-pill" title="Add" items={[
-          { label: 'Images or Videos…', onClick: addMedia }, { label: 'Text', onClick: () => addText(centre()) }, { label: 'Colour from Screen…', onClick: pickColour },
-        ]}><Icon name="plus" size={14} /> Add</MenuButton>
-        {typography && <>
-          <MenuButton className="bar-pill" title="Fonts" items={[
-            { label: 'Fonts from a Folder…', onClick: async () => {
-              const folder = await window.studio.chooseFolder()
-              if (folder) { const faces = await window.studio.scanFonts(folder); faces.length ? addFonts(project.id, section.id, faces) : announce('No fonts found in that folder') }
-            } },
-            { label: 'Font Files…', onClick: async () => { const paths = await window.studio.chooseFiles('font'); if (paths.length) addFonts(project.id, section.id, await window.studio.fontFaces(paths)) } },
-            { label: 'Installed Fonts…', onClick: () => setUI({ installedFonts: { sectionID: section.id } }) },
-          ]}><Icon name="text" size={14} /> Fonts</MenuButton>
-          <button className={`bar-pill ${board.lineMode ? 'sel' : ''}`} title="Keep the typefaces in neat lines" onClick={() => mutate(m => { m.lineMode = !m.lineMode; if (m.lineMode) arrangeLines(m) })}>Lines</button>
-        </>}
-        <button className={`bar-pill ${drawing ? 'sel' : ''}`} title="Sketch on the board" onClick={() => { sketch.current = undefined; setDrawing(d => !d) }}><Icon name="scribble" size={14} /> Sketch</button>
-        <MenuButton className="bar-pill" title="Export" items={[{ label: 'Export as PNG…', onClick: () => void exportSection('png') }, { label: 'Export as PDF…', onClick: () => void exportSection('pdf') }]}><Icon name="share" size={14} /></MenuButton>
-        <span className="sep" />
-        <IconButton name="down" title="Zoom out" onClick={() => zoomBy(0.8)} size={13} className="zoom-out" />
-        <button className="bar-pill" title="Fit everything" onClick={fit}>{Math.round(view.scale * 100)}%</button>
-        <IconButton name="plus" title="Zoom in" onClick={() => zoomBy(1.25)} size={13} />
-      </FloatingBar>
+      {drawing ? <DrawBar className="floating" done={() => setDrawing(false)} /> : (
+        <FloatingBar>
+          <IconButton name="photoPlus" title={tr('Add images or videos')} onClick={() => void addMedia()} />
+          <IconButton name="aa" title={tr('Add text')} onClick={() => addText(centre())} />
+          <IconButton name="scribble" title={tr('Sketch on the board')} onClick={() => { finishEditing(); setSel(new Set()); sketch.current = undefined; setDrawing(true) }} />
+          <IconButton name="eyedropper" title={tr('Pick a colour from anywhere on screen')} onClick={() => void pickColour()} />
+          <IconButton name="tidy" title={tr('Tidy up (selection, or everything)')} disabled={tidied.length < 2} onClick={() => mutate(m => autoArrange(m, new Set(tidied)))} />
+          {selected.length > 1 && <MenuButton className="icon-btn" title={tr('Align, distribute and group')} items={() => arrangeItems(sel)}><Icon name="align" size={16} /></MenuButton>}
+          <MenuButton className="icon-btn" title={tr('Export')} items={[
+            { label: tr('Moodboard Image (PNG)…'), onClick: () => void exportSection() }, { label: tr('Pitch Deck…'), onClick: () => setUI({ deck: true }) },
+          ]}><Icon name="share" size={16} /></MenuButton>
+          <BarSep />
+          <IconButton name="minus" title={tr('Zoom out')} onClick={() => zoomTo(view.scale / 1.25)} />
+          <button className="percent" title={tr('Actual size')} onClick={() => zoomTo(1)}>{Math.round(view.scale * 100)}%</button>
+          <IconButton name="plus" title={tr('Zoom in')} onClick={() => zoomTo(view.scale * 1.25)} />
+          <IconButton name="zoomFit" title={tr('Fit everything')} onClick={fit} />
+        </FloatingBar>
+      )}
       {menu.element}
-      <span hidden>{tools.mode}{scaleRange[0]}</span>
     </div>
   )
 }
 
-function Outline({ item, view, handles }: { item: CanvasItem; view: { offset: Point; scale: number }; handles: boolean }) {
-  const r = toScreen(view, item.frame)
+function TypographyBar({ project, section, board, mutate, fit }: {
+  project: Project; section: BoardSection; board: Moodboard; mutate: (fn: (m: Moodboard) => void, coalesce?: string) => void; fit: () => void
+}) {
+  const specimen = board.items.flatMap(i => ('font' in i.content ? [i.content.font._0] : []))[0]
+  const [sample, setSample] = useState('')
+  const apply = (change: { sample?: string; points?: number }) => mutate(m => {
+    for (const i of m.items) {
+      if (!('font' in i.content)) continue
+      const f = { ...i.content.font._0, ...change }
+      i.content = { font: { _0: f } }
+      i.frame = rect(rx(i.frame), ry(i.frame), rw(i.frame), specimenHeight(f, rw(i.frame)))
+    }
+    if (m.lineMode) arrangeLines(m)
+  }, 'specimens')
+
+  const addFolder = async () => {
+    const folder = await window.studio.chooseFolder()
+    if (!folder) return
+    const found = await window.studio.scanFonts(folder)
+    if (!found.length) return warn(tr('No font files (TTF, OTF, TTC) were found in that folder.'))
+    if (found.length > 200) warn(tr('The folder has {0} fonts. The first 200 were added.', found.length))
+    addFonts(project.id, section.id, found.slice(0, 200), sample)
+  }
+  const addFiles = async () => {
+    const paths = await window.studio.chooseFiles('font')
+    if (!paths.length) return
+    const found = await window.studio.fontFaces(paths)
+    if (!found.length) return warn(tr('Those files couldn’t be read as fonts.'))
+    addFonts(project.id, section.id, found, sample)
+  }
   return (
-    <div className="outline" style={{ left: rx(r), top: ry(r), width: rw(r), height: rh(r), transform: `rotate(${itemRotation(item)}deg)` }}>
-      {handles && <>
-        {corners.map(c => <b key={c} className={`handle ${c}`} data-handle={c} />)}
-        <b className="handle rotate" data-handle="rotate" title="Drag to rotate" />
-      </>}
-    </div>
+    <FloatingBar className="top">
+      <IconButton name="folderPlus" title={tr('Add every font in a folder')} onClick={() => void addFolder()} />
+      <IconButton name="filePlus" title={tr('Add font files')} onClick={() => void addFiles()} />
+      <IconButton name="aa" title={tr('Add installed fonts')} onClick={() => setUI({ installedFonts: { sectionID: section.id } })} />
+      <BarSep />
+      <input className="plain" placeholder={tr('Sample text')} title={tr('Press Enter to use this text for every font')} value={sample} onChange={e => setSample(e.target.value)}
+        onKeyDown={e => { if (e.key === 'Enter' && sample) apply({ sample }); if (e.key === 'Escape') e.currentTarget.blur() }} />
+      <input type="range" min={12} max={160} value={specimen?.points ?? 40} title={tr('Size of the sample text')} aria-label={tr('Size of the sample text')} onChange={e => apply({ points: +e.target.value })} onPointerUp={() => endCoalescing()} />
+      <button className={`lines ${board.lineMode ? 'sel' : ''}`} title={tr('Keep fonts in full-width lines, one under another')}
+        onClick={() => { mutate(m => { if (m.lineMode) delete m.lineMode; else { m.lineMode = true; arrangeLines(m) } }); fit() }}>
+        <Icon name="alignLeft" size={13} /> {board.lineMode ? tr('Lines on') : tr('Lines off')}
+      </button>
+    </FloatingBar>
   )
 }
 
-function LiveStroke({ stroke, view, size }: { stroke?: Stroke; view: { offset: Point; scale: number }; size: [number, number] }) {
+function LiveStroke({ stroke, view, size }: { stroke?: Stroke; view: Viewport; size: Size }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const dpr = window.devicePixelRatio || 1
   useEffect(() => {
@@ -468,56 +618,36 @@ function LiveStroke({ stroke, view, size }: { stroke?: Stroke; view: { offset: P
     ctx.setTransform(dpr, 0, 0, dpr, view.offset[0] * dpr, view.offset[1] * dpr)
     paintStrokes(ctx, [stroke], view.scale, view.scale)
   }, [stroke, view, dpr])
-  return <canvas ref={ref} className="live" width={Math.round(size[0] * dpr)} height={Math.round(size[1] * dpr)} style={{ width: size[0], height: size[1] }} />
-}
-
-function ItemView({ item, scale, picked, editing, onText, onDone }: {
-  item: CanvasItem; scale: number; picked: boolean; editing: boolean; onText: (t: string) => void; onDone: () => void
-}) {
-  const [w, h] = item.frame[1]
-  return (
-    <div className={`mood-item ${picked ? 'picked' : ''}`} data-item={item.id}
-      style={{ left: rx(item.frame), top: ry(item.frame), width: w, height: h, transform: item.rotation ? `rotate(${item.rotation}deg)` : undefined }}>
-      <Content item={item} scale={scale} editing={editing} onText={onText} onDone={onDone} />
-    </div>
-  )
+  return <canvas ref={ref} width={Math.round(size[0] * dpr)} height={Math.round(size[1] * dpr)} style={{ width: size[0], height: size[1] }} />
 }
 
 function Content({ item, scale, editing, onText, onDone }: { item: CanvasItem; scale: number; editing: boolean; onText: (t: string) => void; onDone: () => void }) {
   const [w, h] = item.frame[1]
   const c = item.content
   if ('image' in c) {
-    const asset = c.image._0
     const crop = item.crop && rw(item.crop) > 0 && rh(item.crop) > 0 ? item.crop : undefined
-    const style: React.CSSProperties = crop
-      ? { position: 'absolute', width: w / rw(crop), height: h / rh(crop), left: -rx(crop) * (w / rw(crop)), top: -ry(crop) * (h / rh(crop)), objectFit: 'cover' }
-      : { width: '100%', height: '100%', objectFit: 'cover' }
-    return (
-      <div className="media" style={{ width: w, height: h, aspectRatio: String(contentAspect(item) ?? 1) }}>
-        {isVideo(asset)
-          ? <video src={assetUrl(asset.fileName)} muted loop playsInline preload="metadata" style={style} draggable={false}
-              onMouseEnter={e => void e.currentTarget.play().catch(() => undefined)} onMouseLeave={e => e.currentTarget.pause()} />
-          : <img src={assetUrl(asset.fileName)} style={style} draggable={false} alt="" />}
-        {isVideo(asset) && <i className="video-badge">▶</i>}
-      </div>
-    )
+    const style: React.CSSProperties | undefined = crop
+      ? { position: 'absolute', width: w / rw(crop), height: h / rh(crop), left: -rx(crop) * (w / rw(crop)), top: -ry(crop) * (h / rh(crop)) }
+      : undefined
+    return <MediaView asset={c.image._0} w={w * scale} h={h * scale} scale={scale} style={style} />
   }
   if ('swatch' in c) {
     const hex = c.swatch._0
-    const light = (() => { const n = parseInt(hex.slice(1), 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 153 })()
+    const n = parseInt(hex.slice(1), 16)
+    const light = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 153
     return <div className="swatch" style={{ background: hex, color: light ? '#000' : '#fff' }}>{11 * scale >= 5 && <span style={{ fontSize: 11, padding: 6 }}>{hex}</span>}</div>
   }
   if ('drawing' in c) return <DrawingView drawing={c.drawing._0} w={w} h={h} scale={scale} />
-  if ('font' in c) return <SpecimenView specimen={c.font._0} />
-  const [text, size] = [c.text._0, c.text._1]
-  const style: React.CSSProperties = { fontSize: textPoints[size], color: item.color ?? 'var(--text)' }
+  if ('font' in c) return <SpecimenView specimen={c.font._0} scale={scale} />
+  const text = c.text._0
+  const style: React.CSSProperties = { fontSize: textPoints[c.text._1], color: item.color ?? 'var(--text)' }
   return editing
-    ? <textarea className="text-edit" autoFocus style={style} value={text} placeholder="Write something"
+    ? <textarea className="text-edit" autoFocus style={style} value={text} placeholder={tr('Write something')}
         onFocus={e => e.target.setSelectionRange(text.length, text.length)} onChange={e => onText(e.target.value)} onBlur={onDone} onKeyDown={e => { if (e.key === 'Escape') e.currentTarget.blur() }} />
     : <div className="text-item" style={style}>{text}</div>
 }
 
-function DrawingView({ drawing, w, h, scale }: { drawing: { size: [number, number]; strokes: Stroke[] }; w: number; h: number; scale: number }) {
+function DrawingView({ drawing, w, h, scale }: { drawing: { size: Size; strokes: Stroke[] }; w: number; h: number; scale: number }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const dpr = window.devicePixelRatio || 1
   const px = Math.max(1, Math.min(4096, Math.round(w * scale * dpr))), py = Math.max(1, Math.min(4096, Math.round(h * scale * dpr)))
@@ -529,13 +659,13 @@ function DrawingView({ drawing, w, h, scale }: { drawing: { size: [number, numbe
   return <canvas ref={ref} width={px} height={py} style={{ width: w, height: h, display: 'block' }} />
 }
 
-function SpecimenView({ specimen }: { specimen: FontSpecimen }) {
+function SpecimenView({ specimen, scale }: { specimen: FontSpecimen; scale: number }) {
   const family = useFont(specimen)
   return (
     <div className="specimen">
-      <small>{specimen.family} · {specimen.style}</small>
-      <div style={{ fontFamily: family, fontSize: specimen.points, lineHeight: 1.3 }}>{specimen.sample}</div>
+      {/* The name stops growing past 160%, as on the Mac. */}
+      <small style={{ fontSize: (11 * Math.min(scale, 1.6)) / scale }}>{`${specimen.family} ${specimen.style}`.trim()}</small>
+      <div style={{ fontFamily: family, fontSize: specimen.points }}>{specimen.sample}</div>
     </div>
   )
 }
-void textFont

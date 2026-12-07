@@ -19,7 +19,7 @@ struct SectionBar: View {
                 }
                 Menu {
                     ForEach(SectionKind.allCases, id: \.self) { kind in
-                        Button { add(kind) } label: { Label(kind.title, systemImage: kind.symbol) }
+                        Button { add(kind) } label: { Label(LocalizedStringKey(kind.title), systemImage: kind.symbol) }
                     }
                     Divider()
                     ForEach(Self.suggestions, id: \.self) { name in Button(name) { add(.moodboard, named: name) } }

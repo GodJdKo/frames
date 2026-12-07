@@ -55,3 +55,21 @@ export function arenaMedia(b: ArenaBlock): Media | undefined {
 export const arenaCredit = (b: ArenaBlock) => ({
   source: b.source?.url ?? `https://www.are.na/block/${b.id}`, author: b.user ? `${b.user.name} on Are.na` : undefined, title: b.title ?? undefined,
 })
+
+/** A website typed by hand, such as "cosmos.so", as an address and a short name. */
+export function websiteFrom(typed: string): { url: string; name: string } | undefined {
+  const text = typed.trim()
+  if (!text || /\s/.test(text)) return undefined
+  try {
+    const url = new URL(text.includes('://') ? text : `https://${text}`)
+    if (!/^https?:$/.test(url.protocol) || !url.hostname.includes('.')) return undefined
+    const word = url.hostname.replace(/^www\./, '').split('.')[0]
+    return { url: url.href, name: word[0].toUpperCase() + word.slice(1) }
+  } catch { return undefined }
+}
+
+/** One favourite per page: sites add "www." or a final slash to the address that was typed. */
+export const sameAddress = (a: string, b: string) => {
+  const plain = (u: string) => u.replace(/^(https?:\/\/)www\./, '$1').replace(/\/$/, '')
+  return plain(a) === plain(b)
+}

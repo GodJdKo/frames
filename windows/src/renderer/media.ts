@@ -1,3 +1,4 @@
+import { tr } from '../shared/i18n'
 import { AssetInfo, AssetRef, Library, setInfo } from '../shared/model'
 import { pinterestCandidates } from '../shared/web'
 import { announce, edit, warn } from './store'
@@ -17,15 +18,15 @@ export async function measure(fileName: string): Promise<AssetRef> {
       v.preload = 'metadata'
       v.onloadedmetadata = () => v.videoWidth > 0 && v.videoHeight > 0
         ? resolve({ fileName, pixelWidth: v.videoWidth, pixelHeight: v.videoHeight, duration: isFinite(v.duration) ? v.duration : 0 })
-        : reject(new Error('That video has no picture.'))
-      v.onerror = () => reject(new Error('That video can’t be played here. Try MP4 or MOV (H.264).'))
+        : reject(new Error(tr('That video has no picture.')))
+      v.onerror = () => reject(new Error(tr('That video can’t be played here. Try MP4 or MOV (H.264).')))
       v.src = url
     })
   }
   const img = new Image()
   img.src = url
-  try { await img.decode() } catch { throw new Error('That file can’t be read as a picture.') }
-  if (!img.naturalWidth || !img.naturalHeight) throw new Error('That file can’t be read as a picture.')
+  try { await img.decode() } catch { throw new Error(tr('That file can’t be read as a picture.')) }
+  if (!img.naturalWidth || !img.naturalHeight) throw new Error(tr('That file can’t be read as a picture.'))
   return { fileName, pixelWidth: img.naturalWidth, pixelHeight: img.naturalHeight }
 }
 
@@ -36,7 +37,7 @@ async function finish(results: PromiseSettledResult<Imported>[]): Promise<Import
   const failed = results.filter(r => r.status === 'rejected') as PromiseRejectedResult[]
   if (failed.length) {
     const first = (failed[0].reason as Error).message
-    warn(failed.length === 1 ? first : `${failed.length} items couldn’t be imported. ${first}`)
+    warn(failed.length === 1 ? first : tr('{0} items couldn’t be imported. {1}', failed.length, first))
   }
   if (ok.length) edit((lib: Library) => { for (const i of ok) if (i.info) setInfo(lib, i.asset.fileName, i.info) })
   return ok
@@ -88,7 +89,7 @@ export async function importDrop(dt: DataTransfer): Promise<Imported[]> {
   const html = dt.getData('text/html')
   const src = /<img[^>]+src=["']([^"']+)["']/i.exec(html)?.[1]
   if (src?.startsWith('https://')) return importWeb([{ urls: pinterestCandidates(src), info: { source: src } }])
-  warn('Nothing in that drop could be imported. Drop images or videos, or use the + on a picture in the browse panel.')
+  warn(tr('Nothing in that drop could be imported. Drop images or videos, or use the + on a picture in the browse panel.'))
   return []
 }
 
@@ -114,3 +115,19 @@ export async function chooseAndImport(kind: 'media' | 'image' = 'media'): Promis
   return paths.length ? importPaths(paths) : []
 }
 export { announce }
+
+/** The first picture of a video, as a data address. */
+export function firstPicture(url: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const v = document.createElement('video')
+    v.crossOrigin = 'anonymous'; v.muted = true; v.preload = 'auto'
+    v.onloadeddata = () => {
+      const c = document.createElement('canvas')
+      c.width = v.videoWidth; c.height = v.videoHeight
+      c.getContext('2d')!.drawImage(v, 0, 0)
+      resolve(c.toDataURL('image/png'))
+    }
+    v.onerror = () => reject(new Error(tr('A video clip could not be read.')))
+    v.src = url
+  })
+}

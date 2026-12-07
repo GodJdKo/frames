@@ -39,7 +39,7 @@ public struct LibraryRepository {
             try? FileManager.default.copyItem(at: fileURL, to: backup)
             return LoadResult(
                 library: Library(),
-                warning: "Your library could not be read. A copy was saved as \(backup.lastPathComponent) in \(root.path).")
+                warning: String(localized: "Your library could not be read. A copy was saved as \(backup.lastPathComponent) in \(root.path)."))
         }
     }
 

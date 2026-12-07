@@ -254,7 +254,7 @@ struct PaletteView: View {
                     return PaletteExtractor.colors(in: image).map(\.string)
                 }
             }.value
-            if hexes.isEmpty { store.warning = "No picture was found to take colours from." }
+            if hexes.isEmpty { store.warning = String(localized: "No picture was found to take colours from.") }
             else { editPalette { $0.add(hexes, to: category) } }
         }
     }

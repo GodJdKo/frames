@@ -9,3 +9,5 @@ npm test         # model and file-format tests
 npm run dist     # Windows installer in release/ (run on Windows, or by the GitHub workflow)
 ```
 Data lives in `%APPDATA%/Frames` (override with `FRAMES_DATA_DIR`).
+
+Translations for both apps live in `../docs/translations.txt`. After changing it, run `node scripts/translations.mjs`.

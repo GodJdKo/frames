@@ -159,7 +159,7 @@ struct StoryboardView: View {
     private func addPalette(_ colors: [String]) {
         let name = store.addToPalette(colors, in: projectID)
         sheet = nil
-        store.announce("Colours added to “\(name)”")
+        store.announce(String(localized: "Colours added to “\(name)”"))
     }
 
     private func present(from id: UUID? = nil) {
@@ -226,7 +226,8 @@ struct StoryboardView: View {
                 .font(.system(size: 13, weight: .semibold))
                 .fixedSize()
                 .frame(minWidth: 60, alignment: .leading)
-            Text("\(scene.frames.count) \(scene.frames.count == 1 ? "shot" : "shots") · \(String(format: "%g", scene.duration))s")
+            Text(verbatim: (scene.frames.count == 1 ? String(localized: "\(String(scene.frames.count)) shot")
+                            : String(localized: "\(String(scene.frames.count)) shots")) + " · \(String(format: "%g", scene.duration))s")
                 .font(.system(size: 11)).foregroundStyle(.tertiary)
             Rectangle().fill(Theme.hairline).frame(height: 1)
             Button { setScene(start, nil) } label: { Image(systemName: "xmark").font(.system(size: 9)) }
@@ -297,7 +298,7 @@ struct StoryboardView: View {
             .help("Aspect ratio of every frame")
             Menu {
                 Picker("Frame size", selection: setting(\.frameSize)) {
-                    ForEach(FrameSize.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
+                    ForEach(FrameSize.allCases, id: \.self) { Text(LocalizedStringKey($0.rawValue.capitalized)).tag($0) }
                 }
                 .pickerStyle(.inline)
             } label: {

@@ -265,7 +265,7 @@ struct MoodboardView: View {
             Button("Edit Text") { selection = [item.id]; editing = .text(item.id) }
             Menu("Text Size") {
                 ForEach(TextSize.allCases, id: \.self) { value in
-                    Toggle(value.rawValue.capitalized, isOn: Binding(get: { value == current }, set: { _ in
+                    Toggle(LocalizedStringKey(value.rawValue.capitalized), isOn: Binding(get: { value == current }, set: { _ in
                         edit { $0.update(item.id) {
                             $0.content = .text(string, value)
                             $0.frame.size.height = TextMetrics.height(string, value, width: $0.frame.width)
@@ -553,12 +553,12 @@ struct MoodboardView: View {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
-        panel.message = "Choose a folder of fonts. Fonts in the folders inside it are included."
+        panel.message = String(localized: "Choose a folder of fonts. Fonts in the folders inside it are included.")
         guard panel.runModal() == .OK, let folder = panel.url else { return }
         let found = FontCatalog.scan(folder)
-        guard !found.isEmpty else { store.warning = "No font files (TTF, OTF, TTC) were found in that folder."; return }
+        guard !found.isEmpty else { store.warning = String(localized: "No font files (TTF, OTF, TTC) were found in that folder."); return }
         let chosen = Array(found.prefix(200))
-        if found.count > chosen.count { store.warning = "The folder has \(found.count) fonts. The first \(chosen.count) were added." }
+        if found.count > chosen.count { store.warning = String(localized: "The folder has \(String(found.count)) fonts. The first \(String(chosen.count)) were added.") }
         addSpecimens(FontCatalog.specimens(chosen, sample: sampleText.isEmpty ? nil : sampleText))
     }
 
@@ -568,7 +568,7 @@ struct MoodboardView: View {
         panel.allowedContentTypes = ["ttf", "otf", "ttc", "otc"].compactMap { UTType(filenameExtension: $0) }
         guard panel.runModal() == .OK else { return }
         let found = panel.urls.flatMap(FontCatalog.faces)
-        guard !found.isEmpty else { store.warning = "Those files couldn't be read as fonts."; return }
+        guard !found.isEmpty else { store.warning = String(localized: "Those files couldn't be read as fonts."); return }
         addSpecimens(FontCatalog.specimens(found, sample: sampleText.isEmpty ? nil : sampleText))
     }
 
@@ -604,7 +604,7 @@ struct MoodboardView: View {
     @ViewBuilder private func arrangeMenu(_ ids: Set<UUID>) -> some View {
         Menu("Arrange") {
             ForEach(Alignment2D.allCases, id: \.self) { edge in
-                Button("Align \(Self.name(edge))") { withAnimation(.snappy) { edit { $0.align(ids, edge) } } }
+                Button(Self.name(edge)) { withAnimation(.snappy) { edit { $0.align(ids, edge) } } }
             }
             .disabled(ids.count < 2)
             Divider()
@@ -621,12 +621,12 @@ struct MoodboardView: View {
 
     private static func name(_ edge: Alignment2D) -> String {
         switch edge {
-        case .left: "Left"
-        case .centerX: "Centres"
-        case .right: "Right"
-        case .top: "Top"
-        case .centerY: "Middles"
-        case .bottom: "Bottom"
+        case .left: String(localized: "Align Left")
+        case .centerX: String(localized: "Align Centres")
+        case .right: String(localized: "Align Right")
+        case .top: String(localized: "Align Top")
+        case .centerY: String(localized: "Align Middles")
+        case .bottom: String(localized: "Align Bottom")
         }
     }
 
@@ -652,7 +652,7 @@ struct MoodboardView: View {
                 // A chip where you're looking, and a place in the palette.
                 edit { selection = $0.addSwatches([hex], at: point) }
                 let palette = store.addToPalette([hex], in: project)
-                store.announce("\(hex) copied and added to “\(palette)”")
+                store.announce(String(localized: "\(hex) copied and added to “\(palette)”"))
             }
         }
     }
@@ -668,7 +668,7 @@ struct MoodboardView: View {
                 edit { selection = $0.addSwatches(colors, at: point) }
                 let palette = store.addToPalette(colors, in: projectID)
                 self.sheet = nil
-                store.announce("Colours added next to the picture and to “\(palette)”")
+                store.announce(String(localized: "Colours added next to the picture and to “\(palette)”"))
             }
         case .crop(let id):
             if let item = board.items.first(where: { $0.id == id }), let asset = item.asset {

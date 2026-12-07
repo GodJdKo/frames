@@ -40,8 +40,8 @@ struct BarButton: View {
         Button(action: action) {
             Image(systemName: symbol).frame(width: 18, height: 22).contentShape(Rectangle())
         }
-        .help(help)
-        .accessibilityLabel(help)
+        .help(LocalizedStringKey(help))
+        .accessibilityLabel(LocalizedStringKey(help))
     }
 }
 

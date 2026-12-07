@@ -27,7 +27,7 @@ struct SheetFrame<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(title).font(.headline)
+            Text(LocalizedStringKey(title)).font(.headline)
             content
             HStack {
                 Spacer()
@@ -101,7 +101,7 @@ struct ShotSheet: View {
 
     private func row(_ title: String, _ text: Binding<String>, _ presets: [String]) -> some View {
         HStack {
-            TextField(title, text: text)
+            TextField(LocalizedStringKey(title), text: text)
             Menu("") { ForEach(presets, id: \.self) { p in Button(p) { endTextEditing(); text.wrappedValue = p } } }
                 .frame(width: 24)
                 .menuStyle(.borderlessButton)
@@ -136,7 +136,7 @@ struct PaletteSheet: View {
             HStack {
                 Button("Add to Palette") { add(colors.map(\.string)) }.disabled(colors.isEmpty)
                 Spacer()
-                Text(copied.map { "Copied \($0)" } ?? "Click a colour to copy it").font(.caption).foregroundStyle(.secondary)
+                Text(copied.map { String(localized: "Copied \($0)") } ?? String(localized: "Click a colour to copy it")).font(.caption).foregroundStyle(.secondary)
             }
         }
         .task {
@@ -241,7 +241,7 @@ struct SendMenu: View {
     }
 
     private func menu(_ title: String, move: Bool) -> some View {
-        Menu(title) {
+        Menu(LocalizedStringKey(title)) {
             ForEach(store.library.projects) { project in
                 Menu(project.name) {
                     ForEach(project.sections.filter { $0.id != from.section && $0.kind != .palette }) { section in
@@ -252,7 +252,7 @@ struct SendMenu: View {
                                                       to: SectionAddress(project: project.id, section: section.id), move: move)
                             }
                             if arrived < ids.count {
-                                store.warning = "Text and colour chips can only go on moodboards, so they stayed here."
+                                store.warning = String(localized: "Text and colour chips can only go on moodboards, so they stayed here.")
                             }
                         }
                     }

@@ -1,112 +1,115 @@
-import { useRef, useState } from 'react'
+import { tr } from '../shared/i18n'
+import { useState } from 'react'
 import {
-  Project, BoardSection, SectionKind, kindOf, kindTitle, edit as editCopy, addSection, deleteSection, moveSection, renameSection,
-  addProject, deleteProject, builtInTemplates, uniqueName, moveItem, TemplateSection,
+  BoardSection, Project, SectionKind, TemplateSection, UserTemplate, addProject, addSection, builtInTemplates, deleteProject, deleteSection, kindOf, kindTitle,
+  moveItem, moveSection, renameSection, uniqueName,
 } from '../shared/model'
-import { edit, navigate, useLibrary, endCoalescing, announce, warn } from './store'
-import { Icon, IconButton, ColorRow, Popover, useContextMenu, MenuButton, MenuItem, setUI } from './ui'
+import { edit, endCoalescing, navigate, useLibrary } from './store'
+import { Anchor, ColorRow, Icon, IconButton, MenuButton, MenuItem, Popover, Rename, Sheet, divider, endTextEditing, sectionIcon, setUI, useContextMenu } from './ui'
 import { LogoMark } from './LogoMark'
 import { setSettings, useSettings } from './settings'
 import { backUp } from './files'
 
-const sectionIcon: Record<SectionKind, string> = { moodboard: 'grid', storyboard: 'camera', palette: 'tint', typography: 'text' }
+export const sectionKinds: SectionKind[] = ['moodboard', 'storyboard', 'palette', 'typography']
 
-function Rename({ initial, onDone }: { initial: string; onDone: (name: string | null) => void }) {
-  const [text, setText] = useState(initial)
-  const done = useRef(false)
-  const finish = (v: string | null) => { if (!done.current) { done.current = true; onDone(v) } }
-  return <input className="rename" autoFocus value={text} onFocus={e => e.target.select()} onChange={e => setText(e.target.value)} style={{ width: '100%' }}
-    onBlur={() => finish(text)} onKeyDown={e => { if (e.key === 'Enter') finish(text); if (e.key === 'Escape') finish(null) }} onClick={e => e.stopPropagation()} />
+/** A blank project, or one from a built-in or saved template. Returns its identifier. */
+export function createProject(from?: TemplateSection[] | UserTemplate, name = 'Untitled Project'): string {
+  let id = ''
+  edit(l => { id = addProject(l, uniqueName(l.projects.map(p => p.name), name), from) })
+  return id
 }
 
 export function Sidebar() {
   const lib = useLibrary()
   const settings = useSettings()
   const [renaming, setRenaming] = useState<string>()
-  const [colouring, setColouring] = useState<{ id: string; at: { x: number; y: number } }>()
+  const [colouring, setColouring] = useState<{ id: string; at: Anchor }>()
   const [pendingDelete, setPendingDelete] = useState<Project>()
   const menu = useContextMenu()
-  const mac = window.studio.platform === 'darwin'
 
-  const newProject = (sections?: TemplateSection[] | import('../shared/model').UserTemplate, name?: string) => {
-    let id = ''
-    edit(l => { id = addProject(l, uniqueName(l.projects.map(p => p.name), name ?? 'Untitled Project'), sections) })
-    setRenaming(id)
-  }
-  const drop = (e: React.DragEvent, prefix: string, apply: (id: string) => void) => {
-    const text = e.dataTransfer.getData('text/plain')
-    if (text.startsWith(prefix)) { e.preventDefault(); apply(text.slice(prefix.length)) }
-  }
+  const create = (from?: TemplateSection[] | UserTemplate, name?: string) => setRenaming(createProject(from, name))
   const newMenu = (): MenuItem[] => [
-    { label: 'Blank Project', onClick: () => newProject() }, { label: '', divider: true },
-    ...(Object.keys(builtInTemplates) as (keyof typeof builtInTemplates)[]).map(n => ({ label: n, onClick: () => newProject(builtInTemplates[n], n) })),
-    ...(lib.templates?.length ? [{ label: '', divider: true }, ...lib.templates.map(t => ({ label: t.name, onClick: () => newProject(t, t.name) }))] : []),
-    { label: '', divider: true }, { label: 'Manage Templates…', onClick: () => setUI({ templates: true }) },
+    { label: tr('Blank Project'), onClick: () => create() }, divider,
+    ...(Object.keys(builtInTemplates) as (keyof typeof builtInTemplates)[]).map(n => ({ label: n, onClick: () => create(builtInTemplates[n], n) })),
+    ...(lib.templates?.length ? [divider, ...lib.templates.map(t => ({ label: t.name, onClick: () => create(t, t.name) }))] : []),
+    divider, { label: tr('Manage Templates…'), onClick: () => setUI({ templates: true }) },
   ]
+  const setColour = (id: string, hex?: string) => edit(l => { const p = l.projects.find(x => x.id === id); if (p) { if (hex) p.color = hex; else delete p.color } }, { coalesce: `colour-${id}` })
 
   return (
-    <aside className={`sidebar ${settings.background ? 'over-picture' : ''}`} style={{ ['--traffic' as string]: '0px' }}>
+    <aside className={`sidebar ${settings.background ? 'over-picture' : ''}`}>
       <div className="side-top drag">
-        <div className="logo-wrap"><LogoMark size={26} /></div>
+        {/* Windows has no menu bar at the top of the screen, so the mark opens the menus. */}
+        <button className="logo-wrap no-drag" title={tr('Menu (File, Edit, View)')} aria-label={tr('Menu')} onClick={() => void window.studio.popupMenu()}><LogoMark size={26} /></button>
         <div className="spacer" />
-        <IconButton name="sidebar" title="Hide the sidebar (Ctrl+Alt+S)" onClick={() => setSettings({ sidebarHidden: true })} />
+        <IconButton name="sidebar" title={tr('Hide the sidebar (Ctrl+Alt+S)')} onClick={() => setSettings({ sidebarHidden: true })} />
       </div>
-      <button className="search-row no-drag" onClick={() => setUI({ search: true })} title="Find in all projects">
-        <Icon name="search" size={14} /> Search <kbd>{mac ? '⌘F' : 'Ctrl+F'}</kbd>
+      <button className="search-row no-drag" onClick={() => setUI({ search: true })} title={tr('Find in all projects')}>
+        <Icon name="search" size={13} /> {tr('Search')} <kbd>Ctrl+F</kbd>
       </button>
-      <div className="side-scroll scrolling-thin">
-        <div className="side-heading">Projects</div>
+      <div className="side-scroll">
+        <div className="side-heading">{tr('Projects')}</div>
         {lib.projects.map(project => {
           const selected = project.id === lib.selectedProjectID
           return (
             <div key={project.id}>
-              <div className={`project-row ${selected ? 'selected sel' : ''}`} draggable
-                onClick={() => { endCoalescing(); navigate(l => { l.selectedProjectID = project.id }) }}
+              <div className={`project-row ${selected ? 'selected sel' : ''}`} draggable={renaming !== project.id}
+                onClick={() => { endTextEditing(); endCoalescing(); navigate(l => { l.selectedProjectID = project.id }) }}
                 onDoubleClick={() => setRenaming(project.id)}
                 onDragStart={e => e.dataTransfer.setData('text/plain', `project:${project.id}`)}
                 onDragOver={e => e.preventDefault()}
-                onDrop={e => drop(e, 'project:', id => edit(l => { moveItem(l.projects, l.projects.findIndex(p => p.id === id), l.projects.findIndex(p => p.id === project.id)) }))}
-                onContextMenu={e => menu.open(e, [
-                  { label: 'Rename', onClick: () => setRenaming(project.id) },
-                  { label: 'Colour…', onClick: () => setColouring({ id: project.id, at: { x: e.clientX, y: e.clientY } }) },
-                  { label: '', divider: true },
-                  { label: 'Save as Template…', onClick: () => setUI({ saveTemplate: project.id }) },
-                  { label: 'Back Up…', onClick: () => backUp(project.id) },
-                  { label: '', divider: true },
-                  { label: 'Delete…', danger: true, onClick: () => setPendingDelete(project) },
-                ])}>
+                onDrop={e => {
+                  const t = e.dataTransfer.getData('text/plain')
+                  if (!t.startsWith('project:')) return
+                  e.preventDefault()
+                  edit(l => moveItem(l.projects, l.projects.findIndex(p => p.id === t.slice(8)), l.projects.findIndex(p => p.id === project.id)))
+                }}
+                onContextMenu={e => {
+                  const at = e.currentTarget.getBoundingClientRect()
+                  menu.open(e, [
+                    { label: tr('Rename'), onClick: () => setRenaming(project.id) },
+                    { label: tr('Colour…'), onClick: () => setColouring({ id: project.id, at }) }, divider,
+                    { label: tr('Save as Template…'), onClick: () => setUI({ saveTemplate: project.id }) },
+                    { label: tr('Back Up…'), onClick: () => void backUp(project.id) }, divider,
+                    { label: tr('Delete…'), onClick: () => setPendingDelete(project) },
+                  ])
+                }}>
                 <span className="dot-color" style={{ background: project.color ?? 'var(--text3)' }} />
                 {renaming === project.id
                   ? <Rename initial={project.name} onDone={n => { setRenaming(undefined); const t = n?.trim(); if (t) edit(l => { const p = l.projects.find(x => x.id === project.id); if (p) p.name = t }) }} />
-                  : <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{project.name}</span>}
+                  : <span className="ellipsis">{project.name}</span>}
               </div>
               {selected && <>
                 {project.sections.map(section => (
                   <SectionRow key={section.id} project={project} section={section} renaming={renaming === section.id} setRenaming={setRenaming} menu={menu} />
                 ))}
-                <MenuButton className="add-section no-drag" title="Add a section to this project"
-                  items={(Object.keys(sectionIcon) as SectionKind[]).map(k => ({ label: kindTitle[k], icon: sectionIcon[k], onClick: () => { let id = ''; edit(l => { id = addSection(l.projects.find(p => p.id === project.id)!, k) }); setRenaming(id) } }))}>
-                  <Icon name="plus" size={10} /> Section
+                <MenuButton className="add-section" title={tr('Add a section to this project')}
+                  items={sectionKinds.map(k => ({ label: tr(kindTitle[k]), icon: sectionIcon[k], onClick: () => { let id = ''; edit(l => { id = addSection(l.projects.find(p => p.id === project.id)!, k, tr(kindTitle[k])) }); setRenaming(id) } }))}>
+                  <Icon name="plus" size={10} /> {tr('Section')}
                 </MenuButton>
               </>}
             </div>
           )
         })}
-        <MenuButton className="new-project no-drag" items={newMenu}><Icon name="plus" size={13} /> New Project</MenuButton>
+        {/* A click makes a blank project; right-click offers the templates, as holding the button does on the Mac. */}
+        <div className="new-project-row">
+          <button className="new-project" onClick={() => create()} onContextMenu={e => menu.open(e, newMenu())}><Icon name="plus" size={13} /> {tr('New Project')}</button>
+          <MenuButton className="templates-chevron" title={tr('New project from a template')} items={newMenu}><Icon name="down" size={10} /></MenuButton>
+        </div>
       </div>
-      <div className="side-bottom"><IconButton name="gear" title="Settings" onClick={() => setUI({ settings: true })} /></div>
+      <div className="side-bottom"><IconButton name="gear" title={tr('Settings')} onClick={() => setUI({ settings: true })} /></div>
       {menu.element}
-      {colouring && <Popover at={colouring.at} onClose={() => setColouring(undefined)} width={230}>
-        <div style={{ fontWeight: 600, marginBottom: 10 }}>Project colour</div>
-        <ColorRow selected={lib.projects.find(p => p.id === colouring.id)?.color} onPick={hex => edit(l => { const p = l.projects.find(x => x.id === colouring.id); if (p) p.color = hex })} />
-        <button className="btn" style={{ marginTop: 12 }} onClick={() => { edit(l => { const p = l.projects.find(x => x.id === colouring.id); if (p) delete p.color }); setColouring(undefined) }}>No colour</button>
+      {colouring && <Popover at={colouring.at} onClose={() => setColouring(undefined)} width={300}>
+        <div className="popover-title">{tr('Project colour')}</div>
+        <ColorRow selected={lib.projects.find(p => p.id === colouring.id)?.color} onPick={hex => setColour(colouring.id, hex)} />
+        <button className="btn" style={{ marginTop: 10 }} onClick={() => { setColour(colouring.id); setColouring(undefined) }}>{tr('No colour')}</button>
       </Popover>}
-      {pendingDelete && <div className="scrim" onPointerDown={e => { if (e.target === e.currentTarget) setPendingDelete(undefined) }}><div className="sheet" style={{ width: 360 }}>
-        <h2>Delete “{pendingDelete.name}”?</h2>
-        <p style={{ color: 'var(--text2)', margin: 0 }}>Its sections, images and notes are removed. You can undo this until you quit.</p>
-        <div className="sheet-footer"><button className="btn" onClick={() => setPendingDelete(undefined)}>Cancel</button>
-          <button className="btn danger" onClick={() => { const id = pendingDelete.id; setPendingDelete(undefined); edit(l => deleteProject(l, id)) }}>Delete Project</button></div>
-      </div></div>}
+      {pendingDelete && <Sheet title={tr('Delete “{0}”?', pendingDelete.name)} width={340} onClose={() => setPendingDelete(undefined)} footer={<>
+        <button className="btn" onClick={() => setPendingDelete(undefined)}>{tr('Cancel')}</button>
+        <button className="btn danger" onClick={() => { const id = pendingDelete.id; setPendingDelete(undefined); edit(l => deleteProject(l, id)) }}>{tr('Delete Project')}</button>
+      </>}>
+        <p className="secondary">{tr('Its sections, images and notes are removed. You can undo this until you quit.')}</p>
+      </Sheet>}
     </aside>
   )
 }
@@ -115,25 +118,23 @@ function SectionRow({ project, section, renaming, setRenaming, menu }: {
   project: Project; section: BoardSection; renaming: boolean; setRenaming: (id?: string) => void; menu: ReturnType<typeof useContextMenu>
 }) {
   const selected = section.id === project.selectedSectionID
-  const kind = kindOf(section)
   const mutate = (fn: (p: Project) => void) => edit(l => { const p = l.projects.find(x => x.id === project.id); if (p) fn(p) })
   return (
-    <div className={`section-row ${selected ? 'sel' : ''}`} draggable
-      onClick={() => { endCoalescing(); navigate(l => { const p = l.projects.find(x => x.id === project.id); if (p) p.selectedSectionID = section.id }) }}
+    <div className={`section-row ${selected ? 'selected sel' : ''}`} draggable={!renaming}
+      onClick={() => { endTextEditing(); endCoalescing(); navigate(l => { const p = l.projects.find(x => x.id === project.id); if (p) p.selectedSectionID = section.id }) }}
       onDoubleClick={() => setRenaming(section.id)}
       onDragStart={e => { e.stopPropagation(); e.dataTransfer.setData('text/plain', `section:${section.id}`) }}
       onDragOver={e => e.preventDefault()}
-      onDrop={e => { const t = e.dataTransfer.getData('text/plain'); if (t.startsWith('section:')) { e.preventDefault(); e.stopPropagation(); mutate(p => moveSection(p, t.slice(8), p.sections.findIndex(s => s.id === section.id))) } }}
+      onDrop={e => { const t = e.dataTransfer.getData('text/plain'); if (t.startsWith('section:')) { e.preventDefault(); mutate(p => moveSection(p, t.slice(8), p.sections.findIndex(s => s.id === section.id))) } }}
       onContextMenu={e => menu.open(e, [
-        { label: 'Rename', onClick: () => setRenaming(section.id) },
-        { label: 'Close Section', danger: true, disabled: project.sections.length < 2, onClick: () => mutate(p => deleteSection(p, section.id)) },
+        { label: tr('Rename'), onClick: () => setRenaming(section.id) },
+        { label: tr('Close Section'), disabled: project.sections.length < 2, onClick: () => mutate(p => deleteSection(p, section.id)) },
       ])}>
-      <Icon name={sectionIcon[kind]} size={12} />
+      <Icon name={sectionIcon[kindOf(section)]} size={12} />
       {renaming
         ? <Rename initial={section.name} onDone={n => { setRenaming(undefined); if (n) mutate(p => renameSection(p, section.id, n)) }} />
-        : <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{section.name}</span>}
-      {project.sections.length > 1 && <button className="x" title="Close this section" onClick={e => { e.stopPropagation(); mutate(p => deleteSection(p, section.id)) }}><Icon name="x" size={9} /></button>}
+        : <span className="ellipsis">{section.name}</span>}
+      {project.sections.length > 1 && <button className="x" title={tr('Close this section')} aria-label={tr('Close this section')} onClick={e => { e.stopPropagation(); mutate(p => deleteSection(p, section.id)) }}><Icon name="x" size={8} /></button>}
     </div>
   )
 }
-void editCopy; void announce; void warn

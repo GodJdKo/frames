@@ -21,7 +21,7 @@ struct FontSpecimenView: View {
     var body: some View {
         let available = specimen.path.map { FileManager.default.fileExists(atPath: $0) } ?? true
         VStack(alignment: .leading, spacing: 4 * scale) {
-            Text(specimen.title + (available ? "" : " (file not found)"))
+            Text(specimen.title + (available ? "" : String(localized: " (file not found)")))
                 .font(.system(size: 11 * min(scale, 1.6)))
                 .foregroundStyle(.secondary)
             Text(specimen.sample)
@@ -62,7 +62,7 @@ struct InstalledFontsSheet: View {
             }
             .frame(height: 300)
             HStack {
-                Text("\(chosen.count) chosen").foregroundStyle(.secondary).font(.caption)
+                Text("\(String(chosen.count)) chosen").foregroundStyle(.secondary).font(.caption)
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Add") {

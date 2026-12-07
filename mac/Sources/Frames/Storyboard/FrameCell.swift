@@ -100,7 +100,7 @@ struct FrameCell<Reorder: Gesture>: View {
                 Divider()
                 Button("Remove Frame", role: .destructive, action: onRemove)
             }
-            .accessibilityLabel("Frame \(number)")
+            .accessibilityLabel("Frame \(String(number))")
     }
 
     private var description: some View {

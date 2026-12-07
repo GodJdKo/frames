@@ -102,7 +102,7 @@ struct TemplatesSheet: View {
                     Menu {
                         ForEach(SectionKind.allCases, id: \.self) { kind in
                             Button { if let i = draft?.rows.firstIndex(where: { $0.id == row.id }) { draft?.rows[i].kind = kind } } label: {
-                                Label(kind.title, systemImage: kind.symbol)
+                                Label(LocalizedStringKey(kind.title), systemImage: kind.symbol)
                             }
                         }
                     } label: { Image(systemName: row.kind.symbol).frame(width: 22) }

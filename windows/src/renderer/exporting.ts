@@ -1,15 +1,21 @@
+import { tr } from '../shared/i18n'
+// Mirrors FramesCore/Export.swift: the same files, sizes and page layouts.
 import {
-  AssetRef, BoardSection, Library, Moodboard, Project, Storyboard, aspectLabel, isLight, isVideo, kindOf, kindTitle, moodboardOf, paletteOf, frameDuration, shotListCSV, shotSummary, storyboardOf, textPoints,
-  ColourPalette,
+  AssetRef, BoardSection, ColourPalette, Library, Moodboard, Project, Storyboard, Stroke, frameDuration, infoFor, isLight, isVideo, moodboardOf, paletteOf,
+  scenes, shotIsEmpty, shotListCSV, shotSummary, storyboardOf, textPoints,
 } from '../shared/model'
 import { frameAspectValue, itemBounds, itemRotation, rect, rh, rw, rx, ry, unionRects, midX, midY } from '../shared/board'
-import { announce, getState, setActivity } from './store'
-import { assetUrl } from './media'
+import { getState, setActivity, warn } from './store'
+import { assetUrl, firstPicture } from './media'
 import { paintStrokes } from './strokes'
 import { ensureFont, fontKey } from './fonts'
+import { endTextEditing } from './ui'
 
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 const safeName = (s: string) => s.replace(/[\\/:*?"<>|]/g, '-').trim() || 'Frames'
+const nothing = 'There’s nothing in this section to export yet.'
+const uiFont = '"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif'
+const dark = () => document.documentElement.dataset.scheme === 'dark'
 
 function current(): { lib: Library; project: Project; section: BoardSection } | undefined {
   const lib = getState().lib
@@ -18,16 +24,30 @@ function current(): { lib: Library; project: Project; section: BoardSection } | 
   return project && section ? { lib, project, section } : undefined
 }
 
-// MARK: Moodboard pictures
+/** Shows what is happening, then reveals the saved file or explains the failure. */
+async function run(what: string, work: () => Promise<string | null>) {
+  setActivity(what)
+  try {
+    const path = await work()
+    if (path) void window.studio.revealInFolder(path)
+  } catch (e) { warn((e as Error).message) } finally { setActivity(undefined) }
+}
+
+// MARK: Pictures
 
 function load(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image()
     img.crossOrigin = 'anonymous'
-    img.onload = () => resolve(img); img.onerror = () => reject(new Error('image'))
+    img.onload = () => resolve(img); img.onerror = () => reject(new Error(tr('A picture could not be read.')))
     img.src = url
   })
 }
+/** The picture for an asset; a video gives its first one. */
+const picture = async (a: AssetRef) => load(isVideo(a) ? await firstPicture(assetUrl(a.fileName)) : assetUrl(a.fileName))
+const toBytes = (canvas: HTMLCanvasElement) => new Promise<ArrayBuffer>((resolve, reject) => canvas.toBlob(b => (b ? b.arrayBuffer().then(resolve) : reject(new Error(tr('The export couldn’t be created.')))), 'image/png'))
+const paper = (isDark: boolean) => (isDark ? '#1b1b1b' : '#fbfbfb')
+
 function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): string[] {
   const lines: string[] = []
   for (const para of text.split('\n')) {
@@ -39,199 +59,236 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): strin
   }
   return lines
 }
+function write(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, width: number, size: number, colour: string, family = uiFont, lineHeight = 1.25) {
+  ctx.fillStyle = colour; ctx.font = `${size}px ${family}`; ctx.textBaseline = 'top'
+  wrap(ctx, text, width).forEach((line, k) => ctx.fillText(line, x, y + k * size * lineHeight))
+}
 
-/** Draws a moodboard as it looks, at up to `longSide` pixels. */
-export async function renderMoodboard(board: Moodboard, background: string, ink: string, longSide = 3200): Promise<HTMLCanvasElement | undefined> {
-  if (!board.items.length) return undefined
-  const pad = 40
-  const bounds = unionRects(board.items.map(itemBounds))
-  const scale = Math.min(2, longSide / Math.max(rw(bounds) + pad * 2, rh(bounds) + pad * 2))
+export async function renderMoodboard(board: Moodboard, isDark: boolean): Promise<HTMLCanvasElement> {
+  if (!board.items.length) throw new Error(nothing)
+  const pad = 48
+  // Notes hang below their item.
+  const bounds = unionRects(board.items.map(i => (i.note ? unionRects([itemBounds(i), rect(rx(i.frame), ry(i.frame) + rh(i.frame), Math.max(rw(i.frame), 140), 40)]) : itemBounds(i))))
+  const width = rw(bounds) + pad * 2, height = rh(bounds) + pad * 2
+  const scale = Math.min(2, 8000 / Math.max(width, height))
   const canvas = document.createElement('canvas')
-  canvas.width = Math.ceil((rw(bounds) + pad * 2) * scale); canvas.height = Math.ceil((rh(bounds) + pad * 2) * scale)
+  canvas.width = Math.floor(width * scale); canvas.height = Math.floor(height * scale)
   const ctx = canvas.getContext('2d')!
-  ctx.fillStyle = background; ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.imageSmoothingQuality = 'high'
+  ctx.fillStyle = paper(isDark); ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.scale(scale, scale)
+  ctx.translate(pad - rx(bounds), pad - ry(bounds))
+  const ink = (a = 1) => (isDark ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a})`)
   for (const item of board.items) {
-    const [w, h] = item.frame[1]
+    const [w, h] = item.frame[1], x = rx(item.frame), y = ry(item.frame)
     ctx.save()
-    ctx.translate((midX(item.frame) - rx(bounds) + pad) * scale, (midY(item.frame) - ry(bounds) + pad) * scale)
+    ctx.translate(midX(item.frame), midY(item.frame))
     ctx.rotate((itemRotation(item) * Math.PI) / 180)
-    ctx.scale(scale, scale)
-    ctx.translate(-w / 2, -h / 2)
+    ctx.translate(-midX(item.frame), -midY(item.frame))
     const c = item.content
     if ('image' in c) {
-      const asset = c.image._0
-      ctx.fillStyle = 'rgba(128,128,128,.25)'; ctx.fillRect(0, 0, w, h)
-      if (!isVideo(asset)) {
-        try {
-          const img = await load(assetUrl(asset.fileName))
-          const cr = item.crop ?? rect(0, 0, 1, 1)
-          ctx.drawImage(img, rx(cr) * img.naturalWidth, ry(cr) * img.naturalHeight, rw(cr) * img.naturalWidth, rh(cr) * img.naturalHeight, 0, 0, w, h)
-        } catch { /* leave the placeholder */ }
-      }
+      try {
+        const img = await picture(c.image._0)
+        const cr = item.crop ?? rect(0, 0, 1, 1)
+        ctx.drawImage(img, rx(cr) * img.naturalWidth, ry(cr) * img.naturalHeight, rw(cr) * img.naturalWidth, rh(cr) * img.naturalHeight, x, y, w, h)
+      } catch { ctx.fillStyle = 'rgba(128,128,128,.25)'; ctx.fillRect(x, y, w, h) }
     } else if ('swatch' in c) {
-      ctx.fillStyle = c.swatch._0; ctx.fillRect(0, 0, w, h)
-      ctx.fillStyle = isLight(c.swatch._0) ? '#000' : '#fff'; ctx.font = '11px ui-monospace, monospace'; ctx.textBaseline = 'bottom'; ctx.fillText(c.swatch._0, 6, h - 6)
+      ctx.fillStyle = c.swatch._0; ctx.fillRect(x, y, w, h)
+      write(ctx, c.swatch._0, x + 8, y + h - 22, w - 16, 11, isLight(c.swatch._0) ? '#000' : '#fff')
     } else if ('text' in c) {
-      const size = textPoints[c.text._1]
-      ctx.fillStyle = item.color ?? ink; ctx.font = `${size}px system-ui, "Segoe UI", sans-serif`; ctx.textBaseline = 'top'
-      wrap(ctx, c.text._0, w - 8).forEach((line, k) => ctx.fillText(line, 4, 4 + k * size * 1.25))
+      write(ctx, c.text._0, x + 4, y + 4, w - 8, textPoints[c.text._1], item.color ?? ink())
     } else if ('drawing' in c) {
       const d = c.drawing._0
+      ctx.translate(x, y)
       paintStrokes(ctx, d.strokes, w / Math.max(d.size[0], 1), h / Math.max(d.size[1], 1))
+      ctx.translate(-x, -y)
     } else if ('font' in c) {
       const s = c.font._0
       await ensureFont(s)
-      ctx.fillStyle = ink; ctx.globalAlpha = 0.6; ctx.font = '10px system-ui, sans-serif'; ctx.textBaseline = 'top'; ctx.fillText(`${s.family} · ${s.style}`, 0, 0)
-      ctx.globalAlpha = 1; ctx.font = `${s.points}px ${s.path ? `'${fontKey(s)}', ` : ''}'${s.family}', sans-serif`
-      wrap(ctx, s.sample, w).forEach((line, k) => ctx.fillText(line, 0, 18 + k * s.points * 1.3))
+      write(ctx, `${s.family} ${s.style}`.trim(), x, y, w, 11, ink(0.55))
+      write(ctx, s.sample, x, y + 18, w, s.points, ink(), `${s.path ? `'${fontKey(s)}', ` : ''}'${s.family}', sans-serif`, 1.2)
     }
+    if (item.note) write(ctx, item.note, x, y + h + 6, Math.max(w, 140), 11, ink(0.65))
     ctx.restore()
   }
   return canvas
 }
 
-const colours = () => (document.documentElement.dataset.scheme === 'dark' ? { bg: '#1b1b1b', ink: '#f2f2f2' } : { bg: '#fafafa', ink: '#111111' })
-const toBytes = (canvas: HTMLCanvasElement) => new Promise<ArrayBuffer>((resolve, reject) => canvas.toBlob(b => (b ? b.arrayBuffer().then(resolve) : reject(new Error('Could not make the picture'))), 'image/png'))
+/** The palette's categories as rows of squares, each labelled with its hex code. */
+function renderPalette(palette: ColourPalette, isDark: boolean): HTMLCanvasElement {
+  const rows = palette.categories.filter(c => c.colors.length)
+  if (!rows.length) throw new Error(nothing)
+  const square = 120, gap = 14, margin = 48, title = 34, perRow = 6, block = square + 26 + gap
+  const width = margin * 2 + perRow * square + (perRow - 1) * gap
+  const height = margin * 2 + rows.reduce((t, c) => t + title + Math.ceil(c.colors.length / perRow) * block + 16, 0)
+  const canvas = document.createElement('canvas')
+  canvas.width = width * 2; canvas.height = height * 2
+  const ctx = canvas.getContext('2d')!
+  ctx.scale(2, 2)
+  ctx.fillStyle = paper(isDark); ctx.fillRect(0, 0, width, height)
+  let y = margin
+  for (const category of rows) {
+    write(ctx, category.name, margin, y, width - margin * 2, 18, isDark ? '#fff' : '#000', `${uiFont}`)
+    y += title
+    category.colors.forEach((colour, i) => {
+      const x = margin + (i % perRow) * (square + gap), top = y + Math.floor(i / perRow) * block
+      ctx.fillStyle = colour.hex; ctx.fillRect(x, top, square, square)
+      write(ctx, colour.name ?? colour.hex, x, top + square + 5, square, 11, isDark ? 'rgba(255,255,255,.7)' : 'rgba(0,0,0,.7)')
+    })
+    y += Math.ceil(category.colors.length / perRow) * block + 16
+  }
+  return canvas
+}
 
-// MARK: PDF pages
+// MARK: PDF pages (A4 landscape, 842 × 595 points)
 
-function strokesImage(strokes: NonNullable<ReturnType<typeof storyboardOf>>['frames'][number]['strokes'], w: number, h: number): string {
+const pageCSS = `
+  @page { size: 842pt 595pt; margin: 0; }
+  * { box-sizing: border-box; margin: 0; } body { font-family: ${uiFont}; color: #000; }
+  .page { width: 842pt; height: 595pt; position: relative; overflow: hidden; break-after: page; } .page:last-child { break-after: auto; }
+  .page div, .page img { position: absolute; overflow: hidden; } .page div { white-space: pre-wrap; line-height: 1.2; }
+`
+const box = (x: number, y: number, w: number, h: number, style = '') => `left:${x}pt;top:${y}pt;width:${w}pt;height:${h}pt;${style}`
+const text = (s: string, x: number, y: number, w: number, h: number, size: number, style = '') => `<div style="${box(x, y, w, h, `font-size:${size}pt;${style}`)}">${esc(s)}</div>`
+const html = (pages: string[]) => `<!doctype html><meta charset="utf-8"><style>${pageCSS}</style><body>${pages.join('')}</body>`
+
+const titlePage = (title: string, subtitle: string) =>
+  `<section class="page">${text(title, 72, 241, 698, 44, 36, 'font-weight:600')}${text(subtitle, 72, 308, 698, 40, 14, 'color:#808080')}</section>`
+
+const imagePage = (canvas: HTMLCanvasElement, isDark: boolean) =>
+  `<section class="page" style="background:${paper(isDark)}"><img src="${canvas.toDataURL('image/jpeg', 0.85)}" style="${box(24, 24, 794, 547, 'object-fit:contain')}"></section>`
+
+/** A picture re-encoded small enough for a document. */
+async function printImage(a: AssetRef): Promise<string> {
+  try {
+    const img = await picture(a)
+    const k = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight))
+    const c = document.createElement('canvas')
+    c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k))
+    c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
+    return c.toDataURL('image/jpeg', 0.85)
+  } catch { return '' }
+}
+function sketchImage(strokes: Stroke[], aspect: number): string {
   const c = document.createElement('canvas')
-  c.width = w * 2; c.height = h * 2
-  paintStrokes(c.getContext('2d')!, strokes ?? [], c.width, c.height)
+  c.width = 900; c.height = Math.round(900 / aspect)
+  paintStrokes(c.getContext('2d')!, strokes, c.width, c.height)
   return c.toDataURL('image/png')
 }
-const baseCSS = `
-  * { box-sizing: border-box; } body { margin: 0; font: 11px/1.35 system-ui, "Segoe UI", sans-serif; color: #111; }
-  .page { padding: 14mm; page-break-after: always; } .page:last-child { page-break-after: auto; }
-  h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 14px; margin: 0 0 10px; } .sub { color: #777; margin-bottom: 14px; }
-  .grid { display: grid; gap: 12px 14px; } .cell { break-inside: avoid; } .shot { position: relative; background: #eee; overflow: hidden; }
-  .shot img.base { width: 100%; height: 100%; display: block; } .shot img.sketch { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .no { position: absolute; left: 4px; top: 4px; background: rgba(0,0,0,.6); color: #fff; font-size: 8px; padding: 1px 4px; border-radius: 3px; }
-  .scene { grid-column: 1 / -1; font-weight: 600; border-bottom: 1px solid #ccc; padding-bottom: 3px; margin-top: 6px; }
-  .note { margin-top: 4px; white-space: pre-wrap; } .meta { color: #777; font-size: 9.5px; }
-  .boxes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 16px; } .box { aspect-ratio: 1; border-radius: 6px; padding: 5px; font: 9px ui-monospace, monospace; display: flex; flex-direction: column; justify-content: flex-end; border: 1px solid #ddd; }
-`
-function storyboardHTML(board: Storyboard, title: string): string {
-  const aspect = frameAspectValue(board)
-  const cols = board.frameSize === 'large' ? 2 : board.frameSize === 'small' ? 4 : 3
-  const cellWidth = (297 - 28 - 14 * (cols - 1)) / cols * 3.78
-  const cells = board.frames.map((f, i) => {
-    const head = f.scene !== undefined ? `<div class="scene">${esc(f.scene)}</div>` : ''
-    const h = cellWidth / aspect
-    const strokes = f.strokes?.length ? `<img class="sketch" src="${strokesImage(f.strokes, 400, Math.round(400 / aspect))}">` : ''
-    const shot = f.shot ? shotSummary(f.shot) : ''
-    return `${head}<div class="cell"><div class="shot" style="aspect-ratio:${aspect}">${isVideo(f.asset) ? '' : `<img class="base" src="${assetUrl(f.asset.fileName)}" style="object-fit:${f.showsWholeImage ? 'contain' : 'cover'}">`}${strokes}<span class="no">${String(i + 1).padStart(2, '0')}</span></div>${board.showsNotes && f.note ? `<div class="note">${esc(f.note)}</div>` : ''}${shot ? `<div class="meta">${esc(shot)}</div>` : ''}</div>`
-  }).join('')
-  void cellWidth
-  return `<section class="page"><h1>${esc(title)}</h1><div class="sub">${board.frames.length} frames · ${aspectLabel[board.aspect]}</div><div class="grid" style="grid-template-columns:repeat(${cols},1fr)">${cells}</div></section>`
+
+async function storyboardPages(board: Storyboard, title: string, lib: Library): Promise<string[]> {
+  const margin = 36, gap = 18, textHeight = 58, header = 30
+  const ratio = frameAspectValue(board)
+  const columns = ratio < 0.8 ? 5 : ratio < 1.2 ? 4 : 3
+  const cellWidth = (842 - margin * 2 - gap * (columns - 1)) / columns
+  const available = 595 - margin * 2 - header
+  const imageHeight = Math.min(cellWidth / ratio, available - textHeight)
+  const imageWidth = imageHeight * ratio
+  const perPage = Math.max(1, Math.floor((available + gap) / (imageHeight + textHeight + gap))) * columns
+  const sheets = scenes(board).flatMap(scene => {
+    const list: { scene: typeof scene; from: number; to: number }[] = []
+    for (let from = scene.from; from < scene.to; from += perPage) list.push({ scene, from, to: Math.min(from + perPage, scene.to) })
+    return list
+  })
+  const pages: string[] = []
+  for (const [number, sheet] of sheets.entries()) {
+    const heading = sheet.scene.title !== undefined ? `${title}  ›  ${sheet.scene.title}  (${+sheet.scene.duration.toFixed(2)}s)` : title
+    let body = text(heading, margin, margin - 2, 600, 18, 13, 'font-weight:600') + text(`${number + 1} / ${sheets.length}`, 842 - margin - 80, margin, 80, 18, 9, 'color:#808080;text-align:right')
+    for (let index = sheet.from; index < sheet.to; index++) {
+      const slot = index - sheet.from, f = board.frames[index]
+      const x = margin + (slot % columns) * (cellWidth + gap), y = margin + header + Math.floor(slot / columns) * (imageHeight + textHeight + gap)
+      const src = await printImage(f.asset)
+      const area = box(x, y, imageWidth, imageHeight)
+      body += `<div style="${area}background:#f2f2f2"></div>`
+      if (src) body += `<img src="${src}" style="${area}object-fit:${f.showsWholeImage ? 'contain' : 'cover'}">`
+      if (f.strokes?.length) body += `<img src="${sketchImage(f.strokes, ratio)}" style="${area}">`
+      const shot = f.shot && !shotIsEmpty(f.shot) ? `   ${shotSummary(f.shot)}` : ''
+      body += text(String(index + 1).padStart(2, '0') + shot, x, y + imageHeight + 4, imageWidth, 11, 8, 'font-weight:600')
+      const author = infoFor(lib, f.asset).author
+      body += text([f.note, author ? `Source: ${author}` : ''].filter(Boolean).join('\n'), x, y + imageHeight + 18, imageWidth, textHeight - 18, 8, 'color:#555')
+    }
+    pages.push(`<section class="page">${body}</section>`)
+  }
+  return pages
 }
-function paletteHTML(p: ColourPalette, title: string): string {
-  return `<section class="page"><h1>${esc(title)}</h1>${p.categories.map(c => `<h2>${esc(c.name)}</h2><div class="boxes">${c.colors.map(k => `<div class="box" style="background:${k.hex};color:${isLight(k.hex) ? '#000' : '#fff'}">${k.name ? esc(k.name) + '<br>' : ''}${k.hex}</div>`).join('')}</div>`).join('')}</section>`
-}
-async function moodboardHTML(board: Moodboard, title: string): Promise<string> {
-  const canvas = await renderMoodboard(board, '#ffffff', '#111111', 2400)
-  return `<section class="page"><h1>${esc(title)}</h1>${canvas ? `<img src="${canvas.toDataURL('image/jpeg', 0.9)}" style="max-width:100%;max-height:150mm">` : '<p class="sub">Empty</p>'}</section>`
-}
-async function sectionHTML(project: Project, section: BoardSection): Promise<string> {
-  const title = `${project.name} — ${section.name}`
-  const b = storyboardOf(section), m = moodboardOf(section), p = paletteOf(section)
-  return b ? storyboardHTML(b, title) : p ? paletteHTML(p, title) : m ? moodboardHTML(m, title) : ''
-}
-const page = (body: string) => `<!doctype html><meta charset="utf-8"><style>${baseCSS}</style><body>${body}</body>`
 
 // MARK: Commands
 
-/** Exports the open section: a picture for a moodboard, a PDF for a storyboard or palette. */
-export async function exportSection(format?: 'pdf' | 'png' | 'csv' | 'mp4') {
+/** Exports the open section: a PDF for a storyboard, otherwise a picture. 'csv' saves a storyboard's shot list. */
+export async function exportSection(format?: 'csv') {
+  endTextEditing()
   const cur = current()
   if (!cur) return
   const { lib, project, section } = cur
-  if (format === 'mp4') return exportVideo()
-  const board = moodboardOf(section)
-  setActivity('Exporting…')
-  try {
-    const name = safeName(`${project.name} - ${section.name}`)
-    if (format === 'csv') {
-      const b = storyboardOf(section)
-      if (!b) return announce('The shot list comes from a storyboard')
-      const path = await window.studio.saveFile(`${name} shot list.csv`, new TextEncoder().encode(shotListCSV(b, lib)).buffer as ArrayBuffer, [{ name: 'CSV', extensions: ['csv'] }])
-      if (path) announce('Saved the shot list')
-    } else if (board && format !== 'pdf') {
-      const { bg, ink } = colours()
-      const canvas = await renderMoodboard(board, bg, ink)
-      if (!canvas) return announce('Nothing to export yet')
-      const path = await window.studio.saveFile(`${name}.png`, await toBytes(canvas), [{ name: 'PNG', extensions: ['png'] }])
-      if (path) announce('Exported the board')
-    } else {
-      const path = await window.studio.savePdfFromHtml(`${name}.pdf`, page(await sectionHTML(project, section)), true)
-      if (path) announce('Exported the PDF')
+  const board = storyboardOf(section), mood = moodboardOf(section), palette = paletteOf(section)
+  if (format === 'csv') {
+    if (!board) return
+    // The byte order mark makes spreadsheet apps read accents correctly.
+    const bytes = new TextEncoder().encode('﻿' + shotListCSV(board, lib))
+    return run('Exporting…', () => window.studio.saveFile(`${safeName(project.name)} - shot list.csv`, bytes.buffer as ArrayBuffer, [{ name: 'CSV', extensions: ['csv'] }]))
+  }
+  const name = safeName(`${project.name} - ${section.name}`)
+  await run('Exporting…', async () => {
+    if (board) {
+      if (!board.frames.length) throw new Error(nothing)
+      return window.studio.savePdfFromHtml(`${name}.pdf`, html(await storyboardPages(board, project.name, lib)), true)
     }
-  } catch (e) { announce((e as Error).message) } finally { setActivity(undefined) }
-}
-
-/** A single PDF of the whole project: every section, one after another. */
-export async function exportDeck() {
-  const cur = current()
-  if (!cur) return
-  const { project } = cur
-  setActivity('Making the deck…')
-  try {
-    const cover = `<section class="page"><h1 style="font-size:34px;margin-top:60mm">${esc(project.name)}</h1><div class="sub">${project.sections.map(s => `${esc(s.name)} (${kindTitle[kindOf(s)]})`).join(' · ')}</div></section>`
-    const parts = [cover]
-    for (const s of project.sections) parts.push(await sectionHTML(project, s))
-    const path = await window.studio.savePdfFromHtml(`${safeName(project.name)} deck.pdf`, page(parts.join('')), true)
-    if (path) announce('Saved the deck')
-  } catch (e) { announce((e as Error).message) } finally { setActivity(undefined) }
-}
-void ({} as AssetRef)
-
-// MARK: Animatic video
-
-function stillFrom(video: string): Promise<HTMLVideoElement> {
-  return new Promise((resolve, reject) => {
-    const v = document.createElement('video')
-    v.crossOrigin = 'anonymous'; v.muted = true; v.preload = 'auto'; v.src = video
-    v.onloadeddata = () => { v.currentTime = Math.min(0.1, (v.duration || 1) / 2) }
-    v.onseeked = () => resolve(v)
-    v.onerror = () => reject(new Error('A video clip could not be read.'))
+    const canvas = mood ? await renderMoodboard(mood, dark()) : renderPalette(palette!, dark())
+    return window.studio.saveFile(`${name}.png`, await toBytes(canvas), [{ name: 'PNG', extensions: ['png'] }])
   })
 }
 
+/** A presentation document: a cover, then each chosen section behind its own title page. */
+export async function exportDeck(project: Project, chosen: Set<string>, subtitle: string, darkPages: boolean) {
+  await run(tr('Making the deck…'), async () => {
+    const lib = getState().lib
+    const sections = project.sections.filter(s => chosen.has(s.id) && (
+      storyboardOf(s)?.frames.length || moodboardOf(s)?.items.length || paletteOf(s)?.categories.some(c => c.colors.length)))
+    if (!sections.length) throw new Error(nothing)
+    const pages = [titlePage(project.name, subtitle)]
+    for (const s of sections) {
+      pages.push(titlePage(s.name, project.name))
+      const board = storyboardOf(s), mood = moodboardOf(s), palette = paletteOf(s)
+      if (board) pages.push(...await storyboardPages(board, s.name, lib))
+      else pages.push(imagePage(mood ? await renderMoodboard(mood, darkPages) : renderPalette(palette!, darkPages), darkPages))
+    }
+    return window.studio.savePdfFromHtml(`${safeName(project.name)} - deck.pdf`, html(pages), true)
+  })
+}
+
+// MARK: Animatic video
+
 /** Turns the open storyboard into an MP4: each frame shown for its duration, with sketches and the soundtrack. */
 export async function exportVideo() {
+  endTextEditing()
   const cur = current()
   const board = cur && storyboardOf(cur.section)
-  if (!cur || !board) return announce('The video comes from a storyboard')
-  if (!board.frames.length) return announce('Add some frames first')
-  const { project, section } = cur
-  const target = await window.studio.videoSavePath(`${safeName(`${project.name} - ${section.name}`)}.mp4`)
+  if (!cur || !board) return
+  if (!board.frames.length) return warn(nothing)
+  const target = await window.studio.videoSavePath(`${safeName(cur.project.name)}.mp4`)
   if (!target) return
   const aspect = frameAspectValue(board)
-  const long = 1920
   const even = (n: number) => Math.max(2, Math.round(n / 2) * 2)
-  const width = aspect >= 1 ? long : even(long * aspect), height = aspect >= 1 ? even(long / aspect) : long
-  try {
+  const width = aspect >= 1 ? 1920 : even(1920 * aspect), height = aspect >= 1 ? even(1920 / aspect) : 1920
+  await run(tr('Making the video…'), async () => {
     const frames: { jpeg: ArrayBuffer; seconds: number }[] = []
     for (let i = 0; i < board.frames.length; i++) {
-      setActivity(`Preparing frame ${i + 1} of ${board.frames.length}…`)
+      setActivity(tr('Preparing frame {0} of {1}…', i + 1, board.frames.length))
       const f = board.frames[i]
       const canvas = document.createElement('canvas')
       canvas.width = width; canvas.height = height
       const ctx = canvas.getContext('2d')!
       ctx.fillStyle = '#000'; ctx.fillRect(0, 0, width, height)
-      const source: CanvasImageSource = isVideo(f.asset) ? await stillFrom(assetUrl(f.asset.fileName)) : await load(assetUrl(f.asset.fileName))
-      const sw = source instanceof HTMLVideoElement ? source.videoWidth : (source as HTMLImageElement).naturalWidth
-      const sh = source instanceof HTMLVideoElement ? source.videoHeight : (source as HTMLImageElement).naturalHeight
-      const k = (f.showsWholeImage ? Math.min : Math.max)(width / sw, height / sh)
-      ctx.drawImage(source, (width - sw * k) / 2, (height - sh * k) / 2, sw * k, sh * k)
+      const img = await picture(f.asset)
+      const k = (f.showsWholeImage ? Math.min : Math.max)(width / img.naturalWidth, height / img.naturalHeight)
+      ctx.drawImage(img, (width - img.naturalWidth * k) / 2, (height - img.naturalHeight * k) / 2, img.naturalWidth * k, img.naturalHeight * k)
       if (f.strokes?.length) paintStrokes(ctx, f.strokes, width, height)
       const blob = await new Promise<Blob | null>(r => canvas.toBlob(r, 'image/jpeg', 0.93))
-      if (!blob) throw new Error('A frame could not be prepared.')
+      if (!blob) throw new Error(tr('A frame could not be prepared.'))
       frames.push({ jpeg: await blob.arrayBuffer(), seconds: frameDuration(f) })
     }
-    setActivity('Making the video…')
+    setActivity(tr('Making the video…'))
     await window.studio.makeVideo(target, frames, board.soundtrack?.fileName ?? null, width, height)
-    announce('Saved the video')
-  } catch (e) { announce((e as Error).message) } finally { setActivity(undefined) }
+    return target
+  })
 }

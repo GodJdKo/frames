@@ -55,4 +55,30 @@ document.addEventListener('mouseout', e => {
   const to = e.relatedTarget as Node | null
   if (button && to !== button && (e.target as Node) === current) button.style.display = 'none'
 }, true)
-document.addEventListener('scroll', () => { if (button) button.style.display = 'none' }, true)
+// shortcut: shows the position only and cannot be dragged; give it pointer events if that is missed.
+const thumb = document.createElement('div')
+let idle: ReturnType<typeof setTimeout> | undefined
+Object.assign(thumb.style, {
+  position: 'fixed', right: '2px', width: '6px', borderRadius: '3px', background: 'rgba(128,128,128,.7)',
+  zIndex: '2147483647', pointerEvents: 'none', opacity: '0', transition: 'opacity .3s',
+})
+function showThumb(box: Element) {
+  const page = box === document.scrollingElement
+  const view = page ? { top: 0, height: innerHeight, right: innerWidth } : box.getBoundingClientRect()
+  const range = box.scrollHeight - box.clientHeight
+  if (range <= 0) return // sideways scrolling only
+  const height = Math.max(30, view.height * box.clientHeight / box.scrollHeight)
+  if (!thumb.isConnected) document.documentElement.appendChild(thumb)
+  Object.assign(thumb.style, {
+    right: `${innerWidth - view.right + 2}px`, height: `${height}px`,
+    top: `${view.top + (view.height - height) * box.scrollTop / range}px`, opacity: '1',
+  })
+  clearTimeout(idle)
+  idle = setTimeout(() => { thumb.style.opacity = '0' }, 900)
+}
+
+document.addEventListener('scroll', e => {
+  if (button) button.style.display = 'none'
+  const box = e.target instanceof Element ? e.target : document.scrollingElement
+  if (box) showThumb(box)
+}, true)
