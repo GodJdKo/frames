@@ -1,0 +1,312 @@
+import SwiftUI
+import WebKit
+import FramesCore
+
+/// A website the panel can show.
+struct SiteRef: Hashable, Identifiable {
+    let id: String
+    var name: String
+    var home: URL
+
+    static let arena = SiteRef(id: "arena", name: "Are.na", home: URL(string: "https://www.are.na")!)
+    static let pinterest = SiteRef(id: "pinterest", name: "Pinterest", home: URL(string: "https://www.pinterest.com")!)
+    static let web = SiteRef(id: "web", name: "Web", home: URL(string: "https://duckduckgo.com/?ia=images&iax=images")!)
+
+    var isBuiltIn: Bool { id == "arena" || id == "pinterest" || id == "web" }
+}
+
+struct Favourite: Codable, Identifiable, Hashable {
+    var id: String
+    var name: String
+    var url: URL
+}
+
+/// Starred sites. Are.na and Pinterest are always among them.
+@MainActor @Observable
+final class Favourites {
+    static let shared = Favourites()
+    private static let key = "favouriteSites"
+
+    private(set) var added: [Favourite]
+
+    private init() {
+        added = UserDefaults.standard.data(forKey: Self.key).flatMap { try? JSONDecoder().decode([Favourite].self, from: $0) } ?? []
+    }
+
+    var all: [SiteRef] {
+        [.arena, .pinterest] + added.map { SiteRef(id: $0.id, name: $0.name, home: $0.url) }
+    }
+
+    func site(_ id: String) -> SiteRef { all.first { $0.id == id } ?? (id == "web" ? .web : .arena) }
+
+    func isFavourite(_ url: URL?) -> Bool { added.contains { $0.url == url } }
+
+    func toggle(_ url: URL, name: String) {
+        if let i = added.firstIndex(where: { $0.url == url }) {
+            added.remove(at: i)
+        } else {
+            added.append(Favourite(id: UUID().uuidString, name: name, url: url))
+        }
+        UserDefaults.standard.set(try? JSONEncoder().encode(added), forKey: Self.key)
+    }
+}
+
+/// A website shown inside the app. One web view is kept per site, so your place
+/// and sign-in survive closing the panel and switching projects.
+@MainActor @Observable
+final class SiteBrowser: NSObject, WKUIDelegate, WKScriptMessageHandler {
+    private static var open: [String: SiteBrowser] = [:]
+
+    static func of(_ site: SiteRef) -> SiteBrowser {
+        if let existing = open[site.id] { return existing }
+        let browser = SiteBrowser(site)
+        open[site.id] = browser
+        return browser
+    }
+
+    let site: SiteRef
+    private(set) var url: URL?
+    private(set) var title = ""
+    private(set) var canGoBack = false
+    private(set) var canGoForward = false
+    private(set) var loading = false
+
+    @ObservationIgnored let webView: WKWebView
+    @ObservationIgnored private var dragged: (forms: [MediaSource], at: Date)?
+    @ObservationIgnored private var observations: [NSKeyValueObservation] = []
+
+    private init(_ site: SiteRef) {
+        self.site = site
+        let configuration = WKWebViewConfiguration()
+        configuration.userContentController.addUserScript(
+            WKUserScript(source: Self.dragScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        webView = WKWebView(frame: .zero, configuration: configuration)
+        super.init()
+        webView.configuration.userContentController.add(self, name: "drag")
+        webView.uiDelegate = self
+        webView.allowsBackForwardNavigationGestures = true
+        // These sites change address without reloading, so watch the properties.
+        observations = [
+            webView.observe(\.url) { [weak self] _, _ in self?.refresh() },
+            webView.observe(\.title) { [weak self] _, _ in self?.refresh() },
+            webView.observe(\.canGoBack) { [weak self] _, _ in self?.refresh() },
+            webView.observe(\.canGoForward) { [weak self] _, _ in self?.refresh() },
+            webView.observe(\.isLoading) { [weak self] _, _ in self?.refresh() },
+        ]
+        webView.load(URLRequest(url: site.home))
+    }
+
+    private nonisolated func refresh() {
+        Task { @MainActor in
+            url = webView.url
+            title = webView.title ?? ""
+            canGoBack = webView.canGoBack
+            canGoForward = webView.canGoForward
+            loading = webView.isLoading
+        }
+    }
+
+    /// Opens an address, or searches for the words typed.
+    func go(_ typed: String) {
+        let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        let looksLikeAddress = !text.contains(" ") && (text.contains(".") || text.contains("://")) 
+        var target: URL?
+        if looksLikeAddress {
+            target = URL(string: text.contains("://") ? text : "https://" + text)
+        } else {
+            var parts = URLComponents(string: "https://duckduckgo.com/")!
+            parts.queryItems = [URLQueryItem(name: "q", value: text), URLQueryItem(name: "iax", value: "images"),
+                                URLQueryItem(name: "ia", value: "images")]
+            target = parts.url
+        }
+        if let target, ["http", "https"].contains(target.scheme) { webView.load(URLRequest(url: target)) }
+    }
+
+    // Links that ask for a new window open here instead.
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if action.request.url?.scheme == "https" { webView.load(action.request) }
+        return nil
+    }
+
+    /// Whether keyboard input currently belongs to a web page.
+    static func hasFocus(_ responder: NSResponder?) -> Bool {
+        var view = responder as? NSView
+        while let current = view {
+            if current is WKWebView { return true }
+            view = current.superview
+        }
+        return false
+    }
+
+    // MARK: Dragging
+
+    /// Reports which picture and page are under a drag as it starts. Dragging a
+    /// thumbnail doesn't reliably carry either one to the app.
+    static let dragScript = """
+    document.addEventListener('dragstart', event => {
+      let node = event.target.nodeType === 1 ? event.target : event.target.parentElement;
+      if (!node) return;
+      const pages = 'a[href*="/block/"], a[href*="/pin/"]';
+      let link = node.closest(pages);
+      let image = node.tagName === 'IMG' ? node : node.querySelector('img');
+      // The link and picture are often neighbours inside one card.
+      for (let up = node, i = 0; up && i < 7 && !(link && image); up = up.parentElement, i++) {
+        const links = new Set([...up.querySelectorAll(pages)].map(a => a.href)), images = up.querySelectorAll('img');
+        if (!link && links.size === 1) link = up.querySelector(pages);
+        if (!image && images.length === 1) image = images[0];
+        if (links.size > 1 || images.length > 1) break;
+      }
+      if (!link) { const any = node.closest('a[href]'); if (any) link = any; }
+      window.webkit.messageHandlers.drag.postMessage({
+        link: link ? link.href : '', image: image ? (image.currentSrc || image.src) : '',
+        title: image ? (image.alt || '') : ''
+      });
+    }, true);
+    """
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let body = message.body as? [String: String] else { return }
+        let forms = Self.forms(site: site, link: body["link"], image: body["image"], title: body["title"],
+                               page: webView.url)
+        dragged = forms.isEmpty ? nil : (forms, Date())
+    }
+
+    private static func forms(site: SiteRef, link: String?, image: String?, title: String?, page: URL?) -> [MediaSource] {
+        func secure(_ text: String?) -> URL? {
+            text.flatMap(URL.init(string:)).flatMap { $0.scheme == "https" ? $0 : nil }
+        }
+        let name = title.flatMap { $0.isEmpty ? nil : $0 }
+        if site.id == "arena" {
+            let block = secure(link).flatMap { ArenaClient.blockID(from: $0) != nil ? $0 : nil }
+            return [block, secure(image)].compactMap { $0.map { .web($0) } }
+        }
+        guard let picture = secure(image) else { return [] }
+        if site.id == "pinterest" || Pinterest.isSite(picture) || picture.host()?.lowercased() == "i.pinimg.com" {
+            let origin = secure(link).flatMap { Pinterest.isPin($0) ? $0 : nil } ?? page
+            return Pinterest.imageCandidates(for: picture).map { .credited(.web($0), AssetInfo(source: origin, title: name)) }
+        }
+        // Any other site: the picture, credited to the page it was on.
+        let origin = secure(link).flatMap { $0 == picture ? nil : $0 } ?? page
+        return [.credited(.web(picture), AssetInfo(source: origin, title: name))]
+    }
+
+    /// What a page last said was being dragged, if that was moments ago. Pictures
+    /// from Pinterest are listed first, since the page knows a larger copy.
+    static func takeDraggedItem() -> (forms: [MediaSource], preferred: Bool)? {
+        let recent = open.values.compactMap { browser in browser.dragged.map { (browser, $0) } }
+            .filter { Date().timeIntervalSince($0.1.at) < 60 }
+            .max { $0.1.at < $1.1.at }
+        for browser in open.values { browser.dragged = nil }
+        return recent.map { ($0.1.forms, $0.0.site.id != "arena") }
+    }
+
+    // MARK: The pin being viewed
+
+    /// The main picture of an open pin page.
+    func currentPin() async -> [MediaSource] {
+        let script = """
+        (() => {
+          const best = [...document.images].filter(i => i.src.includes('pinimg.com'))
+            .map(i => ({ i, area: i.getBoundingClientRect().width * i.getBoundingClientRect().height }))
+            .sort((a, b) => b.area - a.area)[0];
+          return best ? [best.i.currentSrc || best.i.src, best.i.alt || ''] : null;
+        })()
+        """
+        guard let found = try? await webView.evaluateJavaScript(script) as? [String], found.count == 2 else { return [] }
+        return Self.forms(site: .pinterest, link: url?.absoluteString, image: found[0], title: found[1], page: url)
+    }
+}
+
+/// Navigation, the page itself, and a button for the item being viewed.
+struct SiteView: View {
+    @Environment(LibraryStore.self) private var store
+    let site: SiteRef
+    let project: Project
+    private let favourites = Favourites.shared
+
+    @State private var address = ""
+    @FocusState private var editingAddress: Bool
+
+    var body: some View {
+        let browser = SiteBrowser.of(site)
+        VStack(spacing: 0) {
+            HStack(spacing: 4) {
+                BarButton(symbol: "chevron.left", help: "Back") { browser.webView.goBack() }
+                    .disabled(!browser.canGoBack)
+                BarButton(symbol: "chevron.right", help: "Forward") { browser.webView.goForward() }
+                    .disabled(!browser.canGoForward)
+                BarButton(symbol: "arrow.clockwise", help: "Reload") { browser.webView.reload() }
+                BarButton(symbol: "house", help: "\(site.name) home") { browser.webView.load(URLRequest(url: site.home)) }
+                if !browser.loading || site.id == "web" || !site.isBuiltIn {
+                    TextField("Search or enter an address", text: $address)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(size: 12))
+                        .focused($editingAddress)
+                        .onSubmit { browser.go(address); editingAddress = false }
+                }
+                if let url = browser.url, site.id != "arena", site.id != "pinterest" {
+                    let starred = favourites.isFavourite(url)
+                    BarButton(symbol: starred ? "star.fill" : "star", help: starred ? "Remove from favourites" : "Add to favourites") {
+                        favourites.toggle(url, name: browser.title.isEmpty ? (url.host() ?? "Site") : String(browser.title.prefix(24)))
+                    }
+                }
+                if browser.loading { ProgressView().controlSize(.small) }
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            WebContainer(webView: browser.webView)
+                .id(site)
+                .padding(.horizontal, 6)
+                .padding(.bottom, 6)
+            if let url = browser.url, canAdd(url) {
+                Button("Add this \(site.id == "arena" ? "block" : "pin") to \(project.selectedSection.name)") { add(url, browser) }
+                    .buttonStyle(AccentButtonStyle())
+                    .lineLimit(1)
+                    .padding(.bottom, 10)
+            }
+        }
+        .onChange(of: browser.url) { _, new in if !editingAddress { address = new?.absoluteString ?? "" } }
+        .onAppear { address = browser.url?.absoluteString ?? "" }
+    }
+
+    private func canAdd(_ url: URL) -> Bool {
+        site.id == "arena" ? ArenaClient.blockID(from: url) != nil : (site.id == "pinterest" && Pinterest.isPin(url))
+    }
+
+    private func add(_ url: URL, _ browser: SiteBrowser) {
+        let section = project.selectedSection
+        Task {
+            let source: MediaSource
+            if site.id == "arena" {
+                source = .web(url)
+            } else {
+                let forms = await browser.currentPin()
+                guard !forms.isEmpty else { store.warning = "No picture was found on this pin yet. Try again once it has loaded."; return }
+                source = .anyOf(forms)
+            }
+            MediaImport.add([source], store: store) { refs in
+                ArenaImport.place(refs, in: section, of: project.id, store: store)
+            }
+        }
+    }
+
+    private struct WebContainer: NSViewRepresentable {
+        let webView: WKWebView
+
+        func makeNSView(context: Context) -> NSView {
+            let container = NSView()
+            container.wantsLayer = true
+            container.layer?.cornerRadius = 8
+            container.layer?.masksToBounds = true
+            webView.frame = container.bounds
+            webView.autoresizingMask = [.width, .height]
+            container.addSubview(webView)
+            return container
+        }
+
+        func updateNSView(_ view: NSView, context: Context) {}
+    }
+}

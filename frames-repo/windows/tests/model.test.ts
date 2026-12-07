@@ -1,0 +1,228 @@
+import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import {
+  AssetRef, addProject, addSection, boardInsert, boardMove, boardRemove, deleteSection, edit, emptyLibrary, emptyMoodboard, emptyStoryboard,
+  kindOf, moodboardOf, newProject, paletteAdd, paletteMove, paletteOf, paletteSlots, parseTags, projectAddToPalette, renewIdentifiers,
+  referencedFiles, saveTemplate, scenes, search, setInfo, setTemplate, shotListCSV, timelineIndex, timelineStart, timelineTotal,
+  Library, Storyboard, builtInTemplates, setSections, storyboardOf, uuid, Moodboard, deleteProject,
+} from '../src/shared/model'
+import {
+  align, autoArrange, boardLayout, distribute, drawStroke, eraseAt, expandGroups, group, gridMetrics, layoutFrameAt, layoutInsertion,
+  layoutSlot, placement, rect, resizeTurned, rx, ry, rw, rh, snapRect, turnedBounds, ungroup, addSpecimens, arrangeLines, itemBounds, zoomed, toCanvas,
+} from '../src/shared/board'
+import { arenaBlockID, arenaSlug, pinterestCandidates, isPinPage, arenaMedia } from '../src/shared/web'
+
+const ref = (w = 400, h = 200): AssetRef => ({ fileName: `${uuid()}.png`, pixelWidth: w, pixelHeight: h })
+const item = (x: number, y: number, w = 100, h = 50) => ({ id: uuid(), content: { image: { _0: ref(w, h) } }, frame: rect(x, y, w, h), note: '' })
+
+describe('Mac library compatibility', () => {
+  it('reads a library written by the Mac app and writes it back unchanged', () => {
+    const text = readFileSync('tests/fixtures/mac-library.json', 'utf8')
+    const lib = JSON.parse(text) as Library
+    expect(lib.projects.length).toBeGreaterThan(1)
+    const kinds = lib.projects.flatMap(p => p.sections.map(kindOf))
+    expect(kinds).toContain('palette')
+    expect(kinds).toContain('typography')
+    const again = JSON.parse(JSON.stringify(lib))
+    expect(again).toEqual(JSON.parse(text))
+  })
+})
+
+describe('projects and sections', () => {
+  it('starts a project with one moodboard and always keeps one section', () => {
+    const p = newProject('Film')
+    expect(p.sections.map(s => s.name)).toEqual(['Moodboard'])
+    deleteSection(p, p.sections[0].id)
+    expect(p.sections).toHaveLength(1)
+    const sb = addSection(p, 'storyboard')
+    deleteSection(p, p.sections[0].id)
+    expect(p.sections.map(s => s.id)).toEqual([sb])
+  })
+  it('builds projects from built-in and own templates', () => {
+    const lib = emptyLibrary()
+    const a = addProject(lib, 'Reel', builtInTemplates['Short Film'])
+    expect(lib.projects[0].sections.map(kindOf)).toEqual(['storyboard', 'moodboard', 'moodboard', 'moodboard', 'palette', 'moodboard'])
+    const used = referencedFiles(lib)
+    const tpl = saveTemplate(lib, a, 'Own', true)!
+    deleteProject(lib, a)
+    expect(referencedFiles(lib)).toEqual(used)
+    addProject(lib, 'From own', lib.templates![0])
+    addProject(lib, 'Again', lib.templates![0])
+    expect(lib.projects[0].sections[0].id).not.toBe(lib.projects[1].sections[0].id)
+    setTemplate(lib, tpl, 'Renamed', [{ name: 'Type', kind: 'typography' }])
+    expect(lib.templates![0].project.sections.map(kindOf)).toEqual(['typography'])
+  })
+  it('renews every identifier of a copy', () => {
+    const p = newProject('x'); addSection(p, 'storyboard'); addSection(p, 'palette')
+    const ids = JSON.stringify(p).match(/[0-9A-F]{8}-[0-9A-F-]{27}/g)!
+    renewIdentifiers(p)
+    const after = JSON.stringify(p).match(/[0-9A-F]{8}-[0-9A-F-]{27}/g)!
+    expect(after.filter(i => ids.includes(i))).toHaveLength(0)
+  })
+})
+
+describe('storyboard', () => {
+  const board = (): Storyboard => { const b = emptyStoryboard(); boardInsert(b, [ref(), ref(), ref(), ref(), ref()]); return b }
+  it('keeps scene headings when frames move or go', () => {
+    const b = board(); b.frames[0].scene = 'A'; b.frames[2].scene = 'B'
+    expect(scenes(b).map(s => [s.from, s.to])).toEqual([[0, 2], [2, 5]])
+    boardMove(b, b.frames[2].id, 4)
+    expect(b.frames.map(f => f.scene)).toEqual(['A', undefined, 'B', undefined, undefined])
+    boardRemove(b, new Set([b.frames[2].id]))
+    expect(b.frames.map(f => f.scene)).toEqual(['A', undefined, 'B', undefined])
+    boardRemove(b, new Set([b.frames[0].id, b.frames[1].id]))
+    expect(b.frames.map(f => f.scene)).toEqual(['B', undefined])
+  })
+  it('times the animatic', () => {
+    const b = board(); b.frames[1].shot = { size: '', lens: '', movement: '', duration: 1.5 }
+    expect(timelineTotal(b)).toBe(13.5)
+    expect(timelineStart(b, 2)).toBe(4.5)
+    expect([0, 3, 4.6, 99].map(t => timelineIndex(b, t))).toEqual([0, 1, 2, 4])
+  })
+  it('lays frames out in a grid with scene headings', () => {
+    const b = board(); b.frames[0].scene = 'A'; b.frames[2].scene = 'B'
+    const grid = gridMetrics(940, 300, 16 / 9, 56)
+    const l = boardLayout(grid, b)
+    expect([...l.headers.keys()]).toEqual([0, 2])
+    expect(l.origins[2][0]).toBe(0)
+    expect(l.origins[2][1]).toBeGreaterThan(l.origins[1][1])
+    for (let i = 0; i < 5; i++) {
+      const p: [number, number] = [l.origins[i][0] + grid.cellWidth / 2 - 2, l.origins[i][1] + 20]
+      expect([layoutSlot(l, p), layoutFrameAt(l, p), layoutInsertion(l, p)]).toEqual([i, i, i])
+    }
+    expect(layoutInsertion(l, [900, 5000])).toBe(5)
+  })
+  it('writes a safe shot list', () => {
+    const b = board(); b.frames[0].scene = 'Open'; b.frames[0].note = 'He says "go", then runs'; b.frames[1].note = '=HYPERLINK(1)'
+    const csv = shotListCSV(b, emptyLibrary())
+    expect(csv).toContain('"He says ""go"", then runs"')
+    expect(csv).toContain("'=HYPERLINK(1)")
+    expect(csv.split('\r\n')).toHaveLength(7)
+  })
+})
+
+describe('moodboard', () => {
+  it('aligns, distributes, groups and tidies', () => {
+    const m: Moodboard = emptyMoodboard(); m.items = [item(0, 0), item(130, 40), item(500, 90)]
+    const ids = new Set(m.items.map(i => i.id))
+    align(m, ids, 'top')
+    expect(new Set(m.items.map(i => ry(i.frame)))).toEqual(new Set([0]))
+    distribute(m, ids, 'horizontal')
+    expect(m.items.map(i => rx(i.frame))).toEqual([0, 250, 500])
+    group(m, new Set([m.items[0].id, m.items[1].id]))
+    expect(expandGroups(m, new Set([m.items[0].id])).size).toBe(2)
+    ungroup(m, new Set([m.items[1].id]))
+    expect(expandGroups(m, new Set([m.items[0].id])).size).toBe(1)
+    m.items = [item(0, 0, 300, 100), item(5, 5, 80, 200), item(10, 10, 100, 100), item(0, 0, 400, 100), item(1, 1, 90, 60)]
+    const ratios = m.items.map(i => rw(i.frame) / rh(i.frame))
+    autoArrange(m, new Set(m.items.map(i => i.id)))
+    m.items.forEach((a, k) => {
+      expect(rw(a.frame) / rh(a.frame)).toBeCloseTo(ratios[k], 3)
+      for (const b of m.items.slice(k + 1)) expect(rx(a.frame) + rw(a.frame) - 1 <= rx(b.frame) || rx(b.frame) + rw(b.frame) - 1 <= rx(a.frame) || ry(a.frame) + rh(a.frame) - 1 <= ry(b.frame) || ry(b.frame) + rh(b.frame) - 1 <= ry(a.frame)).toBe(true)
+    })
+  })
+  it('snaps and resizes turned items around the opposite corner', () => {
+    const s = snapRect(rect(103, 500, 50, 50), [rect(0, 0, 100, 100)], 6)
+    expect([s.dx, s.dy, s.vertical, s.horizontal]).toEqual([-3, 0, 100, undefined])
+    const r = rect(10, 20, 200, 100)
+    for (const angle of [0, 30, 90, 215]) {
+      const out = resizeTurned(r, 'bottomRight', [40, 55], angle)
+      const tl = (q: ReturnType<typeof rect>) => { const a = (angle * Math.PI) / 180; const v = [-rw(q) / 2, -rh(q) / 2]; return [rx(q) + rw(q) / 2 + v[0] * Math.cos(a) - v[1] * Math.sin(a), ry(q) + rh(q) / 2 + v[0] * Math.sin(a) + v[1] * Math.cos(a)] }
+      expect(tl(out)[0]).toBeCloseTo(tl(r)[0], 3); expect(tl(out)[1]).toBeCloseTo(tl(r)[1], 3)
+      expect(rw(out) / rh(out)).toBeCloseTo(2, 3)
+    }
+    expect(rw(turnedBounds(r, 90))).toBeCloseTo(100, 3)
+  })
+  it('places pictures keeping proportions and zooms about a point', () => {
+    const a = [ref(4000, 1000), ref(1000, 3000), ref(500, 500)]
+    placement(a, [50, 70]).forEach((r, k) => expect(rw(r) / rh(r)).toBeCloseTo(a[k].pixelWidth / a[k].pixelHeight, 4))
+    const v = { offset: [30, -20] as [number, number], scale: 0.5 }, anchor: [number, number] = [400, 300]
+    expect(toCanvas(zoomed(v, 2, anchor), anchor)).toEqual(toCanvas(v, anchor))
+  })
+  it('draws, extends, erases and keeps fonts in lines', () => {
+    const m = emptyMoodboard()
+    const a = drawStroke(m, { id: uuid(), tool: 'pen', color: '#FF0000', width: 4, points: [[0, 0], [50, 0], [100, 0]] })
+    const b = drawStroke(m, { id: uuid(), tool: 'crayon', color: '#00FF00', width: 12, points: [[0, 200], [150, 200], [300, 200]] }, a)
+    expect(a).toBe(b); expect(m.items).toHaveLength(1)
+    eraseAt(m, [50, 1], 5)
+    expect(m.items[0].content).toHaveProperty('drawing')
+    eraseAt(m, [150, 200], 5)
+    expect(m.items).toHaveLength(0)
+    m.lineMode = true
+    addSpecimens(m, ['Zed', 'Alpha', 'Mid'].map(f => ({ postScript: f, family: f, style: '', sample: 'Hello', points: 40 })), [10, 10])
+    expect(new Set(m.items.map(i => rx(i.frame))).size).toBe(1)
+    expect(m.items.map(i => 'font' in i.content ? i.content.font._0.family : '')).toEqual(['Zed', 'Alpha', 'Mid'])
+    arrangeLines(m)
+    const ys = [...m.items].sort((p, q) => ry(p.frame) - ry(q.frame)).map(i => 'font' in i.content ? i.content.font._0.family : '')
+    expect(ys).toEqual(['Alpha', 'Mid', 'Zed'])
+    for (const i of m.items) expect(rw(itemBounds(i))).toBe(520)
+  })
+})
+
+describe('palette, search and tags', () => {
+  it('keeps colours in categories with empty boxes to fill', () => {
+    const p = projectOf()
+    const pal = paletteOf(p.sections.find(s => paletteOf(s))!)!
+    paletteAdd(pal, ['#ff0000', '#FF0000', '00ff00', 'nonsense'], pal.categories[0].id)
+    expect(pal.categories[0].colors.map(c => c.hex)).toEqual(['#FF0000', '#00FF00'])
+    expect(paletteSlots(pal.categories[0])).toBe(6)
+    paletteAdd(pal, Array.from({ length: 6 }, (_, i) => `#${(i * 20).toString(16).padStart(2, '0')}0000`), pal.categories[1].id)
+    expect(paletteSlots(pal.categories[1])).toBe(12)
+    paletteMove(pal, pal.categories[0].colors[0].id, pal.categories[1].id, 0)
+    expect(pal.categories[1].colors[0].hex).toBe('#FF0000')
+  })
+  it('sends colours to a palette whichever section is open', () => {
+    const p = newProject('P')
+    const first = projectAddToPalette(p, ['#123456'])
+    expect(p.sections).toHaveLength(2)
+    p.selectedSectionID = p.sections[0].id
+    expect(projectAddToPalette(p, ['#654321']).section).toBe(first.section)
+    expect(p.sections).toHaveLength(2)
+  })
+  it('finds items by words in text, tags and names', () => {
+    const lib = emptyLibrary(); const id = addProject(lib, 'Night film', [{ name: 'Storyboard', kind: 'storyboard' }])
+    const a = ref(); const b = ref()
+    const sb = lib.projects[0].sections[0]; boardInsert(storyboardOf(sb)!, [a, b]); storyboardOf(sb)!.frames[1].shot = { size: 'Close-up', lens: '85mm', movement: '' }
+    setInfo(lib, a.fileName, { author: 'Ana', tags: parseTags('neon, rain, Neon') })
+    expect(lib.info![a.fileName].tags).toEqual(['neon', 'rain'])
+    expect(search(lib, 'NEON rain')).toHaveLength(1)
+    expect(search(lib, '85mm night')).toHaveLength(1)
+    expect(search(lib, 'night')).toHaveLength(2)
+    expect(search(lib, 'neon 85mm')).toHaveLength(0)
+    expect(search(lib, '  ')).toHaveLength(0)
+    void id
+  })
+})
+
+function projectOf() { const p = newProject('x'); addSection(p, 'palette'); return p }
+
+describe('web helpers', () => {
+  it('tries the largest Pinterest picture first', () => {
+    expect(pinterestCandidates('https://i.pinimg.com/236x/ab/cd/x.jpg')).toEqual([
+      'https://i.pinimg.com/originals/ab/cd/x.jpg', 'https://i.pinimg.com/736x/ab/cd/x.jpg', 'https://i.pinimg.com/236x/ab/cd/x.jpg'])
+    for (const u of ['https://example.com/236x/x.jpg', 'http://i.pinimg.com/236x/a/x.jpg', 'https://i.pinimg.com.evil.test/236x/a/x.jpg'])
+      expect(pinterestCandidates(u)).toEqual([u])
+    expect(isPinPage('https://www.pinterest.com/pin/123/')).toBe(true)
+    expect(isPinPage('https://pinterest.evil/pin')).toBe(false)
+  })
+  it('reads Are.na addresses and blocks', () => {
+    expect(arenaBlockID('https://www.are.na/block/123')).toBe(123)
+    expect(arenaBlockID('https://evil.test/block/123')).toBeUndefined()
+    expect(arenaSlug('https://www.are.na/some-one/My-Channel')).toBe('my-channel')
+    expect(arenaSlug('https://example.com/a/b')).toBeUndefined()
+    expect(arenaSlug('a b')).toBeUndefined()
+    expect(arenaMedia({ id: 1, type: 'Image', image: { src: 'http://x/insecure.jpg' } })).toBeUndefined()
+    expect(arenaMedia({ id: 2, type: 'Attachment', attachment: { url: 'https://x/v.mp4', content_type: 'video/mp4' } })).toEqual({ kind: 'video', url: 'https://x/v.mp4', mime: 'video/mp4' })
+  })
+})
+
+describe('sections from a list', () => {
+  it('keeps listed sections and drops the rest', () => {
+    const p = newProject('x'); const keep = p.sections[0].id
+    setSections(p, [{ id: keep, name: 'Renamed', kind: 'moodboard' }, { name: 'New', kind: 'palette' }, { name: '  ', kind: 'moodboard' }])
+    expect(p.sections.map(s => s.name)).toEqual(['Renamed', 'New'])
+    expect(p.sections[0].id).toBe(keep)
+    expect(edit(emptyLibrary(), l => { l.version = 2 }).version).toBe(2)
+    expect(moodboardOf(p.sections[0])).toBeTruthy()
+  })
+})

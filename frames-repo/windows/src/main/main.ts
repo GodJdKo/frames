@@ -1,0 +1,450 @@
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, safeStorage, session, shell } from 'electron'
+import { randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, copyFileSync } from 'node:fs'
+import { basename, extname, join, resolve, sep } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { spawn } from 'node:child_process'
+import { tmpdir } from 'node:os'
+import JSZip from 'jszip'
+import { runTestSteps } from './testHarness'
+
+// MARK: Where things are kept
+
+/** The Mac app uses the same layout. In development on a Mac the folder differs, so the two never mix. */
+function dataDir(): string {
+  if (process.env.FRAMES_DATA_DIR) return resolve(process.env.FRAMES_DATA_DIR)
+  return process.platform === 'win32' ? join(app.getPath('appData'), 'Frames') : join(app.getPath('appData'), 'Frames-Electron')
+}
+const dir = () => { const d = dataDir(); mkdirSync(d, { recursive: true }); return d }
+const assetsDir = () => { const d = join(dir(), 'Assets'); mkdirSync(d, { recursive: true }); return d }
+const backgroundDir = () => { const d = join(dir(), 'Background'); mkdirSync(d, { recursive: true }); return d }
+const libraryFile = () => join(dir(), 'library.json')
+const snapshotsDir = () => join(dir(), 'Backups')
+
+const mediaTypes: Record<string, string> = {
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', avif: 'image/avif',
+  svg: 'image/svg+xml', tif: 'image/tiff', tiff: 'image/tiff', heic: 'image/heic', mp4: 'video/mp4', m4v: 'video/x-m4v', mov: 'video/quicktime',
+  webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', aif: 'audio/aiff', aiff: 'audio/aiff', ogg: 'audio/ogg', flac: 'audio/flac',
+}
+const extensionFor: Record<string, string> = Object.fromEntries(Object.entries(mediaTypes).filter(([e]) => !['jpeg', 'tif', 'aif'].includes(e)).map(([e, m]) => [m, e]))
+const plainName = (n: string) => !!n && !/[\\/]/.test(n) && !n.startsWith('.') && n !== '..'
+
+protocol.registerSchemesAsPrivileged([{ scheme: 'frames-asset', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, bypassCSP: true } }])
+
+// MARK: Library file
+
+function today() { return new Date().toISOString().slice(0, 10) }
+function snapshotIfNeeded() {
+  const file = libraryFile()
+  if (!existsSync(file)) return
+  mkdirSync(snapshotsDir(), { recursive: true })
+  const target = join(snapshotsDir(), `library-${today()}.json`)
+  if (!existsSync(target)) copyFileSync(file, target)
+  const old = readdirSync(snapshotsDir()).filter(f => f.endsWith('.json')).sort().reverse().slice(14)
+  for (const f of old) rmSync(join(snapshotsDir(), f), { force: true })
+}
+function filesIn(lib: any): Set<string> {
+  const names = new Set<string>()
+  for (const p of [...(lib.projects ?? []), ...(lib.templates ?? []).map((t: any) => t.project)]) {
+    for (const s of p.sections ?? []) {
+      const c = s.content
+      const sb = c.storyboard?._0
+      if (sb) { for (const f of sb.frames) names.add(f.asset.fileName); if (sb.soundtrack) names.add(sb.soundtrack.fileName) }
+      const mb = c.moodboard?._0
+      if (mb) for (const i of mb.items) if (i.content.image) names.add(i.content.image._0.fileName)
+    }
+  }
+  return names
+}
+let pruned = false
+ipcMain.handle('library:load', () => {
+  const file = libraryFile()
+  if (!existsSync(file)) return { library: null }
+  try {
+    const library = JSON.parse(readFileSync(file, 'utf8'))
+    if (!Array.isArray(library.projects) || typeof library.version !== 'number' || library.version > 1) throw new Error('unsupported')
+    snapshotIfNeeded()
+    if (!pruned) {
+      pruned = true
+      // Files that neither the library nor a retained backup refers to.
+      const keep = filesIn(library)
+      if (existsSync(snapshotsDir())) for (const f of readdirSync(snapshotsDir())) {
+        try { for (const n of filesIn(JSON.parse(readFileSync(join(snapshotsDir(), f), 'utf8')))) keep.add(n) } catch { /* unreadable backup */ }
+      }
+      for (const f of readdirSync(assetsDir())) if (!keep.has(f)) rmSync(join(assetsDir(), f), { force: true })
+    }
+    return { library }
+  } catch {
+    const copy = join(dir(), `library-unreadable-${Math.floor(Date.now() / 1000)}.json`)
+    try { copyFileSync(file, copy) } catch { /* nothing to keep */ }
+    return { library: null, warning: `Your library could not be read. A copy was saved as ${basename(copy)} in ${dir()}.` }
+  }
+})
+ipcMain.handle('library:save', (_e, library: unknown) => {
+  snapshotIfNeeded()
+  const tmp = libraryFile() + '.tmp'
+  writeFileSync(tmp, JSON.stringify(library, null, 2))
+  renameSync(tmp, libraryFile())
+})
+ipcMain.handle('library:snapshots', () => {
+  if (!existsSync(snapshotsDir())) return []
+  return readdirSync(snapshotsDir()).filter(f => f.endsWith('.json')).sort().reverse().flatMap(f => {
+    try { return [{ date: f.replace(/^library-|\.json$/g, ''), library: JSON.parse(readFileSync(join(snapshotsDir(), f), 'utf8')) }] } catch { return [] }
+  })
+})
+
+// MARK: Assets
+
+ipcMain.handle('assets:storeFile', (_e, path: string) => {
+  const ext = extname(path).slice(1).toLowerCase()
+  if (!mediaTypes[ext]) throw new Error('That kind of file can’t be imported.')
+  const fileName = `${randomUUID().toUpperCase()}.${ext}`
+  copyFileSync(path, join(assetsDir(), fileName))
+  return { fileName, original: basename(path) }
+})
+ipcMain.handle('assets:storeBytes', (_e, bytes: ArrayBuffer, ext: string) => {
+  ext = ext.toLowerCase().replace(/^\./, '')
+  if (!mediaTypes[ext]) throw new Error('That kind of file can’t be imported.')
+  const fileName = `${randomUUID().toUpperCase()}.${ext}`
+  writeFileSync(join(assetsDir(), fileName), Buffer.from(bytes))
+  return { fileName }
+})
+/** Downloads the first of several addresses that is a picture or a video. */
+ipcMain.handle('assets:fetchMedia', async (_e, urls: string[]) => {
+  let last = 'That link isn’t an image or video.'
+  for (const url of urls) {
+    try {
+      if (!url.startsWith('https://')) continue
+      const response = await net.fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36' } })
+      if (!response.ok) { last = `The site answered ${response.status}.`; continue }
+      const mime = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
+      const ext = extensionFor[mime]
+      if (!ext || !/^(image|video)\//.test(mime)) { last = 'That link isn’t an image or video.'; continue }
+      const bytes = Buffer.from(await response.arrayBuffer())
+      if (bytes.length > 400 * 1024 * 1024) { last = 'That file is too large.'; continue }
+      const fileName = `${randomUUID().toUpperCase()}.${ext}`
+      writeFileSync(join(assetsDir(), fileName), bytes)
+      return { fileName, url, mime }
+    } catch (error) { last = (error as Error).message }
+  }
+  throw new Error(last)
+})
+
+// MARK: Dialogs and exports
+
+const filters: Record<string, Electron.FileFilter[]> = {
+  media: [{ name: 'Images and videos', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'avif', 'tif', 'tiff', 'heic', 'mp4', 'm4v', 'mov', 'webm'] }],
+  image: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'avif', 'tif', 'tiff', 'heic'] }],
+  audio: [{ name: 'Audio', extensions: ['mp3', 'm4a', 'wav', 'aif', 'aiff', 'ogg', 'flac'] }],
+  font: [{ name: 'Fonts', extensions: ['ttf', 'otf', 'ttc', 'otc'] }],
+  project: [{ name: 'Frames project', extensions: ['framesproject'] }],
+}
+ipcMain.handle('dialog:files', async (_e, kind: string) => {
+  const r = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'], filters: filters[kind] })
+  return r.canceled ? [] : r.filePaths
+})
+ipcMain.handle('dialog:folder', async () => {
+  const r = await dialog.showOpenDialog({ properties: ['openDirectory'] })
+  return r.canceled ? null : r.filePaths[0]
+})
+ipcMain.handle('dialog:save', async (_e, name: string, bytes: ArrayBuffer, f?: Electron.FileFilter[]) => {
+  const r = await dialog.showSaveDialog({ defaultPath: name.replace(/[\\/:*?"<>|]/g, '-'), filters: f })
+  if (r.canceled || !r.filePath) return null
+  writeFileSync(r.filePath, Buffer.from(bytes))
+  return r.filePath
+})
+ipcMain.handle('export:pdf', async (_e, name: string, html: string, landscape: boolean) => {
+  const r = await dialog.showSaveDialog({ defaultPath: name.replace(/[\\/:*?"<>|]/g, '-'), filters: [{ name: 'PDF', extensions: ['pdf'] }] })
+  if (r.canceled || !r.filePath) return null
+  const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true } })
+  try {
+    const file = join(app.getPath('temp'), `frames-print-${randomUUID()}.html`)
+    writeFileSync(file, html)
+    await win.loadFile(file)
+    await win.webContents.executeJavaScript('Promise.all([...document.images].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r })))')
+    writeFileSync(r.filePath, await win.webContents.printToPDF({ landscape, pageSize: 'A4', printBackground: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } }))
+    rmSync(file, { force: true })
+  } finally { win.destroy() }
+  return r.filePath
+})
+
+// MARK: Video export (an animatic made with the ffmpeg that ships with the app)
+
+function ffmpegPath(): string {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const bin = require('ffmpeg-static') as string
+  return bin.replace('app.asar' + sep, 'app.asar.unpacked' + sep)
+}
+ipcMain.handle('video:savePath', async (_e, name: string) => {
+  if (process.env.FRAMES_TEST_OUT) return join(process.env.FRAMES_TEST_OUT, 'test.mp4')
+  const r = await dialog.showSaveDialog({ defaultPath: name.replace(/[\\/:*?"<>|]/g, '-'), filters: [{ name: 'MP4 video', extensions: ['mp4'] }] })
+  return r.canceled || !r.filePath ? null : r.filePath
+})
+ipcMain.handle('video:make', async (_e, target: string, frames: { jpeg: ArrayBuffer; seconds: number }[], soundtrack: string | null, width: number, height: number) => {
+  if (!frames.length) throw new Error('There are no frames to export.')
+  if (soundtrack && !plainName(soundtrack)) throw new Error('The soundtrack file name is not valid.')
+  const work = join(tmpdir(), `frames-video-${randomUUID()}`)
+  mkdirSync(work, { recursive: true })
+  try {
+    let list = ''
+    frames.forEach((f, i) => { writeFileSync(join(work, `f${i}.jpg`), Buffer.from(f.jpeg)); list += `file 'f${i}.jpg'\nduration ${Math.max(f.seconds, 0.1).toFixed(3)}\n` })
+    list += `file 'f${frames.length - 1}.jpg'\n`
+    writeFileSync(join(work, 'list.txt'), list)
+    const audio = soundtrack && existsSync(join(assetsDir(), soundtrack)) ? join(assetsDir(), soundtrack) : undefined
+    const out = join(work, 'out.mp4')
+    const args = ['-y', '-f', 'concat', '-safe', '0', '-i', 'list.txt', ...(audio ? ['-i', audio] : []),
+      '-vf', `scale=${width}:${height},fps=30,format=yuv420p`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '20',
+      ...(audio ? ['-c:a', 'aac', '-b:a', '192k', '-shortest'] : []), '-movflags', '+faststart', out]
+    await new Promise<void>((resolveRun, reject) => {
+      const p = spawn(ffmpegPath(), args, { cwd: work, windowsHide: true })
+      let log = ''
+      p.stderr.on('data', d => { log = (log + d).slice(-2000) })
+      p.on('error', e => reject(new Error(`The video encoder could not start: ${e.message}`)))
+      p.on('close', code => (code === 0 ? resolveRun() : reject(new Error(`The video could not be made.\n${log.split('\n').slice(-4).join('\n')}`))))
+    })
+    copyFileSync(out, target)
+    return target
+  } finally { rmSync(work, { recursive: true, force: true }) }
+})
+ipcMain.handle('shell:reveal', (_e, path: string) => shell.showItemInFolder(path))
+ipcMain.handle('shell:openExternal', (_e, url: string) => { if (/^https?:\/\//.test(url)) return shell.openExternal(url) })
+
+// MARK: Fonts
+
+const fontExt = new Set(['ttf', 'otf', 'ttc', 'otc'])
+function facesIn(path: string) {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const fontkit = require('fontkit')
+  try {
+    const opened = fontkit.openSync(path)
+    const fonts = Array.isArray(opened.fonts) ? opened.fonts : [opened]
+    return fonts.flatMap((f: any) => f.familyName && f.postscriptName && !String(f.familyName).startsWith('.')
+      ? [{ path, family: String(f.familyName), style: String(f.subfamilyName ?? ''), postScript: String(f.postscriptName) }] : [])
+  } catch { return [] }
+}
+function walk(folder: string, found: string[], limit: number) {
+  if (found.length >= limit) return
+  for (const entry of readdirSync(folder, { withFileTypes: true })) {
+    if (entry.name.startsWith('.')) continue
+    const p = join(folder, entry.name)
+    if (entry.isDirectory()) walk(p, found, limit)
+    else if (fontExt.has(extname(entry.name).slice(1).toLowerCase())) found.push(p)
+    if (found.length >= limit) return
+  }
+}
+ipcMain.handle('fonts:scan', (_e, folder: string) => {
+  const files: string[] = []
+  walk(folder, files, 600)
+  const seen = new Set<string>()
+  return files.flatMap(facesIn).filter(f => !seen.has(f.postScript) && seen.add(f.postScript))
+    .sort((a, b) => (a.family + a.style).localeCompare(b.family + b.style))
+})
+ipcMain.handle('fonts:faces', (_e, paths: string[]) => paths.filter(p => fontExt.has(extname(p).slice(1).toLowerCase())).flatMap(facesIn))
+ipcMain.handle('fonts:read', (_e, path: string) => {
+  if (!fontExt.has(extname(path).slice(1).toLowerCase())) throw new Error('Not a font file.')
+  const b = readFileSync(path)
+  return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)
+})
+
+// MARK: Project files (.framesproject: a zip with project.json and Assets/, as the Mac app writes)
+
+function projectFileNames(project: any): string[] {
+  const names = new Set<string>()
+  for (const s of project.sections ?? []) {
+    const sb = s.content.storyboard?._0
+    if (sb) { for (const f of sb.frames) names.add(f.asset.fileName); if (sb.soundtrack) names.add(sb.soundtrack.fileName) }
+    const mb = s.content.moodboard?._0
+    if (mb) for (const i of mb.items) if (i.content.image) names.add(i.content.image._0.fileName)
+  }
+  return [...names]
+}
+ipcMain.handle('project:backUp', async (_e, project: any, info: Record<string, unknown>, suggested: string) => {
+  const r = await dialog.showSaveDialog({ defaultPath: `${suggested.replace(/[\\/:*?"<>|]/g, '-')}.framesproject`, filters: filters.project })
+  if (r.canceled || !r.filePath) return null
+  const zip = new JSZip()
+  const names = projectFileNames(project)
+  zip.file('project.json', JSON.stringify({ version: 1, project, info: Object.fromEntries(Object.entries(info ?? {}).filter(([k]) => names.includes(k))) }))
+  for (const n of names) if (plainName(n) && existsSync(join(assetsDir(), n))) zip.file(`Assets/${n}`, readFileSync(join(assetsDir(), n)))
+  const out = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
+  const tmp = r.filePath + '.partial'
+  writeFileSync(tmp, out)
+  renameSync(tmp, r.filePath)
+  return r.filePath
+})
+async function readProject(path: string) {
+  const zip = await JSZip.loadAsync(readFileSync(path))
+  const manifestFile = zip.file('project.json')
+  if (!manifestFile) throw new Error('That file isn’t a readable Frames project.')
+  const manifest = JSON.parse(await manifestFile.async('string'))
+  if (manifest.version !== 1 || !manifest.project || !Array.isArray(manifest.project.sections) || !manifest.project.sections.length)
+    throw new Error('That file isn’t a readable Frames project.')
+  // The file may come from anywhere: only plain names are accepted, and only files inside the archive.
+  for (const n of projectFileNames(manifest.project)) {
+    if (!plainName(n)) throw new Error('That file isn’t a readable Frames project.')
+    const entry = zip.file(`Assets/${n}`)
+    if (!entry) continue
+    const target = join(assetsDir(), n)
+    if (!resolve(target).startsWith(resolve(assetsDir()) + sep)) continue
+    if (!existsSync(target)) writeFileSync(target, await entry.async('nodebuffer'))
+  }
+  return { project: manifest.project, info: manifest.info ?? {} }
+}
+ipcMain.handle('project:read', async (_e, path?: string) => {
+  if (!path) {
+    const r = await dialog.showOpenDialog({ properties: ['openFile'], filters: filters.project })
+    if (r.canceled) return null
+    path = r.filePaths[0]
+  }
+  return readProject(path)
+})
+
+// MARK: Background picture
+
+ipcMain.handle('background:choose', async () => {
+  const r = await dialog.showOpenDialog({ properties: ['openFile'], filters: filters.image })
+  if (r.canceled) return null
+  const ext = extname(r.filePaths[0]).slice(1).toLowerCase()
+  const name = `${randomUUID().toUpperCase()}.${ext}`
+  copyFileSync(r.filePaths[0], join(backgroundDir(), name))
+  for (const f of readdirSync(backgroundDir())) if (f !== name) rmSync(join(backgroundDir(), f), { force: true })
+  return name
+})
+ipcMain.handle('background:clear', () => { for (const f of readdirSync(backgroundDir())) rmSync(join(backgroundDir(), f), { force: true }) })
+
+// MARK: Are.na
+
+const tokenFile = () => join(dir(), 'arena-token.bin')
+function arenaToken(): string | null {
+  try {
+    if (!existsSync(tokenFile())) return null
+    const raw = readFileSync(tokenFile())
+    return safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(raw) : null
+  } catch { return null }
+}
+async function arenaFetch(path: string, query: Record<string, string> = {}, token = arenaToken()) {
+  const url = new URL(`https://api.are.na/v3/${path}`)
+  for (const [k, v] of Object.entries(query)) url.searchParams.set(k, v)
+  const response = await net.fetch(url.toString(), { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+  if (response.status === 401 || response.status === 403) throw new Error('Are.na refused access. Check your token in Settings.')
+  if (response.status === 404) throw new Error('That channel wasn’t found, or it’s private.')
+  if (response.status === 429) throw new Error('Are.na’s request limit was reached. Wait a minute and try again.')
+  if (!response.ok) throw new Error(`Are.na returned an error (${response.status}).`)
+  return response.json()
+}
+ipcMain.handle('arena:get', (_e, path: string, query?: Record<string, string>) => {
+  if (!/^[a-z0-9/_-]+$/i.test(path)) throw new Error('Bad request.')
+  return arenaFetch(path, query)
+})
+ipcMain.handle('arena:tokenState', async () => {
+  const token = arenaToken()
+  if (!token) return { connected: false }
+  try { return { connected: true, user: await arenaFetch('me', {}, token) } } catch (e) { return { connected: false, problem: (e as Error).message } }
+})
+ipcMain.handle('arena:setToken', async (_e, token: string | null) => {
+  if (!token) { rmSync(tokenFile(), { force: true }); return { connected: false } }
+  const user = await arenaFetch('me', {}, token.trim())
+  if (!safeStorage.isEncryptionAvailable()) throw new Error('This computer can’t keep the token safely.')
+  writeFileSync(tokenFile(), safeStorage.encryptString(token.trim()))
+  return { connected: true, user }
+})
+
+// MARK: Window
+
+let mainWindow: BrowserWindow | null = null
+const pendingFiles: string[] = []
+const isProjectFile = (p: string) => p.toLowerCase().endsWith('.framesproject')
+function deliverFiles() { while (mainWindow && pendingFiles.length) mainWindow.webContents.send('open-file', pendingFiles.shift()) }
+ipcMain.handle('webview:preload', () => pathToFileURL(join(__dirname, 'webview-preload.js')).toString())
+ipcMain.handle('window:titleColors', (_e, symbol: string) => { if (process.platform === 'win32') mainWindow?.setTitleBarOverlay({ color: '#00000000', symbolColor: symbol, height: 44 }) })
+
+function createWindow() {
+  const dark = nativeTheme.shouldUseDarkColors
+  const win = new BrowserWindow({
+    width: 1280, height: 820, minWidth: 900, minHeight: 560,
+    backgroundColor: dark ? '#1c1c1c' : '#fafafa',
+    title: 'Frames',
+    show: !process.env.FRAMES_TEST_OUT,
+    titleBarStyle: 'hidden',
+    ...(process.platform === 'win32' ? { titleBarOverlay: { color: '#00000000', symbolColor: dark ? '#ffffff' : '#000000', height: 44 } } : { trafficLightPosition: { x: 16, y: 16 } }),
+    icon: join(__dirname, '..', '..', 'build', 'icon.png'),
+    webPreferences: { preload: join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: true },
+  })
+  mainWindow = win
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' } })
+  win.webContents.on('will-navigate', e => e.preventDefault())
+  // Websites in the browse panel get no Node access, and only the preload that reports drags.
+  win.webContents.on('will-attach-webview', (e, prefs, params) => {
+    if (params.partition !== 'persist:browse') return e.preventDefault()
+    prefs.preload = join(__dirname, 'webview-preload.js')
+    prefs.nodeIntegration = false; prefs.contextIsolation = false; prefs.sandbox = true; prefs.webSecurity = true
+  })
+  win.on('enter-full-screen', () => win.webContents.send('fullscreen', true))
+  win.on('leave-full-screen', () => win.webContents.send('fullscreen', false))
+  win.on('closed', () => { mainWindow = null })
+  if (process.env.FRAMES_RENDERER_URL) win.loadURL(process.env.FRAMES_RENDERER_URL)
+  else win.loadFile(join(__dirname, '..', 'renderer', 'index.html'))
+  win.webContents.once('did-finish-load', () => { deliverFiles(); if (process.env.FRAMES_TEST_OUT) runTestSteps(win).then(() => app.quit()) })
+}
+
+function buildMenu() {
+  const send = (c: string) => mainWindow?.webContents.send('menu', c)
+  const mac = process.platform === 'darwin'
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    ...(mac ? [{ role: 'appMenu' as const }] : []),
+    { label: 'File', submenu: [
+      { label: 'New Project', accelerator: 'CmdOrCtrl+N', click: () => send('new-project') },
+      { label: 'New Section', accelerator: 'CmdOrCtrl+T', click: () => send('new-section') },
+      { type: 'separator' },
+      { label: 'Export Section…', accelerator: 'CmdOrCtrl+E', click: () => send('export') },
+      { label: 'Present Storyboard', accelerator: 'CmdOrCtrl+Enter', click: () => send('present') },
+      { label: 'Export Pitch Deck…', click: () => send('deck') },
+      { type: 'separator' },
+      { label: 'Back Up Project…', click: () => send('back-up') },
+      { label: 'Open Project File…', click: () => send('open-project') },
+      { label: 'Recover from Automatic Backups…', click: () => send('recover') },
+      { label: 'Manage Templates…', click: () => send('templates') },
+      { type: 'separator' },
+      mac ? { role: 'close' as const } : { role: 'quit' as const },
+    ] },
+    { role: 'editMenu' as const },
+    { label: 'View', submenu: [
+      { label: 'Find in All Projects…', accelerator: 'CmdOrCtrl+F', click: () => send('find') },
+      { label: 'Show or Hide Browser', accelerator: 'CmdOrCtrl+Shift+A', click: () => send('browser') },
+      { label: 'Hide or Show Sidebar', accelerator: 'CmdOrCtrl+Alt+S', click: () => send('sidebar') },
+      { type: 'separator' },
+      { role: 'togglefullscreen' as const },
+      { role: 'toggleDevTools' as const },
+    ] },
+  ]))
+}
+
+const single = app.requestSingleInstanceLock()
+if (!single) app.quit()
+else {
+  app.on('second-instance', (_e, argv) => {
+    for (const a of argv) if (isProjectFile(a) && existsSync(a)) pendingFiles.push(a)
+    deliverFiles()
+    if (mainWindow) { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.focus() }
+  })
+  app.on('open-file', (e, path) => { e.preventDefault(); pendingFiles.push(path); deliverFiles() })
+  app.whenReady().then(() => {
+    protocol.handle('frames-asset', async request => {
+      const url = new URL(request.url)
+      const name = decodeURIComponent(url.pathname.replace(/^\//, ''))
+      const base = url.hostname === 'background' ? backgroundDir() : assetsDir()
+      if (!plainName(name) || !existsSync(join(base, name)) || !statSync(join(base, name)).isFile()) return new Response('Not found', { status: 404 })
+      // Pictures may be drawn onto a canvas for export, so they are served with permission to be read.
+      const res = await net.fetch(pathToFileURL(join(base, name)).toString())
+      const headers = new Headers(res.headers)
+      headers.set('Access-Control-Allow-Origin', '*')
+      return new Response(res.body, { status: res.status, headers })
+    })
+    // The pages shown in the browse panel get no special permissions.
+    session.defaultSession.setPermissionRequestHandler((wc, permission, done) => done(permission === 'local-fonts' && wc === mainWindow?.webContents))
+    for (const a of process.argv.slice(1)) if (isProjectFile(a) && existsSync(a)) pendingFiles.push(a)
+    buildMenu()
+    createWindow()
+    app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow() })
+  })
+  app.on('window-all-closed', () => app.quit())
+}

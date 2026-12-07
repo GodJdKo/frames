@@ -1,0 +1,648 @@
+import Foundation
+import CoreGraphics
+
+/// A reference to an image or video file held in the library's asset folder.
+public struct AssetRef: Codable, Hashable, Sendable {
+    public var fileName: String
+    public var pixelWidth: Int
+    public var pixelHeight: Int
+
+    /// Length in seconds for videos; nil for still images.
+    public var duration: Double?
+
+    public var isVideo: Bool { duration != nil }
+
+    public init(fileName: String, pixelWidth: Int, pixelHeight: Int, duration: Double? = nil) {
+        self.duration = duration
+        self.fileName = fileName
+        self.pixelWidth = pixelWidth
+        self.pixelHeight = pixelHeight
+    }
+
+    public var aspectRatio: CGFloat {
+        pixelHeight > 0 ? CGFloat(pixelWidth) / CGFloat(pixelHeight) : 1
+    }
+}
+
+/// Where a file came from and how it is filed. Keyed by asset file name, so
+/// copies of an image share it.
+public struct AssetInfo: Codable, Equatable, Sendable {
+    public var source: URL?
+    public var author: String?
+    public var title: String?
+    public var tags: [String]?
+
+    public init(source: URL? = nil, author: String? = nil, title: String? = nil, tags: [String]? = nil) {
+        self.source = source
+        self.author = author
+        self.title = title
+        self.tags = tags
+    }
+
+    public var isEmpty: Bool { source == nil && author == nil && title == nil && (tags ?? []).isEmpty }
+
+    public static func tags(from text: String) -> [String] {
+        var seen: Set<String> = []
+        return text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+    }
+}
+
+public struct ShotDetails: Codable, Equatable, Sendable {
+    public var size = ""
+    public var lens = ""
+    public var movement = ""
+    /// Seconds on screen in the animatic.
+    public var duration: Double?
+
+    public init(size: String = "", lens: String = "", movement: String = "", duration: Double? = nil) {
+        self.size = size
+        self.lens = lens
+        self.movement = movement
+        self.duration = duration
+    }
+
+    public var isEmpty: Bool { size.isEmpty && lens.isEmpty && movement.isEmpty && duration == nil }
+
+    public var summary: String {
+        var parts = [size, lens, movement].filter { !$0.isEmpty }
+        if let duration { parts.append(String(format: "%gs", duration)) }
+        return parts.joined(separator: " · ")
+    }
+}
+
+/// A typeface to look at: a font file on this Mac, or an installed family.
+public struct FontSpecimen: Codable, Equatable, Sendable {
+    public var postScript: String
+    public var family: String
+    public var style: String
+    /// Where the file is, when it isn't installed.
+    public var path: String?
+    public var sample: String
+    public var points: CGFloat
+
+    public init(postScript: String, family: String, style: String, path: String? = nil,
+                sample: String = "The quick brown fox jumps over the lazy dog", points: CGFloat = 40) {
+        self.postScript = postScript
+        self.family = family
+        self.style = style
+        self.path = path
+        self.sample = sample
+        self.points = points
+    }
+
+    public var title: String { style.isEmpty || style == "Regular" ? family : "\(family) \(style)" }
+}
+
+public struct Soundtrack: Codable, Equatable, Sendable {
+    public var fileName: String
+    public var title: String
+}
+
+// MARK: - Storyboard (structured)
+
+public enum FrameAspect: String, Codable, CaseIterable, Sendable {
+    case widescreen, scope, classic, square, vertical
+
+    public var ratio: CGFloat {
+        switch self {
+        case .widescreen: 16.0 / 9.0
+        case .scope: 2.39
+        case .classic: 4.0 / 3.0
+        case .square: 1
+        case .vertical: 9.0 / 16.0
+        }
+    }
+
+    public var label: String {
+        switch self {
+        case .widescreen: "16:9"
+        case .scope: "2.39:1"
+        case .classic: "4:3"
+        case .square: "1:1"
+        case .vertical: "9:16"
+        }
+    }
+}
+
+public enum FrameSize: String, Codable, CaseIterable, Sendable {
+    case small, medium, large
+
+    public var targetWidth: CGFloat {
+        switch self {
+        case .small: 170
+        case .medium: 260
+        case .large: 400
+        }
+    }
+}
+
+/// One shot in a storyboard. It has no position or size of its own: both come
+/// from its index and the board's settings.
+public struct StoryboardFrame: Codable, Identifiable, Equatable, Sendable {
+    public var id: UUID
+    public var asset: AssetRef
+    public var note: String
+    /// false: the image fills the frame (cropped). true: the whole image is shown.
+    public var showsWholeImage: Bool
+    public var shot: ShotDetails?
+    /// Sketches and annotations drawn over the image, in fractions of the frame.
+    public var strokes: [Stroke]?
+    /// When set, a new scene with this name begins at this frame.
+    public var scene: String?
+
+    public init(id: UUID = UUID(), asset: AssetRef, note: String = "", showsWholeImage: Bool = false,
+                shot: ShotDetails? = nil) {
+        self.shot = shot
+        self.id = id
+        self.asset = asset
+        self.note = note
+        self.showsWholeImage = showsWholeImage
+    }
+}
+
+public struct Storyboard: Codable, Equatable, Sendable {
+    public var frames: [StoryboardFrame] = []
+    public var aspect: FrameAspect = .widescreen
+    public var frameSize: FrameSize = .medium
+    public var showsNotes: Bool = true
+    public var soundtrack: Soundtrack?
+
+    public init() {}
+
+    public mutating func insert(_ assets: [AssetRef], at index: Int? = nil) {
+        let i = min(max(index ?? frames.count, 0), frames.count)
+        frames.insert(contentsOf: assets.map { StoryboardFrame(asset: $0) }, at: i)
+    }
+
+    /// Moves a frame so that it ends up at `index` in the resulting order.
+    public mutating func move(_ id: UUID, to index: Int) {
+        guard let from = frames.firstIndex(where: { $0.id == id }),
+              from != min(max(index, 0), frames.count - 1) else { return }
+        var frame = frames.remove(at: from)
+        // A scene's heading stays where it is when its first frame leaves.
+        if let title = frame.scene, from < frames.count, frames[from].scene == nil { frames[from].scene = title }
+        frame.scene = nil
+        frames.insert(frame, at: min(max(index, 0), frames.count))
+    }
+
+    public mutating func replaceImage(of id: UUID, with asset: AssetRef) {
+        guard let i = frames.firstIndex(where: { $0.id == id }) else { return }
+        frames[i].asset = asset
+    }
+
+    public mutating func remove(_ ids: Set<UUID>) {
+        var heading: String?
+        var kept: [StoryboardFrame] = []
+        for var frame in frames {
+            if ids.contains(frame.id) {
+                if let title = frame.scene { heading = title }
+                continue
+            }
+            if frame.scene == nil { frame.scene = heading }
+            heading = nil
+            kept.append(frame)
+        }
+        frames = kept
+    }
+}
+
+// MARK: - Moodboard (freeform)
+
+public enum TextSize: String, Codable, CaseIterable, Sendable {
+    case small, medium, large
+
+    public var points: CGFloat {
+        switch self {
+        case .small: 13
+        case .medium: 20
+        case .large: 36
+        }
+    }
+}
+
+public enum CanvasContent: Codable, Equatable, Sendable {
+    case image(AssetRef)
+    case text(String, TextSize)
+    /// A colour chip, "#RRGGBB".
+    case swatch(String)
+    case drawing(Drawing)
+    /// A typeface shown with sample text.
+    case font(FontSpecimen)
+}
+
+/// A freely placed object. `frame` is in canvas coordinates.
+public struct CanvasItem: Codable, Identifiable, Equatable, Sendable {
+    public var id: UUID
+    public var content: CanvasContent
+    public var frame: CGRect
+    public var note: String
+    /// Degrees clockwise about the centre of `frame`.
+    public var rotation: Double?
+    /// The visible part of an image, in fractions of its size. Nil shows it all.
+    public var crop: CGRect?
+    /// Items sharing a group are selected and moved together.
+    public var groupID: UUID?
+    /// Text colour, "#RRGGBB". Nil follows the theme.
+    public var color: String?
+
+    public init(id: UUID = UUID(), content: CanvasContent, frame: CGRect, note: String = "",
+                rotation: Double? = nil, crop: CGRect? = nil, groupID: UUID? = nil, color: String? = nil) {
+        self.color = color
+        self.rotation = rotation
+        self.crop = crop
+        self.groupID = groupID
+        self.id = id
+        self.content = content
+        self.frame = frame
+        self.note = note
+    }
+
+    public var asset: AssetRef? {
+        if case .image(let a) = content { return a }
+        return nil
+    }
+}
+
+public struct Viewport: Codable, Equatable, Sendable {
+    /// Screen position of the canvas origin.
+    public var offset: CGPoint
+    public var scale: CGFloat
+
+    public init(offset: CGPoint = .zero, scale: CGFloat = 1) {
+        self.offset = offset
+        self.scale = scale
+    }
+}
+
+public enum MoodboardPurpose: String, Codable, Sendable {
+    case typography
+}
+
+public struct Moodboard: Codable, Equatable, Sendable {
+    /// Array order is stacking order: the last item is on top.
+    public var items: [CanvasItem] = []
+    public var viewport = Viewport()
+    public var purpose: MoodboardPurpose?
+    /// When on, typography specimens are kept in full-width lines.
+    public var lineMode: Bool?
+
+    public init() {}
+
+    public mutating func bringToFront(_ ids: Set<UUID>) {
+        items = items.filter { !ids.contains($0.id) } + items.filter { ids.contains($0.id) }
+    }
+
+    public mutating func sendToBack(_ ids: Set<UUID>) {
+        items = items.filter { ids.contains($0.id) } + items.filter { !ids.contains($0.id) }
+    }
+
+    public mutating func remove(_ ids: Set<UUID>) {
+        items.removeAll { ids.contains($0.id) }
+    }
+
+    public mutating func update(_ id: UUID, _ change: (inout CanvasItem) -> Void) {
+        guard let i = items.firstIndex(where: { $0.id == id }) else { return }
+        change(&items[i])
+    }
+}
+
+// MARK: - Sections, projects, library
+
+/// The kinds of workspace. A new kind is a new case here plus its view.
+public enum SectionContent: Codable, Equatable, Sendable {
+    case storyboard(Storyboard)
+    case moodboard(Moodboard)
+    case palette(ColourPalette)
+}
+
+public enum SectionKind: String, Codable, CaseIterable, Sendable {
+    case moodboard, storyboard, palette, typography
+
+    public var title: String {
+        switch self {
+        case .moodboard: "Moodboard"
+        case .storyboard: "Storyboard"
+        case .palette: "Colour Palette"
+        case .typography: "Typography"
+        }
+    }
+
+    public var symbol: String {
+        switch self {
+        case .moodboard: "square.grid.2x2"
+        case .storyboard: "film"
+        case .palette: "swatchpalette"
+        case .typography: "textformat"
+        }
+    }
+
+    public func content() -> SectionContent {
+        switch self {
+        case .moodboard: .moodboard(Moodboard())
+        case .storyboard: .storyboard(Storyboard())
+        case .palette: .palette(ColourPalette.starter)
+        case .typography:
+            { var board = Moodboard(); board.purpose = .typography; return .moodboard(board) }()
+        }
+    }
+}
+
+public struct BoardSection: Codable, Identifiable, Equatable, Sendable {
+    public var id: UUID
+    public var name: String
+    public var content: SectionContent
+
+    public init(id: UUID = UUID(), name: String, content: SectionContent) {
+        self.id = id
+        self.name = name
+        self.content = content
+    }
+
+    public var isStoryboard: Bool {
+        if case .storyboard = content { return true }
+        return false
+    }
+
+    public var kind: SectionKind {
+        switch content {
+        case .storyboard: .storyboard
+        case .palette: .palette
+        case .moodboard(let board): board.purpose == .typography ? .typography : .moodboard
+        }
+    }
+
+    /// Every stored file this section depends on.
+    public var fileNames: [String] {
+        var names = assets.map(\.fileName)
+        if case .storyboard(let board) = content, let track = board.soundtrack { names.append(track.fileName) }
+        return names
+    }
+
+    public var assets: [AssetRef] {
+        switch content {
+        case .storyboard(let b): b.frames.map(\.asset)
+        case .moodboard(let b): b.items.compactMap(\.asset)
+        case .palette: []
+        }
+    }
+}
+
+public struct Project: Codable, Identifiable, Equatable, Sendable {
+    public var id: UUID
+    public var name: String
+    public private(set) var sections: [BoardSection]
+    public var selectedSectionID: UUID
+    /// The project's colour in the sidebar, "#RRGGBB".
+    public var color: String?
+
+    /// A new project starts with one moodboard. Everything else is added as needed.
+    public init(id: UUID = UUID(), name: String) {
+        let first = BoardSection(name: "Moodboard", content: SectionKind.moodboard.content())
+        self.id = id
+        self.name = name
+        self.sections = [first]
+        self.selectedSectionID = first.id
+    }
+
+    /// Gives the project and its sections new identities, for importing a copy.
+    public mutating func renewIdentifiers() {
+        id = UUID()
+        let selected = sections.firstIndex { $0.id == selectedSectionID } ?? 0
+        for i in sections.indices {
+            sections[i].id = UUID()
+            switch sections[i].content {
+            case .storyboard(var board):
+                for j in board.frames.indices { board.frames[j].id = UUID() }
+                sections[i].content = .storyboard(board)
+            case .moodboard(var board):
+                for j in board.items.indices { board.items[j].id = UUID() }
+                sections[i].content = .moodboard(board)
+            case .palette(var palette):
+                palette.renewIdentifiers()
+                sections[i].content = .palette(palette)
+            }
+        }
+        selectedSectionID = sections[selected].id
+    }
+
+    /// A project read from outside must have something to show.
+    public var isValid: Bool { !sections.isEmpty }
+
+    public var selectedSection: BoardSection {
+        sections.first { $0.id == selectedSectionID } ?? sections[0]
+    }
+
+    @discardableResult
+    public mutating func addMoodboard(named name: String) -> UUID {
+        let section = BoardSection(name: name, content: .moodboard(Moodboard()))
+        sections.append(section)
+        selectedSectionID = section.id
+        return section.id
+    }
+
+    public mutating func renameSection(_ id: UUID, to name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let i = sections.firstIndex(where: { $0.id == id }) else { return }
+        sections[i].name = trimmed
+    }
+
+    @discardableResult
+    public mutating func addSection(_ kind: SectionKind, named name: String? = nil) -> UUID {
+        let section = BoardSection(name: name ?? kind.title, content: kind.content())
+        sections.append(section)
+        selectedSectionID = section.id
+        return section.id
+    }
+
+    /// Any section can go, but a project always keeps at least one.
+    public mutating func deleteSection(_ id: UUID) {
+        guard sections.count > 1, let i = sections.firstIndex(where: { $0.id == id }) else { return }
+        sections.remove(at: i)
+        if selectedSectionID == id { selectedSectionID = sections[max(i - 1, 0)].id }
+    }
+
+    public mutating func moveSection(_ id: UUID, to index: Int) {
+        guard let from = sections.firstIndex(where: { $0.id == id }) else { return }
+        let section = sections.remove(at: from)
+        sections.insert(section, at: min(max(index, 0), sections.count))
+    }
+
+    public mutating func updateSection(_ id: UUID, _ change: (inout BoardSection) -> Void) {
+        guard let i = sections.firstIndex(where: { $0.id == id }) else { return }
+        change(&sections[i])
+    }
+}
+
+public enum ProjectTemplate: String, CaseIterable, Sendable {
+    case musicVideo = "Music Video", shortFilm = "Short Film", brandShoot = "Brand Shoot", editorial = "Photo Editorial"
+
+    public var sections: [TemplateSection] {
+        func moods(_ names: [String]) -> [TemplateSection] { names.map { TemplateSection(name: $0) } }
+        switch self {
+        case .musicVideo:
+            return [TemplateSection(name: "Storyboard", kind: .storyboard)]
+                + moods(["Visual References", "Colour Grading", "Lighting References", "Styling", "Locations"])
+        case .shortFilm:
+            return [TemplateSection(name: "Storyboard", kind: .storyboard)]
+                + moods(["Characters", "Locations", "Lighting References"])
+                + [TemplateSection(name: "Colour Palette", kind: .palette)] + moods(["Visual References"])
+        case .brandShoot:
+            return moods(["General Moodboard"]) + [TemplateSection(name: "Colour Palette", kind: .palette),
+                                                   TemplateSection(name: "Typography", kind: .typography)]
+                + moods(["Graphic Inspiration", "Products"])
+        case .editorial:
+            return moods(["General Moodboard", "Styling", "Hair and Make-up", "Lighting References", "Locations"])
+        }
+    }
+}
+
+/// A starting point the user saved: a project's sections, with or without content.
+public struct UserTemplate: Codable, Identifiable, Equatable, Sendable {
+    public var id: UUID
+    public var name: String
+    public var project: Project
+}
+
+/// One line of the template editor. `id` is nil for a section being added.
+public struct TemplateSection: Equatable, Sendable {
+    public var id: UUID?
+    public var name: String
+    public var kind: SectionKind
+
+    public init(id: UUID? = nil, name: String, kind: SectionKind = .moodboard) {
+        self.id = id
+        self.name = name
+        self.kind = kind
+    }
+}
+
+extension Project {
+    /// Keeps sections and board settings, drops everything placed on them.
+    public mutating func removeContent() {
+        for i in sections.indices {
+            switch sections[i].content {
+            case .storyboard(var board):
+                board.frames = []
+                board.soundtrack = nil
+                sections[i].content = .storyboard(board)
+            case .moodboard(let board):
+                var empty = Moodboard()
+                empty.purpose = board.purpose
+                sections[i].content = .moodboard(empty)
+            case .palette(var palette):
+                for c in palette.categories.indices { palette.categories[c].colors = [] }
+                sections[i].content = .palette(palette)
+            }
+        }
+    }
+
+    /// Rebuilds the sections from an edited list. Listed sections keep their content.
+    public mutating func setSections(_ list: [TemplateSection]) {
+        let existing = Dictionary(uniqueKeysWithValues: sections.map { ($0.id, $0) })
+        var result: [BoardSection] = []
+        for entry in list {
+            let name = entry.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty else { continue }
+            if let id = entry.id, var section = existing[id] {
+                section.name = name
+                result.append(section)
+            } else {
+                result.append(BoardSection(name: name, content: entry.kind.content()))
+            }
+        }
+        if result.isEmpty { result = [BoardSection(name: "Moodboard", content: SectionKind.moodboard.content())] }
+        sections = result
+        selectedSectionID = result[0].id
+    }
+}
+
+public struct Library: Codable, Equatable, Sendable {
+    public static let currentVersion = 1
+
+    public var version = Library.currentVersion
+    public var projects: [Project] = []
+    public var selectedProjectID: UUID?
+    public var info: [String: AssetInfo]?
+    public var templates: [UserTemplate]?
+
+    public init() {}
+
+    @discardableResult
+    public mutating func saveTemplate(from projectID: UUID, name: String, includingContent: Bool) -> UUID? {
+        guard var project = projects.first(where: { $0.id == projectID }) else { return nil }
+        if !includingContent { project.removeContent() }
+        project.renewIdentifiers()
+        project.selectedSectionID = project.sections[0].id
+        let template = UserTemplate(id: UUID(), name: name, project: project)
+        templates = (templates ?? []) + [template]
+        return template.id
+    }
+
+    /// Creates a template from nothing, or changes an existing one.
+    public mutating func setTemplate(_ id: UUID?, name: String, sections: [TemplateSection]) {
+        var all = templates ?? []
+        if let i = all.firstIndex(where: { $0.id == id }) {
+            all[i].name = name
+            all[i].project.setSections(sections)
+        } else {
+            var project = Project(name: name)
+            project.setSections(sections)
+            all.append(UserTemplate(id: UUID(), name: name, project: project))
+        }
+        templates = all
+    }
+
+    public mutating func deleteTemplate(_ id: UUID) {
+        templates?.removeAll { $0.id == id }
+    }
+
+    @discardableResult
+    public mutating func addProject(named name: String, from template: UserTemplate) -> UUID {
+        var project = template.project
+        project.renewIdentifiers()
+        project.name = name
+        project.selectedSectionID = project.sections[0].id
+        projects.append(project)
+        selectedProjectID = project.id
+        return project.id
+    }
+
+    public func info(for asset: AssetRef) -> AssetInfo { info?[asset.fileName] ?? AssetInfo() }
+
+    public mutating func setInfo(_ value: AssetInfo, for fileName: String) {
+        var all = info ?? [:]
+        all[fileName] = value.isEmpty ? nil : value
+        info = all.isEmpty ? nil : all
+    }
+
+    public var selectedProject: Project? {
+        projects.first { $0.id == selectedProjectID }
+    }
+
+    @discardableResult
+    public mutating func addProject(named name: String, template: ProjectTemplate? = nil) -> UUID {
+        var project = Project(name: name)
+        if let template { project.setSections(template.sections) }
+        projects.append(project)
+        selectedProjectID = project.id
+        return project.id
+    }
+
+    public mutating func deleteProject(_ id: UUID) {
+        guard let i = projects.firstIndex(where: { $0.id == id }) else { return }
+        projects.remove(at: i)
+        if selectedProjectID == id {
+            selectedProjectID = projects.isEmpty ? nil : projects[min(i, projects.count - 1)].id
+        }
+    }
+
+    public mutating func updateProject(_ id: UUID, _ change: (inout Project) -> Void) {
+        guard let i = projects.firstIndex(where: { $0.id == id }) else { return }
+        change(&projects[i])
+    }
+
+    public var referencedAssetNames: Set<String> {
+        Set((projects + (templates ?? []).map(\.project)).flatMap { $0.sections.flatMap(\.fileNames) })
+    }
+}

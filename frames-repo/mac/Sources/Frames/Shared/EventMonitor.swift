@@ -1,0 +1,126 @@
+import SwiftUI
+import AppKit
+
+enum WorkspaceKey {
+    case delete, escape, paste, selectAll, duplicate, space, group, ungroup
+    case zoomIn, zoomOut, actualSize, fit
+    case front, back
+    case arrow(dx: CGFloat, dy: CGFloat)
+}
+
+/// Delivers keyboard, scroll and pinch events to a workspace without taking
+/// them away from text fields or the sidebar.
+struct WorkspaceEvents: NSViewRepresentable {
+    var onKey: (WorkspaceKey) -> Bool = { _ in false }
+    /// delta, location, command key held
+    var onScroll: ((CGSize, CGPoint, Bool) -> Void)?
+    /// magnification delta, location
+    var onMagnify: ((CGFloat, CGPoint) -> Void)?
+
+    func makeNSView(context: Context) -> MonitorView { MonitorView() }
+    func updateNSView(_ view: MonitorView, context: Context) { view.handlers = self }
+    static func dismantleNSView(_ view: MonitorView, coordinator: ()) { view.stop() }
+
+    final class MonitorView: NSView {
+        var handlers: WorkspaceEvents?
+        private var monitor: Any?
+
+        override var isFlipped: Bool { true }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            stop()
+            guard window != nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .scrollWheel, .magnify]) { [weak self] event in
+                guard let self, self.handle(event) else { return event }
+                return nil
+            }
+        }
+
+        func stop() {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+        }
+
+        private func handle(_ event: NSEvent) -> Bool {
+            guard let window, event.window === window, window.attachedSheet == nil, let handlers else { return false }
+            if event.type == .keyDown {
+                let responder = window.firstResponder
+                if responder is NSText || responder is NSTableView || SiteBrowser.hasFocus(responder) { return false }
+                guard let key = Self.key(for: event) else { return false }
+                return handlers.onKey(key)
+            }
+            let point = convert(event.locationInWindow, from: nil)
+            guard bounds.contains(point) else { return false }
+            if event.type == .magnify, let onMagnify = handlers.onMagnify {
+                onMagnify(event.magnification, point)
+                return true
+            }
+            if event.type == .scrollWheel, let onScroll = handlers.onScroll {
+                let step: CGFloat = event.hasPreciseScrollingDeltas ? 1 : 12
+                onScroll(CGSize(width: event.scrollingDeltaX * step, height: event.scrollingDeltaY * step),
+                         point, event.modifierFlags.contains(.command))
+                return true
+            }
+            return false
+        }
+
+        private static func key(for event: NSEvent) -> WorkspaceKey? {
+            let command = event.modifierFlags.contains(.command)
+            let step: CGFloat = event.modifierFlags.contains(.shift) ? 10 : 1
+            switch event.keyCode {
+            case 51, 117: return .delete
+            case 53: return .escape
+            case 49: return .space
+            case 123: return .arrow(dx: -step, dy: 0)
+            case 124: return .arrow(dx: step, dy: 0)
+            case 125: return .arrow(dx: 0, dy: step)
+            case 126: return .arrow(dx: 0, dy: -step)
+            default: break
+            }
+            let character = event.charactersIgnoringModifiers?.lowercased()
+            if command {
+                switch character {
+                case "v": return .paste
+                case "a": return .selectAll
+                case "d": return .duplicate
+                case "g": return event.modifierFlags.contains(.shift) ? .ungroup : .group
+                case "=", "+": return .zoomIn
+                case "-": return .zoomOut
+                case "0": return .actualSize
+                case "1": return .fit
+                default: return nil
+                }
+            }
+            switch character {
+            case "]": return .front
+            case "[": return .back
+            default: return nil
+            }
+        }
+    }
+}
+
+/// Makes the enclosing scroll view use overlay scrollers, which only appear
+/// while scrolling, even when the system is set to always show them.
+struct OverlayScrollers: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { Probe() }
+    func updateNSView(_ view: NSView, context: Context) { (view as? Probe)?.apply() }
+
+    private final class Probe: NSView {
+        override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); apply() }
+        func apply() {
+            DispatchQueue.main.async { [weak self] in
+                guard let scrollView = self?.enclosingScrollView else { return }
+                scrollView.scrollerStyle = .overlay
+                scrollView.autohidesScrollers = true
+            }
+        }
+    }
+}
+
+/// Ends any text editing in the key window.
+@MainActor func endTextEditing() {
+    NSApp.keyWindow?.makeFirstResponder(nil)
+}

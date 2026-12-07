@@ -1,0 +1,11 @@
+# Frames for Windows
+
+An Electron app that looks and works like the Mac app and opens the same files (see `../docs/file-format.md`).
+
+```
+npm install
+npm run dev      # development
+npm test         # model and file-format tests
+npm run dist     # Windows installer in release/ (run on Windows, or by the GitHub workflow)
+```
+Data lives in `%APPDATA%/Frames` (override with `FRAMES_DATA_DIR`).

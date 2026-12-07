@@ -1,0 +1,37 @@
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
+
+const call = (channel: string, ...args: unknown[]) => ipcRenderer.invoke(channel, ...args)
+
+contextBridge.exposeInMainWorld('studio', {
+  platform: process.platform,
+  loadLibrary: () => call('library:load'),
+  saveLibrary: (lib: unknown) => call('library:save', lib),
+  snapshots: () => call('library:snapshots'),
+  storeFile: (path: string) => call('assets:storeFile', path),
+  storeBytes: (bytes: ArrayBuffer, ext: string) => call('assets:storeBytes', bytes, ext),
+  fetchMedia: (urls: string[], arenaToken?: boolean) => call('assets:fetchMedia', urls, arenaToken),
+  pathForFile: (file: File) => webUtils.getPathForFile(file),
+  chooseFiles: (kind: 'media' | 'image' | 'audio' | 'font' | 'project') => call('dialog:files', kind),
+  chooseFolder: () => call('dialog:folder'),
+  saveFile: (name: string, bytes: ArrayBuffer, filters?: { name: string; extensions: string[] }[]) => call('dialog:save', name, bytes, filters),
+  savePdfFromHtml: (name: string, html: string, landscape: boolean) => call('export:pdf', name, html, landscape),
+  scanFonts: (folder: string) => call('fonts:scan', folder),
+  fontFaces: (paths: string[]) => call('fonts:faces', paths),
+  readFont: (path: string) => call('fonts:read', path),
+  backUpProject: (project: unknown, info: unknown, suggestedName: string) => call('project:backUp', project, info, suggestedName),
+  readProjectFile: (path?: string) => call('project:read', path),
+  chooseBackground: () => call('background:choose'),
+  clearBackground: () => call('background:clear'),
+  arena: (path: string, query?: Record<string, string>) => call('arena:get', path, query),
+  arenaToken: () => call('arena:tokenState'),
+  setArenaToken: (token: string | null) => call('arena:setToken', token),
+  videoSavePath: (name: string) => call('video:savePath', name),
+  makeVideo: (target: string, frames: { jpeg: ArrayBuffer; seconds: number }[], soundtrack: string | null, width: number, height: number) => call('video:make', target, frames, soundtrack, width, height),
+  revealInFolder: (path: string) => call('shell:reveal', path),
+  openExternal: (url: string) => call('shell:openExternal', url),
+  webviewPreload: () => call('webview:preload'),
+  onOpenFile: (handler: (path: string) => void) => { ipcRenderer.on('open-file', (_e, p) => handler(p)) },
+  onMenu: (handler: (command: string) => void) => { ipcRenderer.on('menu', (_e, c) => handler(c)) },
+  onFullScreen: (handler: (on: boolean) => void) => { ipcRenderer.on('fullscreen', (_e, on) => handler(on)) },
+  setTitleBarColors: (symbol: string) => call('window:titleColors', symbol),
+})

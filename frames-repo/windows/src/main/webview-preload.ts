@@ -1,0 +1,58 @@
+// Runs inside the websites shown in the browse panel. It reports what is under a drag, and
+// puts a small "+" on pictures so they can be added without dragging.
+import { ipcRenderer } from 'electron'
+
+function nearest(node: Element | null) {
+  const pages = 'a[href*="/block/"], a[href*="/pin/"]'
+  let link: HTMLAnchorElement | null = node?.closest(pages) ?? null
+  let image: HTMLImageElement | null = node instanceof HTMLImageElement ? node : (node?.querySelector('img') ?? null)
+  for (let up: Element | null = node, i = 0; up && i < 7 && !(link && image); up = up.parentElement, i++) {
+    const links = new Set([...up.querySelectorAll<HTMLAnchorElement>(pages)].map(a => a.href)), images = up.querySelectorAll('img')
+    if (!link && links.size === 1) link = up.querySelector<HTMLAnchorElement>(pages)
+    if (!image && images.length === 1) image = images[0]
+    if (links.size > 1 || images.length > 1) break
+  }
+  if (!link) link = node?.closest<HTMLAnchorElement>('a[href]') ?? null
+  return { link: link?.href ?? '', image: image ? image.currentSrc || image.src : '', title: image?.alt ?? '' }
+}
+
+document.addEventListener('dragstart', e => {
+  const t = e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement ?? null
+  if (t) ipcRenderer.sendToHost('frames-drag', nearest(t))
+}, true)
+
+let button: HTMLButtonElement | null = null
+let current: HTMLImageElement | null = null
+function ensureButton() {
+  if (button) return button
+  button = document.createElement('button')
+  button.textContent = '+'
+  button.title = 'Add to the open board'
+  Object.assign(button.style, {
+    position: 'fixed', zIndex: '2147483647', width: '30px', height: '30px', borderRadius: '15px', border: 'none', display: 'none',
+    background: '#000', color: '#fff', font: '600 18px system-ui', cursor: 'pointer', boxShadow: '0 1px 6px rgba(0,0,0,.4)', padding: '0',
+  })
+  button.addEventListener('mousedown', e => e.stopPropagation(), true)
+  button.addEventListener('click', e => {
+    e.preventDefault(); e.stopPropagation()
+    if (current) ipcRenderer.sendToHost('frames-add', nearest(current))
+  }, true)
+  document.documentElement.appendChild(button)
+  return button
+}
+document.addEventListener('mouseover', e => {
+  const img = e.target instanceof HTMLImageElement ? e.target : null
+  if (!img) return
+  const r = img.getBoundingClientRect()
+  if (r.width < 90 || r.height < 90) return
+  current = img
+  const b = ensureButton()
+  b.style.left = `${Math.min(r.right, innerWidth) - 38}px`
+  b.style.top = `${Math.max(r.top, 0) + 8}px`
+  b.style.display = 'block'
+}, true)
+document.addEventListener('mouseout', e => {
+  const to = e.relatedTarget as Node | null
+  if (button && to !== button && (e.target as Node) === current) button.style.display = 'none'
+}, true)
+document.addEventListener('scroll', () => { if (button) button.style.display = 'none' }, true)

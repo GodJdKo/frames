@@ -1,0 +1,659 @@
+{
+  "projects" : [
+    {
+      "id" : "6C5A685E-0BB1-4F10-8C45-7FDEC98CCB4B",
+      "name" : "City at Dusk",
+      "sections" : [
+        {
+          "content" : {
+            "storyboard" : {
+              "_0" : {
+                "aspect" : "widescreen",
+                "frameSize" : "medium",
+                "frames" : [
+                  {
+                    "asset" : {
+                      "fileName" : "DB6E20AF-5363-4773-B052-1BC79ECB97BA.png",
+                      "pixelHeight" : 900,
+                      "pixelWidth" : 1600
+                    },
+                    "id" : "800A818B-AE6D-4CFD-96D3-D69C4D0E0F9F",
+                    "note" : "Wide. Traffic light against night sky.",
+                    "showsWholeImage" : false
+                  },
+                  {
+                    "asset" : {
+                      "fileName" : "21FD61EF-38C1-4682-808C-F67673144BC9.png",
+                      "pixelHeight" : 900,
+                      "pixelWidth" : 1600
+                    },
+                    "id" : "4F32FFF1-3A6D-43BD-BFAC-1D4579E846A3",
+                    "note" : "",
+                    "showsWholeImage" : false
+                  },
+                  {
+                    "asset" : {
+                      "fileName" : "4739C055-4D69-4C1D-B3A5-6A8332496F46.png",
+                      "pixelHeight" : 900,
+                      "pixelWidth" : 1600
+                    },
+                    "id" : "BDF7856A-F597-4FC5-9F98-7708D8D04CF5",
+                    "note" : "",
+                    "showsWholeImage" : false
+                  },
+                  {
+                    "asset" : {
+                      "fileName" : "B5137FB4-29AF-4F99-9EF8-64052213619F.png",
+                      "pixelHeight" : 1600,
+                      "pixelWidth" : 1600
+                    },
+                    "id" : "5EBA78D1-CF7B-4D03-A599-D329151DADFA",
+                    "note" : "",
+                    "showsWholeImage" : false
+                  },
+                  {
+                    "asset" : {
+                      "fileName" : "92BD4D39-2887-4071-BA84-A0F5D3231101.png",
+                      "pixelHeight" : 900,
+                      "pixelWidth" : 1600
+                    },
+                    "id" : "5691D477-A79F-49E7-B8F0-0F79F78BA2E5",
+                    "note" : "",
+                    "showsWholeImage" : false
+                  },
+                  {
+                    "asset" : {
+                      "fileName" : "313EE394-F3B8-4876-8148-BBF0B2D55C46.png",
+                      "pixelHeight" : 900,
+                      "pixelWidth" : 1600
+                    },
+                    "id" : "6E7A32EF-1ADC-4A7C-B335-75B7F2170BD2",
+                    "note" : "",
+                    "showsWholeImage" : false
+                  },
+                  {
+                    "asset" : {
+                      "fileName" : "D57820D9-0471-44F0-B9DF-C9507CE521AD.png",
+                      "pixelHeight" : 900,
+                      "pixelWidth" : 1600
+                    },
+                    "id" : "2972067E-2283-4097-8145-9CB15CB92313",
+                    "note" : "",
+                    "showsWholeImage" : false
+                  }
+                ],
+                "showsNotes" : true
+              }
+            }
+          },
+          "id" : "99F4A6E2-C33A-49BA-B0E6-D04946A53DC4",
+          "name" : "Storyboard"
+        },
+        {
+          "content" : {
+            "moodboard" : {
+              "_0" : {
+                "items" : [
+                  {
+                    "content" : {
+                      "image" : {
+                        "_0" : {
+                          "fileName" : "21FD61EF-38C1-4682-808C-F67673144BC9.png",
+                          "pixelHeight" : 900,
+                          "pixelWidth" : 1600
+                        }
+                      }
+                    },
+                    "frame" : [
+                      [
+                        -400,
+                        -220
+                      ],
+                      [
+                        320,
+                        180
+                      ]
+                    ],
+                    "id" : "1FF9AC4E-D5A6-4A0C-A72E-1B32A4A0508B",
+                    "note" : "Warm greys"
+                  },
+                  {
+                    "content" : {
+                      "image" : {
+                        "_0" : {
+                          "fileName" : "12DFD201-6E4B-44A9-889D-F354B9860904.png",
+                          "pixelHeight" : 1200,
+                          "pixelWidth" : 800
+                        }
+                      }
+                    },
+                    "frame" : [
+                      [
+                        -40,
+                        -120
+                      ],
+                      [
+                        200,
+                        300
+                      ]
+                    ],
+                    "id" : "50178D12-FB41-4570-A605-0D4D65BE75F0",
+                    "note" : ""
+                  },
+                  {
+                    "content" : {
+                      "text" : {
+                        "_0" : "Muted red against paper tones",
+                        "_1" : "large"
+                      }
+                    },
+                    "frame" : [
+                      [
+                        200,
+                        -220
+                      ],
+                      [
+                        250,
+                        94
+                      ]
+                    ],
+                    "id" : "1B0CE68A-CDDA-4F0F-97E6-EBDB680B3E15",
+                    "note" : ""
+                  }
+                ],
+                "viewport" : {
+                  "offset" : [
+                    0,
+                    0
+                  ],
+                  "scale" : 1
+                }
+              }
+            }
+          },
+          "id" : "11327F7A-19D5-432F-9375-1B66219B58C3",
+          "name" : "Colour Palette"
+        }
+      ],
+      "selectedSectionID" : "99F4A6E2-C33A-49BA-B0E6-D04946A53DC4"
+    },
+    {
+      "color" : "#2B6BE4",
+      "id" : "08F05B15-FC7A-43B6-B25F-AF449CB5344D",
+      "name" : "Untitled Project",
+      "sections" : [
+        {
+          "content" : {
+            "moodboard" : {
+              "_0" : {
+                "items" : [
+
+                ],
+                "viewport" : {
+                  "offset" : [
+                    0,
+                    0
+                  ],
+                  "scale" : 1
+                }
+              }
+            }
+          },
+          "id" : "FB77E23A-117D-41B7-B3CB-6AB63A32B7EC",
+          "name" : "Moodboard"
+        },
+        {
+          "content" : {
+            "palette" : {
+              "_0" : {
+                "categories" : [
+                  {
+                    "colors" : [
+                      {
+                        "hex" : "#1F3A5F",
+                        "id" : "BC85A771-8687-401A-B116-4ACC985069A8"
+                      },
+                      {
+                        "hex" : "#C3FF00",
+                        "id" : "00D75A9A-7DD9-4BAB-9234-CB28B6623ABE"
+                      },
+                      {
+                        "hex" : "#E0402F",
+                        "id" : "C4ABFDD8-60FC-4EB6-8D25-1BD653E59982"
+                      },
+                      {
+                        "hex" : "#F5EFE6",
+                        "id" : "6AD705EF-B495-4428-943C-5B5B8F8B1F3D"
+                      },
+                      {
+                        "hex" : "#111111",
+                        "id" : "DD1A655E-A6DF-4187-BDB8-868C76DFD224"
+                      },
+                      {
+                        "hex" : "#00AA88",
+                        "id" : "2DBC18C6-4805-45C1-8444-514E7DD3F4BD"
+                      }
+                    ],
+                    "id" : "A3551161-15A7-4238-8314-66F4E4C2CCE1",
+                    "name" : "Main colours"
+                  },
+                  {
+                    "colors" : [
+
+                    ],
+                    "id" : "392DCAA9-8336-405B-9EF0-27DBD23AB38A",
+                    "name" : "Accents"
+                  },
+                  {
+                    "colors" : [
+                      {
+                        "hex" : "#D9B8A3",
+                        "id" : "B0D25C48-5B94-4AFB-9BBF-5C4EB5681749"
+                      },
+                      {
+                        "hex" : "#8A6F5B",
+                        "id" : "E140C339-7AAB-4034-91B9-D48033A4F5FD"
+                      }
+                    ],
+                    "id" : "D32013F8-03E8-4EFA-9B96-320EE0EA41E1",
+                    "name" : "Undertones"
+                  }
+                ]
+              }
+            }
+          },
+          "id" : "08E19FA2-FA77-4D6C-93E9-1D9397F54619",
+          "name" : "Colour Palette"
+        },
+        {
+          "content" : {
+            "moodboard" : {
+              "_0" : {
+                "items" : [
+                  {
+                    "content" : {
+                      "font" : {
+                        "_0" : {
+                          "family" : ".Al Bayan PUA",
+                          "path" : "\/System\/Library\/Fonts\/Supplemental\/AlBayan.ttc",
+                          "points" : 40,
+                          "postScript" : ".AlBayanPUA-Bold",
+                          "sample" : "The quick brown fox jumps over the lazy dog",
+                          "style" : "Bold"
+                        }
+                      }
+                    },
+                    "frame" : [
+                      [
+                        -300,
+                        -250
+                      ],
+                      [
+                        520,
+                        126
+                      ]
+                    ],
+                    "id" : "B38C7A39-DDB2-4FFC-8E2F-7BC492AEE092",
+                    "note" : ""
+                  },
+                  {
+                    "content" : {
+                      "font" : {
+                        "_0" : {
+                          "family" : ".Al Bayan PUA",
+                          "path" : "\/System\/Library\/Fonts\/Supplemental\/AlBayan.ttc",
+                          "points" : 40,
+                          "postScript" : ".AlBayanPUA",
+                          "sample" : "The quick brown fox jumps over the lazy dog",
+                          "style" : "Plain"
+                        }
+                      }
+                    },
+                    "frame" : [
+                      [
+                        -300,
+                        -100
+                      ],
+                      [
+                        520,
+                        126
+                      ]
+                    ],
+                    "id" : "B81CDA15-32B9-4C14-B0E5-E03F7E2B6897",
+                    "note" : ""
+                  },
+                  {
+                    "content" : {
+                      "font" : {
+                        "_0" : {
+                          "family" : "Al Bayan",
+                          "path" : "\/System\/Library\/Fonts\/Supplemental\/AlBayan.ttc",
+                          "points" : 40,
+                          "postScript" : "AlBayan-Bold",
+                          "sample" : "The quick brown fox jumps over the lazy dog",
+                          "style" : "Bold"
+                        }
+                      }
+                    },
+                    "frame" : [
+                      [
+                        -300,
+                        50
+                      ],
+                      [
+                        520,
+                        126
+                      ]
+                    ],
+                    "id" : "8CDD24C8-BE8B-4DE9-9A84-3BF066B4B33E",
+                    "note" : ""
+                  },
+                  {
+                    "content" : {
+                      "font" : {
+                        "_0" : {
+                          "family" : "Al Bayan",
+                          "path" : "\/System\/Library\/Fonts\/Supplemental\/AlBayan.ttc",
+                          "points" : 40,
+                          "postScript" : "AlBayan",
+                          "sample" : "The quick brown fox jumps over the lazy dog",
+                          "style" : "Plain"
+                        }
+                      }
+                    },
+                    "frame" : [
+                      [
+                        -300,
+                        200
+                      ],
+                      [
+                        520,
+                        126
+                      ]
+                    ],
+                    "id" : "7657BF6B-CA00-4475-8E12-381454C2149A",
+                    "note" : ""
+                  },
+                  {
+                    "content" : {
+                      "font" : {
+                        "_0" : {
+                          "family" : "Noto Sans Caucasian Albanian",
+                          "path" : "\/System\/Library\/Fonts\/Supplemental\/NotoSansCaucasianAlbanian-Regular.ttf",
+                          "points" : 40,
+                          "postScript" : "NotoSansCaucasianAlbanian-Regular",
+                          "sample" : "The quick brown fox jumps over the lazy dog",
+                          "style" : "Regular"
+                        }
+                      }
+                    },
+                    "frame" : [
+                      [
+                        -300,
+                        350
+                      ],
+                      [
+                        520,
+                        126
+                      ]
+                    ],
+                    "id" : "D087BBCE-B568-4190-841D-C2A9BBB10F43",
+                    "note" : ""
+                  },
+                  {
+                    "content" : {
+                      "font" : {
+                        "_0" : {
+                          "family" : "Noto Sans Lepcha",
+                          "path" : "\/System\/Library\/Fonts\/Supplemental\/NotoSansLepcha-Regular.ttf",
+                          "points" : 40,
+                          "postScript" : "NotoSansLepcha-Regular",
+                          "sample" : "The quick brown fox jumps over the lazy dog",
+                          "style" : "Regular"
+                        }
+                      }
+                    },
+                    "frame" : [
+                      [
+                        -300,
+                        500
+                      ],
+                      [
+                        520,
+                        126
+                      ]
+                    ],
+                    "id" : "79BEB047-4F5D-48EB-B082-60DC99ED312F",
+                    "note" : ""
+                  },
+                  {
+                    "content" : {
+                      "font" : {
+                        "_0" : {
+                          "family" : "Noto Sans Mandaic",
+                          "path" : "\/System\/Library\/Fonts\/Supplemental\/NotoSansMandaic-Regular.ttf",
+                          "points" : 40,
+                          "postScript" : "NotoSansMandaic-Regular",
+                          "sample" : "The quick brown fox jumps over the lazy dog",
+                          "style" : "Regular"
+                        }
+                      }
+                    },
+                    "frame" : [
+                      [
+                        -300,
+                        650
+                      ],
+                      [
+                        520,
+                        126
+                      ]
+                    ],
+                    "id" : "D7FFB369-F583-4E70-99FF-8C31E373E8C4",
+                    "note" : ""
+                  },
+                  {
+                    "content" : {
+                      "font" : {
+                        "_0" : {
+                          "family" : "Rockwell",
+                          "path" : "\/System\/Library\/Fonts\/Supplemental\/Rockwell.ttc",
+                          "points" : 40,
+                          "postScript" : "Rockwell-Bold",
+                          "sample" : "The quick brown fox jumps over the lazy dog",
+                          "style" : "Bold"
+                        }
+                      }
+                    },
+                    "frame" : [
+                      [
+                        -300,
+                        950
+                      ],
+                      [
+                        520,
+                        126
+                      ]
+                    ],
+                    "id" : "211406D9-E567-48B9-A106-4F5930C8EE46",
+                    "note" : ""
+                  },
+                  {
+                    "content" : {
+                      "font" : {
+                        "_0" : {
+                          "family" : "Rockwell",
+                          "path" : "\/System\/Library\/Fonts\/Supplemental\/Rockwell.ttc",
+                          "points" : 40,
+                          "postScript" : "Rockwell-BoldItalic",
+                          "sample" : "The quick brown fox jumps over the lazy dog",
+                          "style" : "Bold Italic"
+                        }
+                      }
+                    },
+                    "frame" : [
+                      [
+                        -300,
+                        1100
+                      ],
+                      [
+                        520,
+                        126
+                      ]
+                    ],
+                    "id" : "976F9E59-625B-41F0-9E14-F34F124D599E",
+                    "note" : ""
+                  },
+                  {
+                    "content" : {
+                      "font" : {
+                        "_0" : {
+                          "family" : "Rockwell",
+                          "path" : "\/System\/Library\/Fonts\/Supplemental\/Rockwell.ttc",
+                          "points" : 40,
+                          "postScript" : "Rockwell-Italic",
+                          "sample" : "The quick brown fox jumps over the lazy dog",
+                          "style" : "Italic"
+                        }
+                      }
+                    },
+                    "frame" : [
+                      [
+                        -300,
+                        1250
+                      ],
+                      [
+                        520,
+                        126
+                      ]
+                    ],
+                    "id" : "5D642AD7-646D-405D-B97D-6CC903120E1E",
+                    "note" : ""
+                  },
+                  {
+                    "content" : {
+                      "font" : {
+                        "_0" : {
+                          "family" : "Rockwell",
+                          "path" : "\/System\/Library\/Fonts\/Supplemental\/Rockwell.ttc",
+                          "points" : 40,
+                          "postScript" : "Rockwell-Regular",
+                          "sample" : "The quick brown fox jumps over the lazy dog",
+                          "style" : "Regular"
+                        }
+                      }
+                    },
+                    "frame" : [
+                      [
+                        -300,
+                        800
+                      ],
+                      [
+                        520,
+                        126
+                      ]
+                    ],
+                    "id" : "62A90279-1F6B-417E-9511-7656BFFE8F3B",
+                    "note" : ""
+                  },
+                  {
+                    "content" : {
+                      "font" : {
+                        "_0" : {
+                          "family" : "Trebuchet MS",
+                          "path" : "\/System\/Library\/Fonts\/Supplemental\/Trebuchet MS Italic.ttf",
+                          "points" : 40,
+                          "postScript" : "TrebuchetMS-Italic",
+                          "sample" : "The quick brown fox jumps over the lazy dog",
+                          "style" : "Italic"
+                        }
+                      }
+                    },
+                    "frame" : [
+                      [
+                        -300,
+                        1400
+                      ],
+                      [
+                        520,
+                        126
+                      ]
+                    ],
+                    "id" : "47C56DCC-5F12-4301-93D1-C0A7EE271EE4",
+                    "note" : ""
+                  },
+                  {
+                    "content" : {
+                      "font" : {
+                        "_0" : {
+                          "family" : "Webdings",
+                          "path" : "\/System\/Library\/Fonts\/Supplemental\/Webdings.ttf",
+                          "points" : 40,
+                          "postScript" : "Webdings",
+                          "sample" : "The quick brown fox jumps over the lazy dog",
+                          "style" : "Regular"
+                        }
+                      }
+                    },
+                    "frame" : [
+                      [
+                        -300,
+                        1550
+                      ],
+                      [
+                        520,
+                        126
+                      ]
+                    ],
+                    "id" : "99660CCA-0C7C-406F-9A2A-26960AB92A3B",
+                    "note" : ""
+                  },
+                  {
+                    "content" : {
+                      "font" : {
+                        "_0" : {
+                          "family" : "Zapfino",
+                          "path" : "\/System\/Library\/Fonts\/Supplemental\/Zapfino.ttf",
+                          "points" : 40,
+                          "postScript" : "Zapfino",
+                          "sample" : "The quick brown fox jumps over the lazy dog",
+                          "style" : "Regular"
+                        }
+                      }
+                    },
+                    "frame" : [
+                      [
+                        -300,
+                        1700
+                      ],
+                      [
+                        520,
+                        126
+                      ]
+                    ],
+                    "id" : "198025C5-8B04-47DE-95CC-68025FD315CA",
+                    "note" : ""
+                  }
+                ],
+                "lineMode" : true,
+                "purpose" : "typography",
+                "viewport" : {
+                  "offset" : [
+                    0,
+                    0
+                  ],
+                  "scale" : 1
+                }
+              }
+            }
+          },
+          "id" : "9116D75F-F6B9-497D-B41D-245AAD4B3C7B",
+          "name" : "Typography"
+        }
+      ],
+      "selectedSectionID" : "FB77E23A-117D-41B7-B3CB-6AB63A32B7EC"
+    }
+  ],
+  "selectedProjectID" : "08F05B15-FC7A-43B6-B25F-AF449CB5344D",
+  "version" : 1
+}
