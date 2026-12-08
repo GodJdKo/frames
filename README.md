@@ -93,7 +93,11 @@ Everything stays on your computer: `~/Library/Application Support/Frames` on Mac
 
 ## Licence
 
-Frames is open source under the [MIT licence](LICENSE): you can use, change and share the code, as long as you keep the copyright and licence notice. Third-party software keeps its own licence.
+Frames is released under a [modified Anti-Capitalist Software License (v 1.4)](LICENSE): **nobody may sell it, including its author**. It is source-available, not open source in the official sense, because not everyone may use it.
+
+In short, it is for individuals working for themselves, non-profits, educational institutions and organisations owned equally by their workers, and not for law enforcement or the military. The [licence text](LICENSE) is what counts.
+
+Copies already received under the MIT licence stay under MIT, and third-party software keeps its own licence.
 
 ## Third-party software
 

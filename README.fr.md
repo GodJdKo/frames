@@ -93,7 +93,11 @@ Tout reste sur votre ordinateur : `~/Library/Application Support/Frames` sur Mac
 
 ## Licence
 
-Frames est un logiciel libre sous [licence MIT](LICENSE) (texte en anglais) : vous pouvez utiliser, modifier et partager le code, à condition de conserver la mention de droit d’auteur et la licence. Les logiciels tiers conservent leur propre licence.
+Frames est publié sous une [version modifiée de l’Anti-Capitalist Software License (v 1.4)](LICENSE) (texte en anglais) : **personne ne peut le vendre, pas même son auteur**. Son code est disponible, mais ce n’est pas un logiciel libre au sens officiel, car tout le monde n’a pas le droit de l’utiliser.
+
+En résumé, il s’adresse aux personnes qui travaillent pour leur propre compte, aux organismes à but non lucratif, aux établissements d’enseignement et aux organisations détenues à parts égales par leurs travailleurs, et pas aux forces de l’ordre ni à l’armée. Seul le [texte de la licence](LICENSE) fait foi.
+
+Les copies déjà reçues sous licence MIT restent sous MIT, et les logiciels tiers conservent leur propre licence.
 
 ## Logiciels tiers
 
