@@ -89,7 +89,11 @@ Tout reste sur votre ordinateur : `~/Library/Application Support/Frames` sur Mac
 
 - `mac/` : application SwiftUI. `./scripts/install.sh` ([notes](mac/README.md))
 - `windows/` : application Electron. `npm install`, puis `npm run dev` ([notes](windows/README.md))
-- Chaque envoi sur le dépôt compile les deux applications. Envoyer une étiquette telle que `v1.0.1` les publie sur la [page des versions](https://github.com/fuckofflee/frames/releases).
+- Un envoi sur le dépôt compile les deux applications, sauf s’il ne modifie que la documentation, les captures d’écran ou la licence. Envoyer une étiquette telle que `v1.0.1` les publie sur la [page des versions](https://github.com/fuckofflee/frames/releases).
+
+## Licence
+
+Frames est un logiciel libre sous [licence MIT](LICENSE) (texte en anglais) : vous pouvez utiliser, modifier et partager le code, à condition de conserver la mention de droit d’auteur et la licence. Les logiciels tiers conservent leur propre licence.
 
 ## Logiciels tiers
 

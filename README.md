@@ -89,7 +89,11 @@ Everything stays on your computer: `~/Library/Application Support/Frames` on Mac
 
 - `mac/`: SwiftUI app. `./scripts/install.sh` ([notes](mac/README.md))
 - `windows/`: Electron app. `npm install`, then `npm run dev` ([notes](windows/README.md))
-- Every push builds both apps. Pushing a tag such as `v1.0.1` publishes them on the [Releases page](https://github.com/fuckofflee/frames/releases).
+- A push builds both apps, unless it only changes documentation, screenshots or the licence. Pushing a tag such as `v1.0.1` publishes them on the [Releases page](https://github.com/fuckofflee/frames/releases).
+
+## Licence
+
+Frames is open source under the [MIT licence](LICENSE): you can use, change and share the code, as long as you keep the copyright and licence notice. Third-party software keeps its own licence.
 
 ## Third-party software
 
