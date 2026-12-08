@@ -1,5 +1,7 @@
 # Frames
 
+**English** · [Français](README.fr.md)
+
 A calm, minimal workspace for the visual side of a project: **moodboards, storyboards, colour palettes and typography** in one place. For Mac and Windows.
 
 ## Download
@@ -15,6 +17,11 @@ The apps are not signed with a paid developer certificate, so your computer asks
 - **Windows:** run the installer. If "Windows protected your PC" appears, choose **More info**, then **Run anyway**.
 
 ## What it looks like
+
+### Browse without leaving your board
+Look through Are.na, Pinterest or any website right inside Frames. Drag a picture onto your board, or press the **+** that appears on it. No downloads folder to sort through.
+
+![The built-in browser open beside a moodboard, showing Japanese prints with an add button on one of them](docs/images/browse.png)
 
 ### Moodboard
 Drop or paste images and videos, move them freely, add text, notes, colour chips and sketches.
@@ -38,7 +45,7 @@ Compare fonts side by side with your own sample text.
 
 <sub>Screenshots are from the Windows app. The Mac app has the same layout.</sub>
 
-<sub>Artworks in the screenshots are public domain (CC0), from the [Cleveland Museum of Art](https://www.clevelandart.org/open-access): [Wearing Blanket](https://clevelandart.org/art/1921.560); [Charles Sheeler, Church Street El](https://clevelandart.org/art/1977.43); [Tōshūsai Sharaku, actor Ichikawa Ebizō IV](https://clevelandart.org/art/1930.205); [Odilon Redon, Vase of Flowers](https://clevelandart.org/art/1958.46); [Theo van Rysselberghe, Poster for the Lembrée Gallery](https://clevelandart.org/art/1968.257); [Piet Mondrian, Composition with Red, Yellow, and Blue](https://clevelandart.org/art/1967.215); [Henri de Toulouse-Lautrec, May Milton](https://clevelandart.org/art/1952.10); [Fourth-Phase Chief Blanket Style Rug](https://clevelandart.org/art/1937.903); [Pim van Os, Geometric Abstraction](https://clevelandart.org/art/1993.143); [Louis Comfort Tiffany, Vase](https://clevelandart.org/art/1997.304); [Utagawa Hiroshige, Evening Snow at Kambara](https://clevelandart.org/art/1985.317); [Tunic Fragments with Bird-Headed Creature](https://clevelandart.org/art/2005.53); [Georgia O'Keeffe, Morning Glory with Black](https://clevelandart.org/art/1958.42); [Paul Gustav Fischer, poster for an exhibition of posters](https://clevelandart.org/art/2009.581); [Jaromír Funke, Composition](https://clevelandart.org/art/1986.38); [Raymond Jonson, Rock at Sea](https://clevelandart.org/art/2009.269).</sub>
+<sub>Artworks in the screenshots are public domain (CC0), from the [Cleveland Museum of Art](https://www.clevelandart.org/open-access): [Wearing Blanket](https://clevelandart.org/art/1921.560); [Charles Sheeler, Church Street El](https://clevelandart.org/art/1977.43); [Tōshūsai Sharaku, actor Ichikawa Ebizō IV](https://clevelandart.org/art/1930.205); [Odilon Redon, Vase of Flowers](https://clevelandart.org/art/1958.46); [Theo van Rysselberghe, Poster for the Lembrée Gallery](https://clevelandart.org/art/1968.257); [Piet Mondrian, Composition with Red, Yellow, and Blue](https://clevelandart.org/art/1967.215); [Henri de Toulouse-Lautrec, May Milton](https://clevelandart.org/art/1952.10); [Fourth-Phase Chief Blanket Style Rug](https://clevelandart.org/art/1937.903); [Pim van Os, Geometric Abstraction](https://clevelandart.org/art/1993.143); [Louis Comfort Tiffany, Vase](https://clevelandart.org/art/1997.304); [Utagawa Hiroshige, Evening Snow at Kambara](https://clevelandart.org/art/1985.317); [Tunic Fragments with Bird-Headed Creature](https://clevelandart.org/art/2005.53); [Georgia O'Keeffe, Morning Glory with Black](https://clevelandart.org/art/1958.42); [Paul Gustav Fischer, poster for an exhibition of posters](https://clevelandart.org/art/2009.581); [Jaromír Funke, Composition](https://clevelandart.org/art/1986.38); [Raymond Jonson, Rock at Sea](https://clevelandart.org/art/2009.269). The prints in the browser are by Utagawa Hiroshige, shown on the Cleveland Museum of Art website.</sub>
 
 ## Getting started
 
