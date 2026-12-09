@@ -109,10 +109,11 @@ struct ShotSheet: View {
     }
 }
 
-/// Dominant colours of an image.
+/// Main colours of an image, or of the frame a playing video shows, within its crop.
 struct PaletteSheet: View {
     @Environment(LibraryStore.self) private var store
     let asset: AssetRef
+    var crop: CGRect?
     let add: ([String]) -> Void
     @State private var colors: [HexColor] = []
     @State private var copied: String?
@@ -140,9 +141,11 @@ struct PaletteSheet: View {
             }
         }
         .task {
-            let (cache, asset) = (store.thumbnails, asset)
+            let (cache, asset, crop) = (store.thumbnails, asset, crop)
+            let shown = await NowShowing.frame(of: asset.fileName)
             colors = await Task.detached {
-                cache.image(asset, bucket: 320).map { PaletteExtractor.colors(in: $0) } ?? []
+                let image = shown ?? cache.image(asset, bucket: 640)
+                return image.map { PaletteExtractor.colors(in: $0, crop: crop) } ?? []
             }.value
         }
     }

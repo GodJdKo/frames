@@ -70,8 +70,20 @@ private struct Cropped<Content: View>: View {
     func pause()
     func setSpeed(_ speed: Float, playing: Bool)
     func seek(to fraction: Double)
+    /// The frame being shown now.
+    func currentFrame() async -> CGImage?
     /// The picture, laid over the poster. It lets clicks through to what is underneath.
     func surface(fill: Bool) -> AnyView
+}
+
+/// The frame each playing video tile is showing, by file name, so that
+/// colours can be taken from what is on screen rather than the poster.
+@MainActor
+enum NowShowing {
+    private static var frames: [String: () async -> CGImage?] = [:]
+
+    static func set(_ fileName: String, _ frame: (() async -> CGImage?)?) { frames[fileName] = frame }
+    static func frame(of fileName: String) async -> CGImage? { await frames[fileName]?() }
 }
 
 /// A poster frame with a play button. While playing, hovering shows the speed,
@@ -141,6 +153,7 @@ private struct VideoTile: View {
             playback?.pause()
             playback = nil
             playing = false
+            NowShowing.set(asset.fileName, nil)
         }
     }
 
@@ -177,6 +190,7 @@ private struct VideoTile: View {
             made.onProgress = { progress = $0 }
             made.onFinish = { playing = false }
             made.onUnavailable = { playing = false; unavailable?() }
+            NowShowing.set(asset.fileName) { [weak made] in await made?.currentFrame() }
             playback = made
         }
         playing.toggle()
@@ -309,6 +323,15 @@ private final class LoopingPlayback {
     }
 
     func pause() { player.pause() }
+
+    func currentFrame() async -> CGImage? {
+        guard let asset = player.currentItem?.asset else { return nil }
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.appliesPreferredTrackTransform = true
+        generator.requestedTimeToleranceBefore = .zero
+        generator.requestedTimeToleranceAfter = .zero
+        return try? await generator.image(at: player.currentTime()).image
+    }
 
     func surface(fill: Bool) -> AnyView { AnyView(PlayerSurface(player: player, fill: fill).allowsHitTesting(false)) }
 

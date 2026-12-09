@@ -1,5 +1,6 @@
 import SwiftUI
 import WebKit
+import ImageIO
 
 /// Plays a YouTube video inside a tile through YouTube's own embedded player,
 /// with the tile's controls in place of YouTube's. Nothing is downloaded.
@@ -61,6 +62,30 @@ import WebKit
         guard duration > 0 else { return }
         command("v.currentTime = \(fraction * duration)")
         onProgress?(fraction)
+    }
+
+    /// The frame on screen, read from the page's video. WebKit can hand over
+    /// black until it has decoded a frame for drawing, so it asks again for a moment.
+    func currentFrame() async -> CGImage? {
+        let script = """
+        const v = document.querySelector('video');
+        if (!v || !v.videoWidth) return null;
+        const canvas = document.createElement('canvas');
+        canvas.width = v.videoWidth; canvas.height = v.videoHeight;
+        const context = canvas.getContext('2d', { willReadFrequently: true });
+        for (let attempt = 0; attempt < 12; attempt++) {
+          context.drawImage(v, 0, 0, canvas.width, canvas.height);
+          const d = context.getImageData(0, 0, canvas.width, canvas.height).data;
+          for (let i = 0; i < d.length; i += 4 * 997) if (d[i] > 16 || d[i + 1] > 16 || d[i + 2] > 16) return canvas.toDataURL('image/jpeg', 0.9);
+          await new Promise(done => setTimeout(done, 120));
+        }
+        return null;
+        """
+        guard let text = try? await webView.callAsyncJavaScript(script, contentWorld: .page) as? String,
+              let comma = text.firstIndex(of: ","),
+              let data = Data(base64Encoded: String(text[text.index(after: comma)...])),
+              let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, nil)
     }
 
     func surface(fill: Bool) -> AnyView { AnyView(Surface(webView: webView).allowsHitTesting(false)) }

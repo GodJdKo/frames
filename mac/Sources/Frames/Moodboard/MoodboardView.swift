@@ -664,7 +664,7 @@ struct MoodboardView: View {
         switch sheet {
         case .info(let asset): InfoSheet(asset: asset)
         case .palette(let asset, let id):
-            PaletteSheet(asset: asset) { colors in
+            PaletteSheet(asset: asset, crop: board.items.first { $0.id == id }?.crop) { colors in
                 // Chips beside the picture show where they came from; the palette keeps them.
                 let below = board.items.first { $0.id == id }?.visibleBounds
                 let point = below.map { CGPoint(x: $0.midX, y: $0.maxY + 80) } ?? viewport.toCanvas(center)
