@@ -74,6 +74,15 @@ public struct LibraryRepository {
         snapshots().reduce(into: []) { $0.formUnion(read($1)?.referencedAssetNames ?? []) }
     }
 
+    /// Points the automatic backups at converted files.
+    func renameAssetsInSnapshots(_ renamed: [String: String]) {
+        for url in snapshots() {
+            guard let old = read(url), let new = Library.renamingAssets(in: old, renamed), new != old,
+                  let data = try? JSONEncoder().encode(new) else { continue }
+            try? data.write(to: url, options: .atomic)
+        }
+    }
+
     public func save(_ library: Library) throws {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         snapshot()
@@ -85,17 +94,24 @@ public struct LibraryRepository {
 
 public enum AssetError: Error { case notAnImage, unplayableVideo, unplayableAudio }
 
-/// Owns the copies of imported images. Originals are stored untouched.
+/// Owns the copies of imported images. Originals are stored untouched, unless
+/// `compressesImages` says to convert them to JPEG XL.
 public struct AssetStore: Sendable {
     public let directory: URL
+    /// Asked at each import, so a change in Settings applies at once.
+    public let compressesImages: @Sendable () -> Bool
 
-    public init(root: URL) {
+    public init(root: URL, compressesImages: @escaping @Sendable () -> Bool = { false }) {
         directory = root.appendingPathComponent("Assets", isDirectory: true)
+        self.compressesImages = compressesImages
     }
 
     public func url(for asset: AssetRef) -> URL { directory.appendingPathComponent(asset.fileName) }
 
     public func importImage(at source: URL) throws -> AssetRef {
+        if compressesImages() {
+            return try importImage(data: Data(contentsOf: source))
+        }
         guard let image = CGImageSourceCreateWithURL(source as CFURL, nil) else { throw AssetError.notAnImage }
         let ref = try describe(image)
         try prepareDirectory()
@@ -103,7 +119,8 @@ public struct AssetStore: Sendable {
         return ref
     }
 
-    public func importImage(data: Data) throws -> AssetRef {
+    public func importImage(data original: Data) throws -> AssetRef {
+        let data = compressesImages() ? ImageCompressor.compress(original) ?? original : original
         guard let image = CGImageSourceCreateWithData(data as CFData, nil) else { throw AssetError.notAnImage }
         let ref = try describe(image)
         try prepareDirectory()
@@ -163,6 +180,20 @@ public struct AssetStore: Sendable {
         return try importImage(data: data as Data)
     }
 
+    /// Converts a stored picture to JPEG XL beside the original, which is kept.
+    /// Returns the new file name and the bytes saved, or nil when it is left as is.
+    public func compressStoredImage(named name: String) -> (name: String, saved: Int)? {
+        let file = directory.appendingPathComponent(name)
+        guard UTType(filenameExtension: file.pathExtension)?.conforms(to: .image) == true,
+              let data = try? Data(contentsOf: file),
+              let small = ImageCompressor.compress(data) else { return nil }
+        let newName = file.deletingPathExtension().lastPathComponent + "." + ImageCompressor.fileExtension
+        guard newName != name,
+              (try? small.write(to: directory.appendingPathComponent(newName), options: .atomic)) != nil
+        else { return nil }
+        return (newName, data.count - small.count)
+    }
+
     /// Deletes files that no project refers to.
     public func prune(keeping names: Set<String>) {
         let files = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
@@ -188,7 +219,7 @@ public struct AssetStore: Sendable {
         if let orientation = props[kCGImagePropertyOrientation] as? Int, orientation >= 5 {
             swap(&width, &height)
         }
-        let ext = utType.preferredFilenameExtension ?? "img"
+        let ext = type == ImageCompressor.jxlIdentifier ? ImageCompressor.fileExtension : utType.preferredFilenameExtension ?? "img"
         return AssetRef(fileName: "\(UUID().uuidString).\(ext)", pixelWidth: width, pixelHeight: height)
     }
 }

@@ -645,4 +645,16 @@ public struct Library: Codable, Equatable, Sendable {
     public var referencedAssetNames: Set<String> {
         Set((projects + (templates ?? []).map(\.project)).flatMap { $0.sections.flatMap(\.fileNames) })
     }
+
+    /// A copy whose references to the files in `renamed` point at their new names,
+    /// wherever they appear (frames, canvas items, templates, file info).
+    /// File names are unique UUIDs, so replacing the quoted name is exact.
+    static func renamingAssets(in library: Library, _ renamed: [String: String]) -> Library? {
+        guard let data = try? JSONEncoder().encode(library),
+              var text = String(data: data, encoding: .utf8) else { return nil }
+        for (old, new) in renamed {
+            text = text.replacingOccurrences(of: "\"\(old)\"", with: "\"\(new)\"")
+        }
+        return try? JSONDecoder().decode(Library.self, from: Data(text.utf8))
+    }
 }

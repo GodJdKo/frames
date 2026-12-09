@@ -38,9 +38,10 @@ public final class LibraryStore {
     @ObservationIgnored private var isDirty = false
     private let historyLimit = 100
 
-    public init(root: URL = LibraryRepository.defaultRoot) {
+    public init(root: URL = LibraryRepository.defaultRoot,
+                compressesImages: @escaping @Sendable () -> Bool = { false }) {
         repository = LibraryRepository(root: root)
-        assets = AssetStore(root: root)
+        assets = AssetStore(root: root, compressesImages: compressesImages)
         thumbnails = ThumbnailCache(store: assets)
         let result = repository.load()
         library = result.library
@@ -185,6 +186,34 @@ public final class LibraryStore {
                 library.setInfo(info, for: name)
             }
         }
+    }
+
+    // MARK: Compression
+
+    /// Converts every stored picture to JPEG XL, including those that only the
+    /// automatic backups still use, then deletes the originals. Clears undo
+    /// history, which refers to the old files. Returns the bytes saved.
+    public func compressLibrary() async -> Int {
+        flush()
+        let names = library.referencedAssetNames.union(repository.snapshotAssetNames)
+        let assets = self.assets
+        let results = await Task.detached(priority: .utility) {
+            names.sorted().compactMap { name in assets.compressStoredImage(named: name).map { (name, $0) } }
+        }.value
+        guard !results.isEmpty else { return 0 }
+        let renamed = Dictionary(uniqueKeysWithValues: results.map { ($0.0, $0.1.name) })
+        guard let next = Library.renamingAssets(in: library, renamed) else { return 0 }
+        library = next
+        undoStack.removeAll()
+        redoStack.removeAll()
+        coalescingKey = nil
+        isDirty = true
+        flush()
+        // Keep the originals unless the library now points at the new files on disk.
+        guard !isDirty else { return 0 }
+        repository.renameAssetsInSnapshots(renamed)
+        assets.prune(keeping: library.referencedAssetNames.union(repository.snapshotAssetNames))
+        return results.reduce(0) { $0 + $1.1.saved }
     }
 
     // MARK: Saving

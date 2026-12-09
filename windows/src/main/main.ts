@@ -30,7 +30,7 @@ const libraryFile = () => join(dir(), 'library.json')
 const snapshotsDir = () => join(dir(), 'Backups')
 
 const mediaTypes: Record<string, string> = {
-  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', avif: 'image/avif',
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', avif: 'image/avif', jxl: 'image/jxl',
   svg: 'image/svg+xml', tif: 'image/tiff', tiff: 'image/tiff', heic: 'image/heic', mp4: 'video/mp4', m4v: 'video/x-m4v', mov: 'video/quicktime',
   webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', aif: 'audio/aiff', aiff: 'audio/aiff', ogg: 'audio/ogg', flac: 'audio/flac',
 }
@@ -142,8 +142,8 @@ ipcMain.handle('assets:fetchMedia', async (_e, urls: string[]) => {
 // MARK: Dialogs and exports
 
 const filters: Record<string, Electron.FileFilter[]> = {
-  media: [{ name: 'Images and videos', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'avif', 'tif', 'tiff', 'heic', 'mp4', 'm4v', 'mov', 'webm'] }],
-  image: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'avif', 'tif', 'tiff', 'heic'] }],
+  media: [{ name: 'Images and videos', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'avif', 'jxl', 'tif', 'tiff', 'heic', 'mp4', 'm4v', 'mov', 'webm'] }],
+  image: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'avif', 'jxl', 'tif', 'tiff', 'heic'] }],
   audio: [{ name: 'Audio', extensions: ['mp3', 'm4a', 'wav', 'aif', 'aiff', 'ogg', 'flac'] }],
   font: [{ name: 'Fonts', extensions: ['ttf', 'otf', 'ttc', 'otc'] }],
   project: [{ name: 'Frames project', extensions: ['framesproject'] }],
