@@ -24,8 +24,8 @@ Add images or videos|Ajouter des images ou des vidéos|Añadir imágenes o víde
 Add installed fonts|Ajouter des polices installées|Añadir fuentes instaladas|Installierte Schriften hinzufügen|Aggiungi font installati
 Add text|Ajouter du texte|Añadir texto|Text hinzufügen|Aggiungi testo
 Add this block to {0}|Ajouter ce bloc à {0}|Añadir este bloque a {0}|Diesen Block zu {0} hinzufügen|Aggiungi questo blocco a {0}
-Add this frame to {0}|Ajouter cette image à {0}|Añadir este fotograma a {0}|Dieses Standbild zu {0} hinzufügen|Aggiungi questo fotogramma a {0}
 Add this pin to {0}|Ajouter cette épingle à {0}|Añadir este pin a {0}|Diesen Pin zu {0} hinzufügen|Aggiungi questo pin a {0}
+Add this video to {0}|Ajouter cette vidéo à {0}|Añadir este vídeo a {0}|Dieses Video zu {0} hinzufügen|Aggiungi questo video a {0}
 Add to Palette|Ajouter à la palette|Añadir a la paleta|Zur Palette hinzufügen|Aggiungi alla palette
 Add to favourites|Ajouter aux favoris|Añadir a favoritos|Zu Favoriten hinzufügen|Aggiungi ai preferiti
 Add to {0}|Ajouter à {0}|Añadir a {0}|Zu {0} hinzufügen|Aggiungi a {0}
@@ -34,7 +34,6 @@ Added to {0}|Ajouté à {0}|Añadido a {0}|Zu {0} hinzugefügt|Aggiunto a {0}
 Adding…|Ajout…|Añadiendo…|Wird hinzugefügt…|Aggiunta in corso…
 Address|Adresse|Dirección|Adresse|Indirizzo
 Adds the picture the video is showing now, at the video's own size|Ajoute l’image affichée par la vidéo en ce moment, à la taille de la vidéo|Añade la imagen que muestra el vídeo ahora, al tamaño del vídeo|Fügt das Bild hinzu, das das Video gerade zeigt, in der Größe des Videos|Aggiunge l’immagine che il video mostra ora, alle dimensioni del video
-Adds the video's thumbnail|Ajoute la miniature de la vidéo|Añade la miniatura del vídeo|Fügt das Vorschaubild des Videos hinzu|Aggiunge la miniatura del video
 Align Bottom|Aligner en bas|Alinear abajo|Unten ausrichten|Allinea in basso
 Align Centres|Centrer horizontalement|Alinear centros|Zentriert ausrichten|Allinea al centro
 Align Left|Aligner à gauche|Alinear a la izquierda|Links ausrichten|Allinea a sinistra
@@ -312,6 +311,7 @@ Sketch on the board|Dessiner sur le tableau|Dibujar en el tablero|Auf dem Board 
 Small|Petit|Pequeño|Klein|Piccolo
 Speed: 1×, 2× or 0.5×|Vitesse : 1×, 2× ou 0,5×|Velocidad: 1×, 2× o 0,5×|Geschwindigkeit: 1×, 2× oder 0,5×|Velocità: 1×, 2× o 0,5×
 Start a Scene Here|Commencer une scène ici|Empezar una escena aquí|Hier eine Szene beginnen|Inizia una scena qui
+Still frame|Image fixe|Fotograma|Standbild|Fotogramma
 Storyboard|Storyboard|Storyboard|Storyboard|Storyboard
 Storyboard PDF…|Storyboard en PDF…|Storyboard en PDF…|Storyboard als PDF…|Storyboard PDF…
 Straighten|Redresser|Enderezar|Gerade ausrichten|Raddrizza
@@ -338,14 +338,14 @@ The folder has {0} fonts. The first 200 were added.|Le dossier contient {0} poli
 The soundtrack file name is not valid.|Le nom du fichier de la bande-son n’est pas valide.|El nombre del archivo de la banda sonora no es válido.|Der Dateiname der Tonspur ist ungültig.|Il nome del file della colonna sonora non è valido.
 The video could not be made.\n{0}|La vidéo n’a pas pu être créée.\n{0}|No se pudo crear el vídeo.\n{0}|Das Video konnte nicht erstellt werden.\n{0}|Impossibile creare il video.\n{0}
 The video encoder could not start: {0}|L’encodeur vidéo n’a pas pu démarrer : {0}|No se pudo iniciar el codificador de vídeo: {0}|Der Videoencoder konnte nicht starten: {0}|Impossibile avviare il codificatore video: {0}
+The video plays on the board, from where it is now. Only its address and thumbnail are stored.|La vidéo se lit sur la planche, à partir d’où elle en est. Seuls son adresse et sa miniature sont enregistrées.|El vídeo se reproduce en el tablero, desde donde está ahora. Solo se guardan su dirección y su miniatura.|Das Video läuft auf der Tafel ab der aktuellen Stelle. Gespeichert werden nur Adresse und Vorschaubild.|Il video si riproduce sulla bacheca, dal punto in cui è ora. Vengono salvati solo l’indirizzo e la miniatura.
 Theme|Thème|Tema|Erscheinungsbild|Tema
 There are no frames to export.|Aucune vignette à exporter.|No hay fotogramas que exportar.|Es gibt keine Bilder zum Exportieren.|Non ci sono riquadri da esportare.
 Thickness|Épaisseur|Grosor|Strichstärke|Spessore
 This computer can’t keep the token safely.|Cet ordinateur ne peut pas conserver le jeton de façon sûre.|Este equipo no puede guardar el token de forma segura.|Dieser Computer kann das Token nicht sicher speichern.|Questo computer non può conservare il token in modo sicuro.
 This file’s colours couldn’t be read.|Les couleurs de ce fichier n’ont pas pu être lues.|No se pudieron leer los colores de este archivo.|Die Farben dieser Datei konnten nicht gelesen werden.|Impossibile leggere i colori di questo file.
-This frame couldn't be captured. Pause the video and try again, or add the thumbnail.|Cette image n’a pas pu être capturée. Mettez la vidéo en pause et réessayez, ou ajoutez la miniature.|No se pudo capturar este fotograma. Pausa el vídeo y vuelve a intentarlo, o añade la miniatura.|Dieses Standbild konnte nicht aufgenommen werden. Halte das Video an und versuche es erneut, oder füge das Vorschaubild hinzu.|Impossibile catturare questo fotogramma. Metti in pausa il video e riprova, oppure aggiungi la miniatura.
+This frame couldn't be captured. Pause the video and try again.|Cette image n’a pas pu être capturée. Mettez la vidéo en pause et réessayez.|No se pudo capturar este fotograma. Pausa el vídeo y vuelve a intentarlo.|Dieses Standbild konnte nicht aufgenommen werden. Halte das Video an und versuche es erneut.|Impossibile catturare questo fotogramma. Metti in pausa il video e riprova.
 Those files couldn’t be read as fonts.|Ces fichiers n’ont pas pu être lus comme des polices.|Esos archivos no se pudieron leer como fuentes.|Diese Dateien konnten nicht als Schriften gelesen werden.|Impossibile leggere quei file come font.
-Thumbnail|Miniature|Miniatura|Vorschaubild|Miniatura
 Tidy Up|Ranger|Ordenar|Aufräumen|Riordina
 Tidy up (selection, or everything)|Ranger (la sélection, ou tout)|Ordenar (la selección o todo)|Aufräumen (Auswahl oder alles)|Riordina (selezione o tutto)
 Try Again|Réessayer|Reintentar|Erneut versuchen|Riprova

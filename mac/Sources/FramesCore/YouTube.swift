@@ -43,6 +43,25 @@ public enum YouTube {
         return parts.url!
     }
 
+    /// Where an address asks the video to start, from "t=83", "t=83s" or "t=1m23s".
+    public static func startSeconds(in url: URL) -> Int {
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        guard let text = items.first(where: { $0.name == "t" || $0.name == "start" })?.value?.lowercased() else { return 0 }
+        if let plain = Int(text.hasSuffix("s") ? String(text.dropLast()) : text) { return max(plain, 0) }
+        var total = 0, number = 0
+        for character in text {
+            if let digit = character.wholeNumberValue { number = number * 10 + digit; continue }
+            switch character {
+            case "h": total += number * 3600
+            case "m": total += number * 60
+            case "s": total += number
+            default: return 0
+            }
+            number = 0
+        }
+        return total + number
+    }
+
     /// A page title without the " - YouTube" YouTube adds to it.
     public static func videoTitle(fromPageTitle title: String) -> String? {
         var text = title.trimmingCharacters(in: .whitespaces)

@@ -31,15 +31,19 @@ public struct AssetInfo: Codable, Equatable, Sendable {
     public var author: String?
     public var title: String?
     public var tags: [String]?
+    /// An online video the file stands in for, such as a YouTube video whose
+    /// thumbnail is stored. Boards play the video in its place.
+    public var video: URL?
 
-    public init(source: URL? = nil, author: String? = nil, title: String? = nil, tags: [String]? = nil) {
+    public init(source: URL? = nil, author: String? = nil, title: String? = nil, tags: [String]? = nil, video: URL? = nil) {
         self.source = source
         self.author = author
         self.title = title
         self.tags = tags
+        self.video = video
     }
 
-    public var isEmpty: Bool { source == nil && author == nil && title == nil && (tags ?? []).isEmpty }
+    public var isEmpty: Bool { source == nil && author == nil && title == nil && (tags ?? []).isEmpty && video == nil }
 
     public static func tags(from text: String) -> [String] {
         var seen: Set<String> = []

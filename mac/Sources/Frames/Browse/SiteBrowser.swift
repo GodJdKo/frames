@@ -186,10 +186,10 @@ final class SiteBrowser: NSObject, WKUIDelegate, WKScriptMessageHandler {
             let block = secure(link).flatMap { ArenaClient.blockID(from: $0) != nil ? $0 : nil }
             return [block, secure(image)].compactMap { $0.map { .web($0) } }
         }
-        // A YouTube video: its largest thumbnail, credited to the video.
+        // A YouTube video: it plays on the board, shown by its largest thumbnail until then.
         if let id = [secure(link), secure(image)].compactMap({ $0 }).lazy.compactMap(YouTube.videoID).first {
             let pictures = YouTube.thumbnailCandidates(for: id) + [secure(image)].compactMap { $0 }
-            let info = AssetInfo(source: YouTube.watchURL(for: id), title: name)
+            let info = AssetInfo(source: YouTube.watchURL(for: id), title: name, video: YouTube.watchURL(for: id))
             return [.credited(.anyOf(pictures.map { .web($0) }), info)]
         }
         guard let picture = secure(image) else { return [] }
@@ -348,11 +348,11 @@ struct SiteView: View {
                 .padding(.bottom, 6)
             if let id = browser.videoID {
                 HStack(spacing: 8) {
-                    Button(String(localized: "Add this frame to \(project.selectedSection.name)")) { addFrame(of: id, browser) }
+                    Button(String(localized: "Add this video to \(project.selectedSection.name)")) { addVideo(id, browser) }
                         .buttonStyle(AccentButtonStyle())
+                        .help("The video plays on the board, from where it is now. Only its address and thumbnail are stored.")
+                    Button("Still frame") { addFrame(of: id, browser) }
                         .help("Adds the picture the video is showing now, at the video's own size")
-                    Button("Thumbnail") { addThumbnail(of: id, browser) }
-                        .help("Adds the video's thumbnail")
                 }
                 .lineLimit(1)
                 .padding(.bottom, 10)
@@ -393,7 +393,7 @@ struct SiteView: View {
         let section = project.selectedSection
         Task {
             guard let frame = await browser.currentFrame() else {
-                store.warning = String(localized: "This frame couldn't be captured. Pause the video and try again, or add the thumbnail.")
+                store.warning = String(localized: "This frame couldn't be captured. Pause the video and try again.")
                 return
             }
             let info = AssetInfo(source: YouTube.watchURL(for: id, at: frame.seconds), title: YouTube.videoTitle(fromPageTitle: browser.title))
@@ -403,11 +403,17 @@ struct SiteView: View {
         }
     }
 
-    private func addThumbnail(of id: String, _ browser: SiteBrowser) {
+    private func addVideo(_ id: String, _ browser: SiteBrowser) {
         let section = project.selectedSection
-        let info = AssetInfo(source: YouTube.watchURL(for: id), title: YouTube.videoTitle(fromPageTitle: browser.title))
-        MediaImport.add([.credited(.anyOf(YouTube.thumbnailCandidates(for: id).map { .web($0) }), info)], store: store) { refs in
-            ArenaImport.place(refs, in: section, of: project.id, store: store)
+        Task {
+            // Starts where it was being watched.
+            let seconds = (try? await browser.webView.evaluateJavaScript(
+                "(document.querySelector('video') || {}).currentTime || 0") as? Double) ?? 0
+            let video = YouTube.watchURL(for: id, at: seconds)
+            let info = AssetInfo(source: video, title: YouTube.videoTitle(fromPageTitle: browser.title), video: video)
+            MediaImport.add([.credited(.anyOf(YouTube.thumbnailCandidates(for: id).map { .web($0) }), info)], store: store) { refs in
+                ArenaImport.place(refs, in: section, of: project.id, store: store)
+            }
         }
     }
 

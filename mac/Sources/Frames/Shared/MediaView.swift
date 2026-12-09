@@ -22,8 +22,16 @@ struct MediaView: View {
             }
             .id(asset.fileName)
         } else if asset.isVideo {
-            VideoTile(url: store.assets.url(for: asset), asset: asset, size: size, fill: fill, crop: crop)
+            let url = store.assets.url(for: asset)
+            VideoTile(asset: asset, size: size, fill: fill, crop: crop,
+                      badge: Duration.seconds(asset.duration ?? 0).formatted(.time(pattern: .minuteSecond))) { Playback(url: url) }
                 .id(asset.fileName)
+        } else if let video = store.library.info(for: asset).video, let id = YouTube.videoID(from: video) {
+            // A YouTube video, shown by its thumbnail until it plays.
+            VideoTile(asset: asset, size: size, fill: fill, crop: crop, badge: "YouTube") {
+                YouTubePlayback(id: id, start: YouTube.startSeconds(in: video))
+            }
+            .id(asset.fileName + id)
         } else {
             Cropped(crop: crop, size: size) { full in AssetImage(asset: asset, size: full, fill: fill) }
         }
@@ -50,17 +58,33 @@ private struct Cropped<Content: View>: View {
     }
 }
 
+/// Something a video tile can play: a video file, or a video online.
+@MainActor protocol TilePlayer: AnyObject {
+    var loops: Bool { get set }
+    var muted: Bool { get set }
+    var onProgress: ((Double) -> Void)? { get set }
+    var onFinish: (() -> Void)? { get set }
+    func play(speed: Float)
+    func pause()
+    func setSpeed(_ speed: Float, playing: Bool)
+    func seek(to fraction: Double)
+    /// The picture, laid over the poster. It lets clicks through to what is underneath.
+    func surface(fill: Bool) -> AnyView
+}
+
 /// A poster frame with a play button. While playing, hovering shows the speed,
 /// looping, sound and a bar to move through the video. Playback stops when the
 /// view goes away.
 private struct VideoTile: View {
-    let url: URL
     let asset: AssetRef
     let size: CGSize
     let fill: Bool
     let crop: CGRect?
+    /// Shown in a corner while the video isn't being controlled: its length, or where it is from.
+    let badge: String
+    let make: () -> TilePlayer
 
-    @State private var playback: Playback?
+    @State private var playback: TilePlayer?
     @State private var playing = false
     @State private var muted = false
     @State private var loops = true
@@ -74,9 +98,7 @@ private struct VideoTile: View {
         Cropped(crop: crop, size: size) { full in
             AssetImage(asset: asset, size: full, fill: fill)
                 .overlay {
-                    if let playback {
-                        PlayerSurface(player: playback.player, fill: fill).allowsHitTesting(false)
-                    }
+                    if let playback { playback.surface(fill: fill) }
                 }
         }
         .frame(width: size.width, height: size.height)
@@ -87,7 +109,7 @@ private struct VideoTile: View {
         }
         .overlay(alignment: .bottomLeading) {
             if size.width >= 110 && size.height >= 90 && !showsControls {
-                Text(Duration.seconds(asset.duration ?? 0).formatted(.time(pattern: .minuteSecond)))
+                Text(verbatim: badge)
                     .font(.system(size: 10, weight: .medium).monospacedDigit())
                     .foregroundStyle(.white)
                     .padding(.horizontal, 5)
@@ -105,14 +127,14 @@ private struct VideoTile: View {
             if playing && hovering && !roomForControls && size.width >= 110 {
                 round(muted ? "speaker.slash.fill" : "speaker.wave.2.fill", diameter: 24, help: muted ? "Unmute" : "Mute") {
                     muted.toggle()
-                    playback?.player.isMuted = muted
+                    playback?.muted = muted
                 }
                 .padding(6)
             }
         }
         .onHover { hovering = $0 }
         .onDisappear {
-            playback?.player.pause()
+            playback?.pause()
             playback = nil
             playing = false
         }
@@ -135,7 +157,7 @@ private struct VideoTile: View {
                 Spacer(minLength: 0)
                 round(muted ? "speaker.slash.fill" : "speaker.wave.2.fill", diameter: 24, help: muted ? "Unmute" : "Mute") {
                     muted.toggle()
-                    playback?.player.isMuted = muted
+                    playback?.muted = muted
                 }
             }
             Scrubber(progress: progress) { fraction in playback?.seek(to: fraction) }
@@ -147,15 +169,15 @@ private struct VideoTile: View {
 
     private func toggle() {
         if playback == nil {
-            let made = Playback(url: url)
+            let made = make()
             made.onProgress = { progress = $0 }
             made.onFinish = { playing = false }
             playback = made
         }
         playing.toggle()
-        playback?.player.isMuted = muted
+        playback?.muted = muted
         playback?.loops = loops
-        if playing { playback?.play(speed: speed) } else { playback?.player.pause() }
+        if playing { playback?.play(speed: speed) } else { playback?.pause() }
     }
 
     private func round(_ symbol: String, diameter: CGFloat, help: String, dimmed: Bool = false,
@@ -240,7 +262,7 @@ private final class LoopingPlayback {
 }
 
 /// Plays a video at a chosen speed, once or over and over, reporting how far it has got.
-private final class Playback {
+@MainActor private final class Playback: TilePlayer {
     let player: AVPlayer
     var loops = true
     var onProgress: ((Double) -> Void)?
@@ -254,10 +276,14 @@ private final class Playback {
         // Keeps the sound natural when slowed down or sped up.
         player.currentItem?.audioTimePitchAlgorithm = .timeDomain
         ended = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: player.currentItem,
-                                                       queue: .main) { [weak self] _ in self?.reachedEnd() }
+                                                       queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.reachedEnd() }
+        }
         ticks = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 20), queue: .main) { [weak self] time in
-            guard let self, let item = self.player.currentItem, item.duration.isNumeric, item.duration.seconds > 0 else { return }
-            self.onProgress?(min(max(time.seconds / item.duration.seconds, 0), 1))
+            MainActor.assumeIsolated {
+                guard let self, let item = self.player.currentItem, item.duration.isNumeric, item.duration.seconds > 0 else { return }
+                self.onProgress?(min(max(time.seconds / item.duration.seconds, 0), 1))
+            }
         }
     }
 
@@ -266,10 +292,19 @@ private final class Playback {
         if let ticks { player.removeTimeObserver(ticks) }
     }
 
+    var muted: Bool {
+        get { player.isMuted }
+        set { player.isMuted = newValue }
+    }
+
     func play(speed: Float) {
         player.defaultRate = speed
         player.rate = speed
     }
+
+    func pause() { player.pause() }
+
+    func surface(fill: Bool) -> AnyView { AnyView(PlayerSurface(player: player, fill: fill).allowsHitTesting(false)) }
 
     func setSpeed(_ speed: Float, playing: Bool) {
         player.defaultRate = speed

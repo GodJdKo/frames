@@ -23,6 +23,9 @@ final class YouTubeTests: XCTestCase {
                        "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=83s")
         XCTAssertEqual(YouTube.videoTitle(fromPageTitle: "(3) Some film - YouTube"), "Some film")
         XCTAssertNil(YouTube.videoTitle(fromPageTitle: "YouTube"))
+        XCTAssertEqual(YouTube.startSeconds(in: URL(string: "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=83s")!), 83)
+        XCTAssertEqual(YouTube.startSeconds(in: URL(string: "https://youtu.be/dQw4w9WgXcQ?t=1m23s")!), 83)
+        XCTAssertEqual(YouTube.startSeconds(in: URL(string: "https://www.youtube.com/watch?v=dQw4w9WgXcQ")!), 0)
         XCTAssertTrue(YouTube.isSite(URL(string: "https://music.youtube.com/")!))
         XCTAssertFalse(YouTube.isSite(URL(string: "https://notyoutube.com/")!))
     }
