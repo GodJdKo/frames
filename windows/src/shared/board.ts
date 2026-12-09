@@ -1,6 +1,6 @@
 import {
   AssetRef, CanvasItem, FontSpecimen, Moodboard, Point, Rect, Size, Storyboard, Stroke, UUID, Viewport,
-  Library, aspectRatio, aspectValue, boardRemove, moodboardOf, parseHex, storyboardOf, uuid, StoryboardFrame,
+  Library, aspectRatio, aspectValue, boardRemove, fontScaleRange, moodboardOf, parseHex, storyboardOf, textPoints, uuid, StoryboardFrame,
 } from './model'
 
 // MARK: Rectangles
@@ -217,6 +217,24 @@ export function addSwatches(m: Moodboard, colours: string[], centre: Point, side
   m.items.push(...chips)
   return new Set(chips.map(c => c.id))
 }
+export const clampScale = (v: number) => Math.min(Math.max(v, fontScaleRange[0]), fontScaleRange[1])
+export function setFontScale(i: CanvasItem, v: number) { if (Math.abs(v - 1) < 0.005) delete i.fontScale; else i.fontScale = Math.round(v * 1000) / 1000 }
+/** Makes text and sketches bigger (factor above 1) or smaller, each about its own centre. Other items are left alone. */
+export function scaleItems(m: Moodboard, ids: Set<UUID>, factor: number, measure?: (t: string, p: number, w: number) => number) {
+  for (const i of m.items) {
+    if (!ids.has(i.id)) continue
+    const cx = midX(i.frame), cy = midY(i.frame)
+    if ('text' in i.content) {
+      const before = i.fontScale ?? 1, next = clampScale(before * factor), w = rw(i.frame) * (next / before)
+      const h = textHeight(i.content.text._0, textPoints[i.content.text._1] * next, w, measure)
+      i.frame = rect(cx - w / 2, cy - h / 2, w, h)
+      setFontScale(i, next)
+    } else if ('drawing' in i.content) {
+      const w = Math.max(rw(i.frame) * factor, 4), h = Math.max(rh(i.frame) * factor, 4)
+      i.frame = rect(cx - w / 2, cy - h / 2, w, h)
+    }
+  }
+}
 export function recolor(m: Moodboard, ids: Set<UUID>, hex: string) {
   for (const i of m.items) {
     if (!ids.has(i.id)) continue
@@ -238,31 +256,19 @@ export function strokeTouches(s: Stroke, p: Point, radius: number, sx = 1, sy = 
     return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy) <= reach
   })
 }
-function canvasStrokes(i: CanvasItem): Stroke[] {
-  if (!('drawing' in i.content)) return []
-  const d = i.content.drawing._0
-  if (d.size[0] <= 0 || d.size[1] <= 0) return []
-  const sx = rw(i.frame) / d.size[0], sy = rh(i.frame) / d.size[1]
-  return d.strokes.map(s => ({ ...s, width: s.width * sx, points: s.points.map((q): Point => [rx(i.frame) + q[0] * sx, ry(i.frame) + q[1] * sy]) }))
-}
 function wrapStrokes(strokes: Stroke[]): { frame: Rect; drawing: { size: Size; strokes: Stroke[] } } {
   const boxes = strokes.map(s => {
     const xs = s.points.map(p => p[0]), ys = s.points.map(p => p[1])
-    const pad = s.width * (s.tool === 'arrow' ? 3 : 1)
+    // Room around a thin line, so it can be picked up and has handles to resize it.
+    const pad = Math.max(s.width * (s.tool === 'arrow' ? 3 : 1), 8)
     return rect(Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) - Math.min(...xs) + pad * 2, Math.max(...ys) - Math.min(...ys) + pad * 2)
   })
   const box = unionRects(boxes)
   return { frame: box, drawing: { size: [rw(box), rh(box)], strokes: strokes.map(s => ({ ...s, points: s.points.map((p): Point => [p[0] - rx(box), p[1] - ry(box)]) })) } }
 }
-/** Adds a stroke in canvas coordinates to the sketch `target` if it is still upright, else to a new one. */
-export function drawStroke(m: Moodboard, stroke: Stroke, target?: UUID): UUID | undefined {
-  if (!stroke.points.length) return target
-  const t = m.items.find(i => i.id === target)
-  if (t && !itemRotation(t) && 'drawing' in t.content) {
-    const w = wrapStrokes([...canvasStrokes(t), stroke])
-    t.frame = w.frame; t.content = { drawing: { _0: w.drawing } }
-    return t.id
-  }
+/** Adds a stroke in canvas coordinates as an item of its own, so every line can be selected, moved and resized by itself. */
+export function drawStroke(m: Moodboard, stroke: Stroke): UUID | undefined {
+  if (!stroke.points.length) return undefined
   const w = wrapStrokes([stroke])
   const item: CanvasItem = { id: uuid(), content: { drawing: { _0: w.drawing } }, frame: w.frame, note: '' }
   m.items.push(item)

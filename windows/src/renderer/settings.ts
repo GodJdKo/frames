@@ -14,11 +14,12 @@ export interface Settings {
   sidebarHidden: boolean
   arenaShowsWebsite: boolean
   language: string // "system" or a code such as "fr"
+  autoUpdate: boolean // look for a newer Frames when it starts
 }
 const defaults: Settings = {
   theme: 'system', accent: '', showTabs: true, background: '', dim: 0.35,
   showsBrowser: false, browseWidth: 440, browseExpanded: false, browseSite: 'arena', sidebarHidden: false,
-  arenaShowsWebsite: true, language: 'system',
+  arenaShowsWebsite: true, language: 'system', autoUpdate: true,
 }
 let current: Settings = { ...defaults, ...JSON.parse(localStorage.getItem('frames.settings') ?? '{}') }
 const listeners = new Set<() => void>()

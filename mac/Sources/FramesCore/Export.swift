@@ -241,7 +241,7 @@ public enum BoardExporter {
                 }
             case .text(let string, let size):
                 let chosen = item.color.flatMap(HexColor.init).map { NSColor(srgbRed: $0.red, green: $0.green, blue: $0.blue, alpha: 1) }
-                draw(string, in: item.frame.insetBy(dx: 4, dy: 4), size: size.points, color: chosen ?? ink)
+                draw(string, in: item.frame.insetBy(dx: 4, dy: 4), size: item.textPoints ?? size.points, color: chosen ?? ink)
             case .drawing(let sketch):
                 context.saveGState()
                 context.translateBy(x: item.frame.minX, y: item.frame.minY)

@@ -13,7 +13,7 @@ enum ArenaImport {
         case .text(let string):
             guard case .moodboard(let board) = section.content else { return }
             let width: CGFloat = 300
-            let height = TextMetrics.height(string, .small, width: width)
+            let height = TextMetrics.height(string, points: TextSize.small.points, width: width)
             let center = board.openSpot
             store.editMoodboard(section.id, in: projectID) {
                 $0.items.append(CanvasItem(content: .text(string, .small), frame: CGRect(

@@ -58,17 +58,11 @@ public struct Drawing: Codable, Equatable, Sendable {
 }
 
 extension Moodboard {
-    /// The strokes of a drawing item in canvas units, ignoring rotation.
-    private static func canvasStrokes(_ item: CanvasItem) -> [Stroke] {
-        guard case .drawing(let d) = item.content, d.size.width > 0, d.size.height > 0 else { return [] }
-        let sx = item.frame.width / d.size.width, sy = item.frame.height / d.size.height
-        return d.strokes.map { $0.mapped({ CGPoint(x: item.frame.minX + $0.x * sx, y: item.frame.minY + $0.y * sy) }, widthScale: sx) }
-    }
-
     private static func wrap(_ strokes: [Stroke]) -> (CGRect, Drawing) {
         let boxes = strokes.map { s in
             let xs = s.points.map(\.x), ys = s.points.map(\.y)
-            let pad = s.width * (s.tool == .arrow ? 3 : 1)
+            // Room around a thin line, so it can be picked up and has handles to resize it.
+            let pad = max(s.width * (s.tool == .arrow ? 3 : 1), 8)
             return CGRect(x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!)
                 .insetBy(dx: -pad, dy: -pad)
         }
@@ -77,18 +71,11 @@ extension Moodboard {
         return (box, Drawing(size: box.size, strokes: local))
     }
 
-    /// Adds a stroke given in canvas coordinates, to the sketch `target` if it
-    /// is still upright, otherwise to a new one on top. Returns the sketch used.
+    /// Adds a stroke given in canvas coordinates as an item of its own, so every line
+    /// can be selected, moved and resized by itself. Returns the new item.
     @discardableResult
-    public mutating func draw(_ stroke: Stroke, into target: UUID?) -> UUID? {
-        guard !stroke.points.isEmpty else { return target }
-        if let target, let i = items.firstIndex(where: { $0.id == target }), (items[i].rotation ?? 0) == 0,
-           case .drawing = items[i].content {
-            let (box, drawing) = Self.wrap(Self.canvasStrokes(items[i]) + [stroke])
-            items[i].frame = box
-            items[i].content = .drawing(drawing)
-            return target
-        }
+    public mutating func draw(_ stroke: Stroke) -> UUID? {
+        guard !stroke.points.isEmpty else { return nil }
         let (box, drawing) = Self.wrap([stroke])
         let item = CanvasItem(content: .drawing(drawing), frame: box)
         items.append(item)
@@ -110,6 +97,31 @@ extension Moodboard {
             } else {
                 d.strokes = kept
                 update(item.id) { $0.content = .drawing(d) }
+            }
+        }
+    }
+
+    public static let fontScaleRange: ClosedRange<Double> = 0.25...12
+
+    /// Makes text and sketches bigger (factor above 1) or smaller, each about its own centre.
+    /// Other items are left alone. `measure` gives the height of some text at a size and width.
+    public mutating func scale(_ ids: Set<UUID>, by factor: Double, measure: (String, CGFloat, CGFloat) -> CGFloat) {
+        for id in ids {
+            update(id) { item in
+                let centre = CGPoint(x: item.frame.midX, y: item.frame.midY)
+                switch item.content {
+                case .text(let string, let size):
+                    let before = item.fontScale ?? 1
+                    let next = min(max(before * factor, Self.fontScaleRange.lowerBound), Self.fontScaleRange.upperBound)
+                    let width = item.frame.width * CGFloat(next / before)
+                    let height = measure(string, size.points * CGFloat(next), width)
+                    item.frame = CGRect(x: centre.x - width / 2, y: centre.y - height / 2, width: width, height: height)
+                    item.fontScale = abs(next - 1) < 0.005 ? nil : (next * 1000).rounded() / 1000
+                case .drawing:
+                    let width = max(item.frame.width * CGFloat(factor), 4), height = max(item.frame.height * CGFloat(factor), 4)
+                    item.frame = CGRect(x: centre.x - width / 2, y: centre.y - height / 2, width: width, height: height)
+                case .image, .swatch, .font: break
+                }
             }
         }
     }

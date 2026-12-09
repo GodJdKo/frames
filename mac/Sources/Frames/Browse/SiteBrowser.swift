@@ -80,9 +80,12 @@ final class SiteBrowser: NSObject, WKUIDelegate, WKScriptMessageHandler {
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.addUserScript(
             WKUserScript(source: Self.dragScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        configuration.userContentController.addUserScript(
+            WKUserScript(source: Self.keyScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
         webView.configuration.userContentController.add(self, name: "drag")
+        webView.configuration.userContentController.add(self, name: "key")
         webView.uiDelegate = self
         webView.allowsBackForwardNavigationGestures = true
         // These sites change address without reloading, so watch the properties.
@@ -166,7 +169,29 @@ final class SiteBrowser: NSObject, WKUIDelegate, WKScriptMessageHandler {
     }, true);
     """
 
+    /// Backspace and Delete belong to the board unless you are typing in the page. Outside a search
+    /// box or form the page does nothing with them (no going back) and the app gets the key.
+    static let keyScript = """
+    document.addEventListener('keydown', event => {
+      if ((event.key !== 'Backspace' && event.key !== 'Delete') || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.composedPath()[0];
+      const editing = document.designMode === 'on' || (target instanceof HTMLElement && (target.isContentEditable
+        || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement
+        || (target instanceof HTMLInputElement && !['button', 'checkbox', 'radio', 'range', 'submit', 'reset', 'image', 'file', 'color'].includes(target.type))));
+      if (editing) return;
+      event.preventDefault();
+      window.webkit.messageHandlers.key.postMessage(event.key);
+    }, true);
+    """
+
+    /// Posted when a page hands Backspace or Delete to the app.
+    static let deleteKey = Notification.Name("FramesBrowserDeleteKey")
+
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.name == "key" {
+            NotificationCenter.default.post(name: Self.deleteKey, object: nil)
+            return
+        }
         guard let body = message.body as? [String: String] else { return }
         let forms = Self.forms(site: site, link: body["link"], image: body["image"], title: body["title"],
                                page: webView.url)

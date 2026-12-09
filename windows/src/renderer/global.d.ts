@@ -36,6 +36,9 @@ export interface FramesApi {
   onMenu(handler: (command: string) => void): void
   setLanguage(code: string): Promise<void>
   reload(): Promise<void>
+  appVersion(): Promise<string>
+  checkForUpdates(): Promise<void>
+  onUpdateProgress(handler: (percent: number) => void): void
   onFullScreen(handler: (on: boolean) => void): void
   setTitleBarColors(symbol: string): Promise<void>
 }

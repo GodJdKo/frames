@@ -227,13 +227,6 @@ struct SidebarView: View {
                 Text(section.name).lineLimit(1)
             }
             Spacer(minLength: 0)
-            if hovered == section.id && project.sections.count > 1 {
-                Button { store.edit { $0.updateProject(project.id) { $0.deleteSection(section.id) } } } label: {
-                    Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).frame(width: 16, height: 16).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help("Close this section")
-            }
         }
         .font(.system(size: 12, weight: selected ? .medium : .regular))
         .padding(.leading, 28)
@@ -244,7 +237,7 @@ struct SidebarView: View {
         .onHover { hovered = $0 ? section.id : nil }
         .onTapGesture {
             endTextEditing()
-            store.navigate { $0.updateProject(project.id) { $0.selectedSectionID = section.id } }
+            store.navigate { $0.updateProject(project.id) { $0.selectSection(section.id) } }
         }
         .simultaneousGesture(TapGesture(count: 2).onEnded { renamingSection = section.id })
         .draggable("section:\(section.id.uuidString)")
@@ -257,7 +250,7 @@ struct SidebarView: View {
         }
         .contextMenu {
             Button("Rename") { renamingSection = section.id }
-            Button("Close Section", role: .destructive) { store.edit { $0.updateProject(project.id) { $0.deleteSection(section.id) } } }
+            Button("Delete Section", role: .destructive) { store.edit { $0.updateProject(project.id) { $0.deleteSection(section.id) } } }
                 .disabled(project.sections.count < 2)
         }
     }

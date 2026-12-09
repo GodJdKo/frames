@@ -2470,5 +2470,161 @@
   "No se pudo usar ese audio. Prueba con MP3, M4A, WAV o AIFF.",
   "Diese Audiodatei kann nicht verwendet werden. Versuche MP3, M4A, WAV oder AIFF.",
   "Impossibile usare il file audio. Prova MP3, M4A, WAV o AIFF."
+ ],
+ "Size": [
+  "Taille",
+  "Tamaño",
+  "Größe",
+  "Dimensione"
+ ],
+ "Smaller": [
+  "Plus petit",
+  "Más pequeño",
+  "Kleiner",
+  "Più piccolo"
+ ],
+ "Larger": [
+  "Plus grand",
+  "Más grande",
+  "Größer",
+  "Più grande"
+ ],
+ "Delete Section": [
+  "Supprimer la section",
+  "Eliminar sección",
+  "Abschnitt löschen",
+  "Elimina sezione"
+ ],
+ "Help": [
+  "Aide",
+  "Ayuda",
+  "Hilfe",
+  "Aiuto"
+ ],
+ "Updates": [
+  "Mises à jour",
+  "Actualizaciones",
+  "Updates",
+  "Aggiornamenti"
+ ],
+ "Check for Updates…": [
+  "Rechercher des mises à jour…",
+  "Buscar actualizaciones…",
+  "Nach Updates suchen…",
+  "Verifica aggiornamenti…"
+ ],
+ "Check for updates automatically": [
+  "Rechercher automatiquement les mises à jour",
+  "Buscar actualizaciones automáticamente",
+  "Automatisch nach Updates suchen",
+  "Verifica automaticamente gli aggiornamenti"
+ ],
+ "Version {0}": [
+  "Version {0}",
+  "Versión {0}",
+  "Version {0}",
+  "Versione {0}"
+ ],
+ "Updating replaces the app only. Your projects and files stay as they are.": [
+  "La mise à jour ne remplace que l’app. Vos projets et vos fichiers restent tels quels.",
+  "La actualización solo reemplaza la app. Tus proyectos y archivos no cambian.",
+  "Das Update ersetzt nur die App. Deine Projekte und Dateien bleiben unverändert.",
+  "L’aggiornamento sostituisce solo l’app. I tuoi progetti e file restano come sono."
+ ],
+ "Frames is up to date.": [
+  "Frames est à jour.",
+  "Frames está actualizado.",
+  "Frames ist auf dem neuesten Stand.",
+  "Frames è aggiornato."
+ ],
+ "You have version {0}.": [
+  "Vous avez la version {0}.",
+  "Tienes la versión {0}.",
+  "Du hast Version {0}.",
+  "Hai la versione {0}."
+ ],
+ "Frames {0} is available": [
+  "Frames {0} est disponible",
+  "Frames {0} está disponible",
+  "Frames {0} ist verfügbar",
+  "Frames {0} è disponibile"
+ ],
+ "Your projects and files are kept.": [
+  "Vos projets et vos fichiers sont conservés.",
+  "Tus proyectos y archivos se conservan.",
+  "Deine Projekte und Dateien bleiben erhalten.",
+  "I tuoi progetti e file vengono conservati."
+ ],
+ "Install and Restart": [
+  "Installer et redémarrer",
+  "Instalar y reiniciar",
+  "Installieren und neu starten",
+  "Installa e riavvia"
+ ],
+ "Later": [
+  "Plus tard",
+  "Más tarde",
+  "Später",
+  "Più tardi"
+ ],
+ "The update could not be installed.": [
+  "La mise à jour n’a pas pu être installée.",
+  "No se pudo instalar la actualización.",
+  "Das Update konnte nicht installiert werden.",
+  "Impossibile installare l’aggiornamento."
+ ],
+ "Updates only work in the installed app.": [
+  "Les mises à jour ne fonctionnent que dans l’app installée.",
+  "Las actualizaciones solo funcionan en la app instalada.",
+  "Updates funktionieren nur in der installierten App.",
+  "Gli aggiornamenti funzionano solo nell’app installata."
+ ],
+ "Downloading the update… {0}%": [
+  "Téléchargement de la mise à jour… {0} %",
+  "Descargando la actualización… {0} %",
+  "Update wird geladen… {0} %",
+  "Download dell’aggiornamento… {0}%"
+ ],
+ "GitHub did not answer as expected.": [
+  "GitHub n’a pas répondu comme prévu.",
+  "GitHub no respondió como se esperaba.",
+  "GitHub hat nicht wie erwartet geantwortet.",
+  "GitHub non ha risposto come previsto."
+ ],
+ "Frames can’t replace itself where it is. Move it to the Applications folder, then try again.": [
+  "Frames ne peut pas se remplacer là où il se trouve. Déplacez-le dans le dossier Applications, puis réessayez.",
+  "Frames no puede reemplazarse donde está. Muévelo a la carpeta Aplicaciones e inténtalo de nuevo.",
+  "Frames kann sich an diesem Ort nicht ersetzen. Verschiebe es in den Ordner „Programme“ und versuche es erneut.",
+  "Frames non può sostituirsi dove si trova. Spostalo nella cartella Applicazioni e riprova."
+ ],
+ "The download is not the Frames app.": [
+  "Le téléchargement n’est pas l’app Frames.",
+  "La descarga no es la app Frames.",
+  "Der Download ist nicht die Frames-App.",
+  "Il download non è l’app Frames."
+ ],
+ "The download did not pass the check on its contents.": [
+  "Le téléchargement n’a pas passé la vérification de son contenu.",
+  "La descarga no superó la comprobación de su contenido.",
+  "Der Download hat die Prüfung seines Inhalts nicht bestanden.",
+  "Il download non ha superato il controllo del contenuto."
+ ],
+ "The download could not be opened.": [
+  "Le téléchargement n’a pas pu être ouvert.",
+  "No se pudo abrir la descarga.",
+  "Der Download konnte nicht geöffnet werden.",
+  "Impossibile aprire il download."
+ ],
+ "Downloading Frames {0}…": [
+  "Téléchargement de Frames {0}…",
+  "Descargando Frames {0}…",
+  "Frames {0} wird geladen…",
+  "Download di Frames {0}…"
+ ],
+ "What’s new:": [
+  "Nouveautés :",
+  "Novedades:",
+  "Neu in dieser Version:",
+  "Novità:"
  ]
 }

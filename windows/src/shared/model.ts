@@ -60,6 +60,9 @@ export interface Storyboard {
 
 export type TextSize = 'small' | 'medium' | 'large'
 export const textPoints: Record<TextSize, number> = { small: 13, medium: 20, large: 36 }
+export const fontScaleRange = [0.25, 12] as const
+/** The size a text item is drawn at: the chosen size times its own scale. */
+export const textSizeOf = (i: CanvasItem): number => ('text' in i.content ? textPoints[i.content.text._1] * (i.fontScale ?? 1) : 0)
 export interface FontSpecimen {
   postScript: string; family: string; style: string; path?: string; sample: string; points: number
 }
@@ -72,6 +75,8 @@ export type CanvasContent =
 export interface CanvasItem {
   id: UUID; content: CanvasContent; frame: Rect; note: string
   rotation?: number; crop?: Rect; groupID?: UUID; color?: string
+  /** Text only: multiplies the size chosen in `content`. Absent means 1. */
+  fontScale?: number
 }
 export interface Viewport { offset: Point; scale: number }
 export type MoodboardPurpose = 'typography'
@@ -94,7 +99,8 @@ export const kindTitle: Record<SectionKind, string> = {
   moodboard: 'Moodboard', storyboard: 'Storyboard', palette: 'Colour Palette', typography: 'Typography',
 }
 export interface BoardSection { id: UUID; name: string; content: SectionContent }
-export interface Project { id: UUID; name: string; sections: BoardSection[]; selectedSectionID: UUID; color?: string }
+/** `closedSectionIDs`: sections whose tab is closed. They stay in the project and the sidebar. */
+export interface Project { id: UUID; name: string; sections: BoardSection[]; selectedSectionID: UUID; color?: string; closedSectionIDs?: UUID[] }
 export interface UserTemplate { id: UUID; name: string; project: Project }
 export interface Library {
   version: number; projects: Project[]; selectedProjectID?: UUID
@@ -201,7 +207,32 @@ export function deleteSection(project: Project, id: UUID) {
   const i = project.sections.findIndex(s => s.id === id)
   if (i < 0) return
   project.sections.splice(i, 1)
-  if (project.selectedSectionID === id) project.selectedSectionID = project.sections[Math.max(i - 1, 0)].id
+  setClosed(project, (project.closedSectionIDs ?? []).filter(c => c !== id))
+  if (project.selectedSectionID === id) {
+    const open = openSections(project), before = open.filter(s => project.sections.indexOf(s) < i)
+    selectSection(project, (before[before.length - 1] ?? open[0] ?? project.sections[0]).id)
+  }
+}
+
+const setClosed = (project: Project, ids: UUID[]) => { if (ids.length) project.closedSectionIDs = ids; else delete project.closedSectionIDs }
+/** The sections that have a tab: all but the closed ones, and always the one being shown. */
+export const openSections = (project: Project): BoardSection[] => {
+  const closed = new Set(project.closedSectionIDs ?? [])
+  return project.sections.filter(s => s.id === project.selectedSectionID || !closed.has(s.id))
+}
+/** Shows a section, opening its tab again if it was closed. */
+export function selectSection(project: Project, id: UUID) {
+  if (!project.sections.some(s => s.id === id)) return
+  project.selectedSectionID = id
+  setClosed(project, (project.closedSectionIDs ?? []).filter(c => c !== id))
+}
+/** Closes a section's tab. The section itself stays in the project; only deleting it removes it. At least one tab stays open. */
+export function closeSection(project: Project, id: UUID) {
+  const open = openSections(project)
+  const i = open.findIndex(s => s.id === id)
+  if (i < 0 || open.length < 2) return
+  setClosed(project, [...(project.closedSectionIDs ?? []).filter(c => c !== id), id])
+  if (project.selectedSectionID === id) project.selectedSectionID = (open[i + 1] ?? open[i - 1]).id
 }
 export function moveItem<T>(list: T[], from: number, to: number) {
   if (from < 0 || from >= list.length) return
@@ -225,7 +256,8 @@ export function setSections(project: Project, list: TemplateSection[]) {
   }
   if (!result.length) result.push(newSection('moodboard'))
   project.sections = result
-  project.selectedSectionID = result[0].id
+  setClosed(project, (project.closedSectionIDs ?? []).filter(c => result.some(s => s.id === c)))
+  selectSection(project, result[0].id)
 }
 
 export type BuiltInTemplate = 'Music Video' | 'Short Film' | 'Brand Shoot' | 'Photo Editorial'
@@ -252,6 +284,7 @@ export function renewIdentifiers(project: Project) {
     if (palette) for (const c of palette.categories) { c.id = uuid(); for (const k of c.colors) k.id = uuid() }
   }
   project.selectedSectionID = project.sections[selected].id
+  delete project.closedSectionIDs
 }
 
 export function removeContent(project: Project) {

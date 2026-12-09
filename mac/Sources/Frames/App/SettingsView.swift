@@ -8,6 +8,7 @@ struct SettingsView: View {
     @AppStorage(AppBackground.fileKey) private var background = ""
     @AppStorage(AppBackground.dimKey) private var dim = 0.35
     @AppStorage("language") private var language = "system"
+    @AppStorage(Updater.automaticKey) private var checksForUpdates = true
     @State private var problem: String?
 
     private static let palette: [(name: String, hex: String)] = [
@@ -51,6 +52,15 @@ struct SettingsView: View {
             Section("Workspace") {
                 Toggle("Show section tabs above the board", isOn: $showsTabs)
                 Text("Sections are always listed under the open project in the sidebar.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
+            Section("Updates") {
+                Toggle("Check for updates automatically", isOn: $checksForUpdates)
+                LabeledContent(String(localized: "Version \(Updater.currentVersion.description)")) {
+                    Button("Check for Updates…") { Task { await Updater.shared.check(manual: true) } }
+                }
+                Text("Updating replaces the app only. Your projects and files stay as they are.")
                     .font(.caption).foregroundStyle(.secondary)
             }
 

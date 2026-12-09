@@ -9,12 +9,12 @@ import {
   AssetRef, addProject, addSection, boardInsert, boardMove, boardRemove, deleteSection, edit, emptyLibrary, emptyMoodboard, emptyStoryboard,
   kindOf, moodboardOf, newProject, paletteAdd, paletteMove, paletteOf, paletteSlots, parseTags, projectAddToPalette, renewIdentifiers,
   referencedFiles, saveTemplate, scenes, search, setInfo, setTemplate, shotListCSV, timelineIndex, timelineStart, timelineTotal,
-  Library, Storyboard, builtInTemplates, setSections, storyboardOf, uuid, Moodboard, deleteProject,
+  CanvasItem, Library, Storyboard, builtInTemplates, setSections, storyboardOf, uuid, Moodboard, deleteProject, closeSection, openSections, selectSection, textPoints, textSizeOf,
 } from '../src/shared/model'
 import {
   align, autoArrange, boardLayout, distribute, drawStroke, eraseAt, expandGroups, group, gridMetrics, layoutFrameAt, layoutInsertion,
   layoutSlot, placement, rect, resizeTurned, rx, ry, rw, rh, snapRect, turnedBounds, ungroup, addSpecimens, arrangeLines, itemBounds, zoomed, toCanvas,
-  onScreen, toStored, transfer,
+  onScreen, toStored, transfer, scaleItems, clampScale,
 } from '../src/shared/board'
 import { arenaBlockID, arenaSlug, pinterestCandidates, isPinPage, arenaMedia } from '../src/shared/web'
 
@@ -148,10 +148,13 @@ describe('moodboard', () => {
   it('draws, extends, erases and keeps fonts in lines', () => {
     const m = emptyMoodboard()
     const a = drawStroke(m, { id: uuid(), tool: 'pen', color: '#FF0000', width: 4, points: [[0, 0], [50, 0], [100, 0]] })
-    const b = drawStroke(m, { id: uuid(), tool: 'crayon', color: '#00FF00', width: 12, points: [[0, 200], [150, 200], [300, 200]] }, a)
-    expect(a).toBe(b); expect(m.items).toHaveLength(1)
+    const b = drawStroke(m, { id: uuid(), tool: 'crayon', color: '#00FF00', width: 12, points: [[0, 200], [150, 200], [300, 200]] })
+    // Every line is an item of its own, with nothing grouping them.
+    expect(a).not.toBe(b); expect(m.items).toHaveLength(2)
+    expect(m.items.every(i => i.groupID === undefined && 'drawing' in i.content)).toBe(true)
     eraseAt(m, [50, 1], 5)
-    expect(m.items[0].content).toHaveProperty('drawing')
+    expect(m.items).toHaveLength(1)
+    expect(m.items[0].id).toBe(b)
     eraseAt(m, [150, 200], 5)
     expect(m.items).toHaveLength(0)
     m.lineMode = true
@@ -317,5 +320,98 @@ describe('languages', () => {
     expect(resolveLanguage('de', 'fr-FR')).toBe('de')
     setLanguage('es'); expect(tr('Add to {0}', 'X')).toBe('Añadir a X')
     setLanguage('en'); expect(tr('Add to {0}', 'X')).toBe('Add to X')
+  })
+})
+
+describe('closing a section tab', () => {
+  const three = () => { const p = newProject('Film'); addSection(p, 'storyboard'); addSection(p, 'palette'); return p }
+  it('hides the tab but keeps the section in the project', () => {
+    const p = three(), [a, b, c] = p.sections.map(s => s.id)
+    selectSection(p, a)
+    closeSection(p, b)
+    expect(p.sections.map(s => s.id)).toEqual([a, b, c])
+    expect(openSections(p).map(s => s.id)).toEqual([a, c])
+    expect(p.selectedSectionID).toBe(a)
+  })
+  it('moves to a neighbouring tab when the shown one is closed, and never closes the last tab', () => {
+    const p = three(), [a, b, c] = p.sections.map(s => s.id)
+    selectSection(p, b)
+    closeSection(p, b)
+    expect(p.selectedSectionID).toBe(c)
+    closeSection(p, c)
+    expect(p.selectedSectionID).toBe(a)
+    closeSection(p, a)
+    expect(openSections(p).map(s => s.id)).toEqual([a])
+    expect(p.closedSectionIDs).toEqual([b, c])
+  })
+  it('opens the tab again when the section is chosen from the sidebar', () => {
+    const p = three(), [a, b] = p.sections.map(s => s.id)
+    selectSection(p, a); closeSection(p, b)
+    selectSection(p, b)
+    expect(openSections(p)).toHaveLength(3)
+    expect(p.closedSectionIDs).toBeUndefined()
+  })
+  it('deleting a section removes it for good, and forgets that it was closed', () => {
+    const p = three(), [a, b, c] = p.sections.map(s => s.id)
+    selectSection(p, a); closeSection(p, b)
+    deleteSection(p, b)
+    expect(p.sections.map(s => s.id)).toEqual([a, c])
+    expect(p.closedSectionIDs).toBeUndefined()
+    selectSection(p, c); closeSection(p, c)
+    deleteSection(p, a)
+    expect(p.sections.map(s => s.id)).toEqual([c])
+    expect(p.selectedSectionID).toBe(c)
+    expect(openSections(p)).toHaveLength(1)
+  })
+  it('a copy of a project has all its tabs open', () => {
+    const p = three(); selectSection(p, p.sections[0].id); closeSection(p, p.sections[1].id)
+    renewIdentifiers(p)
+    expect(p.closedSectionIDs).toBeUndefined()
+  })
+})
+
+describe('making text and lines bigger or smaller', () => {
+  const textItem = (): CanvasItem => ({ id: uuid(), content: { text: { _0: 'Hello', _1: 'medium' } }, frame: rect(100, 100, 200, 40), note: '' })
+  it('scales text about its centre and stores the size next to the chosen one', () => {
+    const m = emptyMoodboard(), t = textItem()
+    m.items.push(t)
+    scaleItems(m, new Set([t.id]), 2, (_t, p) => p * 2)
+    expect(t.fontScale).toBe(2)
+    expect(textSizeOf(t)).toBe(textPoints.medium * 2)
+    expect(rw(t.frame)).toBe(400)
+    expect(rx(t.frame) + rw(t.frame) / 2).toBe(200)
+    scaleItems(m, new Set([t.id]), 0.5)
+    expect(t.fontScale).toBeUndefined()
+    expect(rw(t.frame)).toBe(200)
+  })
+  it('keeps the size within limits', () => {
+    expect(clampScale(100)).toBe(12); expect(clampScale(0)).toBe(0.25)
+  })
+  it('scales a line without touching other items', () => {
+    const m = emptyMoodboard()
+    const id = drawStroke(m, { id: uuid(), tool: 'pen', color: '#FF0000', width: 4, points: [[0, 0], [100, 50]] })!
+    const other = item(500, 500); m.items.push(other)
+    const before = m.items.find(i => i.id === id)!.frame, otherFrame = other.frame
+    scaleItems(m, new Set([id, other.id]), 2)
+    const after = m.items.find(i => i.id === id)!.frame
+    expect(rw(after)).toBeCloseTo(rw(before) * 2); expect(rh(after)).toBeCloseTo(rh(before) * 2)
+    expect(rx(after) + rw(after) / 2).toBeCloseTo(rx(before) + rw(before) / 2)
+    expect(other.frame).toEqual(otherFrame)
+  })
+  it('a thin line still has room around it to be picked', () => {
+    const m = emptyMoodboard()
+    const id = drawStroke(m, { id: uuid(), tool: 'pen', color: '#000000', width: 2, points: [[0, 0], [200, 0]] })!
+    expect(rh(m.items.find(i => i.id === id)!.frame)).toBeGreaterThanOrEqual(16)
+  })
+})
+
+import { whatsNew } from '../src/main/updater'
+describe('release notes', () => {
+  it('shows what changed and drops the download table', () => {
+    const html = "<h2>What's new</h2>\n<ul>\n<li>Fixed A &amp; B</li>\n<li>Fixed C</li>\n</ul>\n<h2>Choose your download below, under Assets</h2><table></table>"
+    expect(whatsNew(html)).toBe("• Fixed A & B\n• Fixed C")
+    expect(whatsNew("## What's new\n- One\n\n## Choose your download")).toBe('• One')
+    expect(whatsNew([{ version: '1', note: '- Two' }])).toBe('• Two')
+    expect(whatsNew(null)).toBe('')
   })
 })

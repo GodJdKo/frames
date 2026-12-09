@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process'
 import { release, tmpdir } from 'node:os'
 import JSZip from 'jszip'
 import { runTestSteps } from './testHarness'
+import { checkAtStart, checkForUpdates } from './updater'
 import { roundedShape } from '../shared/shape'
 
 // The test steps run scripts from a file, so installed copies never read them.
@@ -386,6 +387,8 @@ ipcMain.handle('window:titleColors', (_e, symbol: string) => { if (process.platf
 // The page decides the language; the menus and dialogs follow it.
 ipcMain.handle('language:set', (_e, code: string) => { setLanguage(code); buildMenu() })
 ipcMain.handle('window:reload', () => mainWindow?.webContents.reload())
+ipcMain.handle('app:version', () => app.getVersion())
+ipcMain.handle('update:check', () => checkForUpdates(mainWindow, true))
 ipcMain.handle('menu:popup', () => { if (mainWindow) Menu.getApplicationMenu()?.popup({ window: mainWindow }) })
 ipcMain.handle('theme:set', (_e, theme: string) => { if (theme === 'system' || theme === 'light' || theme === 'dark') nativeTheme.themeSource = theme })
 ipcMain.handle('system:accent', () => { try { return '#' + systemPreferences.getAccentColor().slice(0, 6).toUpperCase() } catch { return '#0A84FF' } })
@@ -430,7 +433,11 @@ function createWindow() {
   win.on('closed', () => { mainWindow = null })
   if (process.env.FRAMES_RENDERER_URL) win.loadURL(process.env.FRAMES_RENDERER_URL)
   else win.loadFile(join(__dirname, '..', 'renderer', 'index.html'))
-  win.webContents.once('did-finish-load', () => { deliverFiles(); if (process.env.FRAMES_TEST_OUT) runTestSteps(win).then(() => app.quit()) })
+  win.webContents.once('did-finish-load', () => {
+    deliverFiles()
+    if (process.env.FRAMES_TEST_OUT) runTestSteps(win).then(() => app.quit())
+    else checkAtStart(win)
+  })
 }
 
 function buildMenu() {
@@ -470,6 +477,9 @@ function buildMenu() {
       { type: 'separator' },
       { role: 'togglefullscreen' as const },
       { role: 'toggleDevTools' as const },
+    ] },
+    { label: tr('Help'), submenu: [
+      { label: tr('Check for Updates…'), click: () => void checkForUpdates(mainWindow, true) },
     ] },
   ]))
 }

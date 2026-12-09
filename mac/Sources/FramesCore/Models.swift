@@ -245,10 +245,14 @@ public struct CanvasItem: Codable, Identifiable, Equatable, Sendable {
     public var groupID: UUID?
     /// Text colour, "#RRGGBB". Nil follows the theme.
     public var color: String?
+    /// Text only: multiplies the size chosen in `content`. Nil means 1.
+    public var fontScale: Double?
 
     public init(id: UUID = UUID(), content: CanvasContent, frame: CGRect, note: String = "",
-                rotation: Double? = nil, crop: CGRect? = nil, groupID: UUID? = nil, color: String? = nil) {
+                rotation: Double? = nil, crop: CGRect? = nil, groupID: UUID? = nil, color: String? = nil,
+                fontScale: Double? = nil) {
         self.color = color
+        self.fontScale = fontScale
         self.rotation = rotation
         self.crop = crop
         self.groupID = groupID
@@ -256,6 +260,12 @@ public struct CanvasItem: Codable, Identifiable, Equatable, Sendable {
         self.content = content
         self.frame = frame
         self.note = note
+    }
+
+    /// The size text is drawn at: the chosen size times its own scale. Nil for anything but text.
+    public var textPoints: CGFloat? {
+        if case .text(_, let size) = content { return size.points * CGFloat(fontScale ?? 1) }
+        return nil
     }
 
     public var asset: AssetRef? {
@@ -395,6 +405,8 @@ public struct Project: Codable, Identifiable, Equatable, Sendable {
     public var selectedSectionID: UUID
     /// The project's colour in the sidebar, "#RRGGBB".
     public var color: String?
+    /// Sections whose tab is closed. They stay in the project and in the sidebar.
+    public var closedSectionIDs: [UUID]?
 
     /// A new project starts with one moodboard. Everything else is added as needed.
     public init(id: UUID = UUID(), name: String) {
@@ -424,6 +436,7 @@ public struct Project: Codable, Identifiable, Equatable, Sendable {
             }
         }
         selectedSectionID = sections[selected].id
+        closedSectionIDs = nil
     }
 
     /// A project read from outside must have something to show.
@@ -459,7 +472,36 @@ public struct Project: Codable, Identifiable, Equatable, Sendable {
     public mutating func deleteSection(_ id: UUID) {
         guard sections.count > 1, let i = sections.firstIndex(where: { $0.id == id }) else { return }
         sections.remove(at: i)
-        if selectedSectionID == id { selectedSectionID = sections[max(i - 1, 0)].id }
+        setClosed((closedSectionIDs ?? []).filter { $0 != id })
+        if selectedSectionID == id {
+            let open = openSections
+            let before = open.last { section in sections.firstIndex { $0.id == section.id }! < i }
+            selectSection((before ?? open.first ?? sections[0]).id)
+        }
+    }
+
+    private mutating func setClosed(_ ids: [UUID]) { closedSectionIDs = ids.isEmpty ? nil : ids }
+
+    /// The sections that have a tab: all but the closed ones, and always the one being shown.
+    public var openSections: [BoardSection] {
+        let closed = Set(closedSectionIDs ?? [])
+        return sections.filter { $0.id == selectedSectionID || !closed.contains($0.id) }
+    }
+
+    /// Shows a section, opening its tab again if it was closed.
+    public mutating func selectSection(_ id: UUID) {
+        guard sections.contains(where: { $0.id == id }) else { return }
+        selectedSectionID = id
+        setClosed((closedSectionIDs ?? []).filter { $0 != id })
+    }
+
+    /// Closes a section's tab. The section stays in the project; only deleting it removes it.
+    /// At least one tab stays open.
+    public mutating func closeSection(_ id: UUID) {
+        let open = openSections
+        guard open.count > 1, let i = open.firstIndex(where: { $0.id == id }) else { return }
+        setClosed((closedSectionIDs ?? []).filter { $0 != id } + [id])
+        if selectedSectionID == id { selectedSectionID = (i + 1 < open.count ? open[i + 1] : open[i - 1]).id }
     }
 
     public mutating func moveSection(_ id: UUID, to index: Int) {
@@ -553,7 +595,8 @@ extension Project {
         }
         if result.isEmpty { result = [BoardSection(name: "Moodboard", content: SectionKind.moodboard.content())] }
         sections = result
-        selectedSectionID = result[0].id
+        setClosed((closedSectionIDs ?? []).filter { id in result.contains { $0.id == id } })
+        selectSection(result[0].id)
     }
 }
 

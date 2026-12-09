@@ -23,8 +23,7 @@ struct MoodboardView: View {
     @State private var sketching = false
     @State private var showsInstalledFonts = false
     @State private var sampleText = ""
-    /// The sketch item new strokes join, and the points of the stroke in progress.
-    @State private var sketch: UUID?
+    /// The points of the stroke in progress.
     @State private var points: [CGPoint] = []
     @State private var guides = CanvasGeometry.Snap()
 
@@ -142,21 +141,36 @@ struct MoodboardView: View {
         case .move(let d) where selection.contains(item.id):
             return item.frame.offsetBy(dx: d.width, dy: d.height)
         case .resize(let id, let corner, let delta) where id == item.id:
-            return resized(item, corner: corner, delta: delta)
+            return resized(item, corner: corner, delta: delta).frame
         default:
             return item.frame
         }
     }
 
-    private func resized(_ item: CanvasItem, corner: Corner, delta: CGSize) -> CGRect {
+    /// The item with the text size it has while a corner is being dragged.
+    private func displayed(_ item: CanvasItem) -> CanvasItem {
+        guard case .resize(let id, let corner, let delta) = interaction, id == item.id,
+              let scale = resized(item, corner: corner, delta: delta).fontScale else { return item }
+        var copy = item
+        copy.fontScale = scale
+        return copy
+    }
+
+    /// The frame an item gets from dragging a corner. Dragging a corner of text makes the
+    /// writing bigger or smaller, the way it does a picture, and gives its new `fontScale`.
+    private func resized(_ item: CanvasItem, corner: Corner, delta: CGSize) -> (frame: CGRect, fontScale: Double?) {
         guard case .text(let string, let textSize) = item.content else {
-            return CanvasGeometry.resize(item.frame, corner: corner, by: delta, rotation: item.rotation ?? 0)
+            return (CanvasGeometry.resize(item.frame, corner: corner, by: delta, rotation: item.rotation ?? 0), nil)
         }
         let delta = CanvasGeometry.rotate(delta, degrees: -(item.rotation ?? 0))
-        // Text reflows: dragging changes the width and the height follows.
-        let width = max(item.frame.width + (corner.isLeft ? -delta.width : delta.width), 60)
-        return CGRect(x: corner.isLeft ? item.frame.maxX - width : item.frame.minX, y: item.frame.minY,
-                      width: width, height: TextMetrics.height(string, textSize, width: width))
+        let before = item.fontScale ?? 1
+        let dragged = max(item.frame.width + (corner.isLeft ? -delta.width : delta.width), 40)
+        let next = min(max(before * Double(dragged / max(item.frame.width, 1)), Moodboard.fontScaleRange.lowerBound),
+                       Moodboard.fontScaleRange.upperBound)
+        let width = item.frame.width * CGFloat(next / before)
+        let frame = CGRect(x: corner.isLeft ? item.frame.maxX - width : item.frame.minX, y: item.frame.minY, width: width,
+                           height: TextMetrics.height(string, points: textSize.points * CGFloat(next), width: width))
+        return (frame, next)
     }
 
     private func displayedRotation(_ item: CanvasItem) -> Double {
@@ -168,7 +182,7 @@ struct MoodboardView: View {
         let rect = viewport.toScreen(displayedFrame(item))
         let isEditing = editing == .text(item.id) || editing == .note(item.id)
         return CanvasItemView(
-            item: item, screenSize: rect.size, scale: viewport.scale,
+            item: displayed(item), screenSize: rect.size, scale: viewport.scale,
             isSelected: selection.contains(item.id),
             showsHandles: selection == [item.id] && editing == nil,
             editing: editing,
@@ -177,8 +191,11 @@ struct MoodboardView: View {
             onResize: { corner, translation, ended in
                 let delta = CGSize(width: translation.width / viewport.scale, height: translation.height / viewport.scale)
                 if ended {
-                    let frame = resized(item, corner: corner, delta: delta)
-                    edit { $0.update(item.id) { $0.frame = frame } }
+                    let result = resized(item, corner: corner, delta: delta)
+                    edit { $0.update(item.id) {
+                        $0.frame = result.frame
+                        if let scale = result.fontScale { $0.fontScale = abs(scale - 1) < 0.005 ? nil : (scale * 1000).rounded() / 1000 }
+                    } }
                     interaction = nil
                 } else {
                     interaction = .resize(item.id, corner, delta)
@@ -265,10 +282,11 @@ struct MoodboardView: View {
             Button("Edit Text") { selection = [item.id]; editing = .text(item.id) }
             Menu("Text Size") {
                 ForEach(TextSize.allCases, id: \.self) { value in
-                    Toggle(LocalizedStringKey(value.rawValue.capitalized), isOn: Binding(get: { value == current }, set: { _ in
+                    Toggle(LocalizedStringKey(value.rawValue.capitalized), isOn: Binding(get: { value == current && item.fontScale == nil }, set: { _ in
                         edit { $0.update(item.id) {
                             $0.content = .text(string, value)
-                            $0.frame.size.height = TextMetrics.height(string, value, width: $0.frame.width)
+                            $0.fontScale = nil
+                            $0.frame.size.height = TextMetrics.height(string, points: value.points, width: $0.frame.width)
                         } }
                     }))
                 }
@@ -437,7 +455,7 @@ struct MoodboardView: View {
             guard case .text(_, let textSize) = item.content else { return }
             edit(coalescing: "text-\(item.id)") { $0.update(item.id) {
                 $0.content = .text(string, textSize)
-                $0.frame.size.height = TextMetrics.height(string, textSize, width: $0.frame.width)
+                $0.frame.size.height = TextMetrics.height(string, points: $0.textPoints ?? textSize.points, width: $0.frame.width)
             } }
         })
     }
@@ -476,7 +494,7 @@ struct MoodboardView: View {
             .onEnded { _ in
                 if case .tool(let tool) = DrawTools.shared.mode, !points.isEmpty {
                     let stroke = Stroke(tool: tool, color: DrawTools.shared.color, width: DrawTools.shared.width, points: points)
-                    edit { sketch = $0.draw(stroke, into: sketch) }
+                    edit { $0.draw(stroke) }
                 }
                 points = []
                 store.endCoalescing()
@@ -485,7 +503,6 @@ struct MoodboardView: View {
 
     private func stopSketching() {
         sketching = false
-        sketch = nil
         points = []
     }
 
@@ -505,8 +522,16 @@ struct MoodboardView: View {
                 if colourable.contains(where: { $0.color != nil }) {
                     Button("Default") { edit { b in for item in colourable { b.update(item.id) { $0.color = nil } } } }
                 }
+                Divider().frame(height: 14)
+                Text("Size")
+                BarButton(symbol: "minus", help: "Smaller") { resize(Set(colourable.map(\.id)), by: 1 / 1.25) }
+                BarButton(symbol: "plus", help: "Larger") { resize(Set(colourable.map(\.id)), by: 1.25) }
             }
         }
+    }
+
+    private func resize(_ ids: Set<UUID>, by factor: Double) {
+        edit(coalescing: "size-\(ids.hashValue)") { $0.scale(ids, by: factor) { TextMetrics.height($0, points: $1, width: $2) } }
     }
 
     private func recolour(_ ids: Set<UUID>, _ hex: String) {
@@ -709,7 +734,7 @@ struct MoodboardView: View {
     private func addText(at point: CGPoint) {
         finishEditing()
         let width: CGFloat = 260
-        let height = TextMetrics.height("", .medium, width: width)
+        let height = TextMetrics.height("", points: TextSize.medium.points, width: width)
         let item = CanvasItem(content: .text("", .medium),
                               frame: CGRect(x: point.x, y: point.y - height / 2, width: width, height: height))
         // Shares the typing key, so one undo removes the new element and its text.

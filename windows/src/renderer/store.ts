@@ -76,6 +76,9 @@ function restore(snapshot: Library) {
     const q = result.projects.find(x => x.id === p.id)
     if (!q) continue
     if (q.sections.some(s => s.id === p.selectedSectionID)) q.selectedSectionID = p.selectedSectionID
+    // Which tabs are open is not an edit, so undo leaves it as it is.
+    const closed = (p.closedSectionIDs ?? []).filter(c => q.sections.some(s => s.id === c))
+    if (closed.length) q.closedSectionIDs = closed; else delete q.closedSectionIDs
     for (const s of p.sections) {
       const m = moodboardOf(s), t = moodboardOf(q.sections.find(x => x.id === s.id) ?? s)
       if (m && t && q.sections.some(x => x.id === s.id)) t.viewport = m.viewport

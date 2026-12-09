@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import WebKit
 
 enum WorkspaceKey {
     case delete, escape, paste, selectAll, duplicate, space, group, ungroup
@@ -24,6 +25,7 @@ struct WorkspaceEvents: NSViewRepresentable {
     final class MonitorView: NSView {
         var handlers: WorkspaceEvents?
         private var monitor: Any?
+        private var observer: Any?
 
         override var isFlipped: Bool { true }
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -32,19 +34,32 @@ struct WorkspaceEvents: NSViewRepresentable {
             super.viewDidMoveToWindow()
             stop()
             guard window != nil else { return }
-            monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .scrollWheel, .magnify]) { [weak self] event in
+            monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .scrollWheel, .magnify, .leftMouseDown]) { [weak self] event in
                 guard let self, self.handle(event) else { return event }
                 return nil
+            }
+            // A website hands over Backspace and Delete when you are not typing into it.
+            observer = NotificationCenter.default.addObserver(forName: SiteBrowser.deleteKey, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self, let window = self.window, window.isKeyWindow, window.attachedSheet == nil else { return }
+                    _ = self.handlers?.onKey(.delete)
+                }
             }
         }
 
         func stop() {
             if let monitor { NSEvent.removeMonitor(monitor) }
             monitor = nil
+            if let observer { NotificationCenter.default.removeObserver(observer) }
+            observer = nil
         }
 
         private func handle(_ event: NSEvent) -> Bool {
             guard let window, event.window === window, window.attachedSheet == nil, let handlers else { return false }
+            if event.type == .leftMouseDown {
+                releaseKeyboard(event, in: window)
+                return false
+            }
             if event.type == .keyDown {
                 let responder = window.firstResponder
                 if responder is NSText || responder is NSTableView || SiteBrowser.hasFocus(responder) { return false }
@@ -64,6 +79,20 @@ struct WorkspaceEvents: NSViewRepresentable {
                 return true
             }
             return false
+        }
+
+        /// A press on the board takes the keyboard back from a website or the address bar,
+        /// so Backspace and the arrow keys act on the board, not on whatever was last typed in.
+        private func releaseKeyboard(_ event: NSEvent, in window: NSWindow) {
+            guard bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
+            let responder = window.firstResponder
+            guard responder is NSText || SiteBrowser.hasFocus(responder) else { return }
+            var view = window.contentView?.hitTest(event.locationInWindow)
+            while let current = view {
+                if current is NSText || current is NSTextField || current is WKWebView { return }
+                view = current.superview
+            }
+            window.makeFirstResponder(nil)
         }
 
         private static func key(for event: NSEvent) -> WorkspaceKey? {

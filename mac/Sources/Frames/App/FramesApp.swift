@@ -17,6 +17,9 @@ struct FramesApp: App {
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1280, height: 820)
         .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") { Task { await Updater.shared.check(manual: true) } }
+            }
             CommandGroup(replacing: .newItem) {
                 Button("New Project") { store.createProject() }
                     .keyboardShortcut("n")
@@ -113,6 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.regular)
         let theme = UserDefaults.standard.string(forKey: Preference.theme).flatMap(AppTheme.init)
         NSApp.appearance = theme?.nsAppearance
+        Updater.shared.checkAtLaunch()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }

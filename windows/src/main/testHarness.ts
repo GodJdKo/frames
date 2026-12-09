@@ -1,11 +1,11 @@
-import type { BrowserWindow } from 'electron'
+import { webContents, type BrowserWindow } from 'electron'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 /** Development only: runs the steps in the file named by FRAMES_TEST_STEPS and saves screenshots. */
 export async function runTestSteps(win: BrowserWindow) {
   const out = process.env.FRAMES_TEST_OUT!
-  const steps: { wait?: number; eval?: string; shot?: string; width?: number; height?: number }[] =
+  const steps: { wait?: number; eval?: string; shot?: string; width?: number; height?: number; click?: [number, number] | string; key?: string; button?: 'left' | 'right'; guestKeys?: string[] }[] =
     process.env.FRAMES_TEST_STEPS ? JSON.parse(readFileSync(process.env.FRAMES_TEST_STEPS, 'utf8')) : [{ wait: 1500, shot: 'start' }]
   win.setSize(1280, 820)
   for (const s of steps) {
@@ -13,6 +13,23 @@ export async function runTestSteps(win: BrowserWindow) {
     if (s.wait) await new Promise(r => setTimeout(r, s.wait))
     if (s.eval) {
       try { console.log('TEST', JSON.stringify(await win.webContents.executeJavaScript(s.eval))) } catch (e) { console.log('TEST error', (e as Error).message) }
+    }
+    // A real press and a real key, sent to the window the way a mouse and keyboard would.
+    if (s.click) {
+      // Either a point, or a script that answers with one.
+      const [x, y] = typeof s.click === 'string' ? await win.webContents.executeJavaScript(s.click) as [number, number] : s.click
+      win.webContents.sendInputEvent({ type: 'mouseMove', x: Math.round(x), y: Math.round(y) })
+      await new Promise(r => setTimeout(r, 150))
+      for (const type of ['mouseDown', 'mouseUp'] as const) win.webContents.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), button: s.button ?? 'left', clickCount: 1 })
+    }
+    if (s.key) for (const type of ['keyDown', 'keyUp'] as const) win.webContents.sendInputEvent({ type, keyCode: s.key })
+    // Keys typed while a website has the keyboard: they go to the website, not to the app window.
+    if (s.guestKeys) {
+      const guest = webContents.getAllWebContents().find(w => w.getType() === 'webview')
+      for (const k of s.guestKeys) {
+        if (k.length === 1) guest?.sendInputEvent({ type: 'char', keyCode: k })
+        else for (const type of ['keyDown', 'keyUp'] as const) guest?.sendInputEvent({ type, keyCode: k })
+      }
     }
     if (s.shot) writeFileSync(join(out, `${s.shot}.png`), (await win.webContents.capturePage()).toPNG())
   }

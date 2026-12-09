@@ -108,6 +108,9 @@ public final class LibraryStore {
                 if project.sections.contains(where: { $0.id == current.selectedSectionID }) {
                     project.selectedSectionID = current.selectedSectionID
                 }
+                // Which tabs are open is not an edit, so undo leaves it as it is.
+                let closed = (current.closedSectionIDs ?? []).filter { id in project.sections.contains { $0.id == id } }
+                project.closedSectionIDs = closed.isEmpty ? nil : closed
                 for section in current.sections {
                     guard case .moodboard(let now) = section.content else { continue }
                     project.updateSection(section.id) {

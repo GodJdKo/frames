@@ -3,6 +3,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # ARCHS is empty for a quick build for this Mac; the GitHub build passes both processor types.
+# VERSION is the number the app reports and compares when it looks for updates; a release build sets it from the tag.
+VERSION="${VERSION:-1.0.1}"
+[[ "$VERSION" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]] || { echo "VERSION must look like 1.2.3, not '$VERSION'" >&2; exit 1; }
 swift build -c release ${ARCHS:-}
 APP=build/Frames.app
 rm -rf "$APP"
@@ -21,7 +24,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <key>CFBundleIdentifier</key><string>local.frames.app</string>
   <key>CFBundleExecutable</key><string>Frames</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0.1</string>
+  <key>CFBundleShortVersionString</key><string>__VERSION__</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.graphics-design</string>
@@ -42,5 +45,6 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   </dict></array>
 </dict></plist>
 PLIST
+sed -i '' "s/__VERSION__/$VERSION/" "$APP/Contents/Info.plist"
 codesign --force --sign - "$APP"
 echo "Built $APP"

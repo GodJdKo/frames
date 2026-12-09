@@ -159,6 +159,80 @@ final class ModelTests: XCTestCase {
         XCTAssertTrue(project.sections.contains { $0.id == project.selectedSectionID })
     }
 
+    private func threeSections() -> (Project, UUID, UUID, UUID) {
+        var project = Project(name: "Film")
+        let a = project.sections[0].id
+        let b = project.addSection(.storyboard)
+        let c = project.addSection(.palette)
+        return (project, a, b, c)
+    }
+
+    func testClosingATabHidesItButKeepsTheSection() {
+        var (project, a, b, c) = threeSections()
+        project.selectSection(a)
+        project.closeSection(b)
+        XCTAssertEqual(project.sections.map(\.id), [a, b, c])
+        XCTAssertEqual(project.openSections.map(\.id), [a, c])
+        XCTAssertEqual(project.selectedSectionID, a)
+    }
+
+    func testClosingTheShownTabMovesOnAndTheLastTabStaysOpen() {
+        var (project, a, b, c) = threeSections()
+        project.selectSection(b)
+        project.closeSection(b)
+        XCTAssertEqual(project.selectedSectionID, c)
+        project.closeSection(c)
+        XCTAssertEqual(project.selectedSectionID, a)
+        project.closeSection(a)
+        XCTAssertEqual(project.openSections.map(\.id), [a])
+        XCTAssertEqual(project.closedSectionIDs, [b, c])
+    }
+
+    func testChoosingASectionFromTheSidebarOpensItsTabAgain() {
+        var (project, a, b, _) = threeSections()
+        project.selectSection(a)
+        project.closeSection(b)
+        project.selectSection(b)
+        XCTAssertEqual(project.openSections.count, 3)
+        XCTAssertNil(project.closedSectionIDs)
+    }
+
+    func testDeletingASectionRemovesItForGoodAndForgetsItWasClosed() {
+        var (project, a, b, c) = threeSections()
+        project.selectSection(a)
+        project.closeSection(b)
+        project.deleteSection(b)
+        XCTAssertEqual(project.sections.map(\.id), [a, c])
+        XCTAssertNil(project.closedSectionIDs)
+        project.selectSection(c)
+        project.closeSection(c)
+        project.deleteSection(a)
+        XCTAssertEqual(project.sections.map(\.id), [c])
+        XCTAssertEqual(project.selectedSectionID, c)
+        XCTAssertEqual(project.openSections.count, 1)
+    }
+
+    func testClosedTabsSurviveSavingAndOldFilesStillOpen() throws {
+        var (project, a, b, _) = threeSections()
+        project.selectSection(a)
+        project.closeSection(b)
+        let again = try JSONDecoder().decode(Project.self, from: JSONEncoder().encode(project))
+        XCTAssertEqual(again.closedSectionIDs, [b])
+        // A project written before tabs could be closed has no such list.
+        let plain = Project(name: "Old")
+        let text = String(decoding: try JSONEncoder().encode(plain), as: UTF8.self)
+        XCTAssertFalse(text.contains("closedSectionIDs"))
+        XCTAssertNil(try JSONDecoder().decode(Project.self, from: Data(text.utf8)).closedSectionIDs)
+    }
+
+    func testACopyOfAProjectHasAllItsTabsOpen() {
+        var (project, a, b, _) = threeSections()
+        project.selectSection(a)
+        project.closeSection(b)
+        project.renewIdentifiers()
+        XCTAssertNil(project.closedSectionIDs)
+    }
+
     func testStoryboardOrdering() {
         var board = Storyboard()
         board.insert([asset(), asset(), asset()])

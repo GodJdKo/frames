@@ -1,12 +1,12 @@
 import { tr } from '../shared/i18n'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
-  BoardSection, CanvasItem, FontSpecimen, Moodboard, Point, Project, Rect, Size, Stroke, TextSize, UUID, Viewport, isVideo, moodboardOf, projectAddToPalette, textPoints, uuid,
+  BoardSection, CanvasItem, FontSpecimen, Moodboard, Point, Project, Rect, Size, Stroke, TextSize, UUID, Viewport, fontScaleRange, isVideo, moodboardOf, projectAddToPalette, textPoints, textSizeOf, uuid,
 } from '../shared/model'
 import {
   Alignment, Corner, addSpecimens, addSwatches, align, arrangeLines, autoArrange, bringToFront, corners, distribute, drawStroke, duplicateItem, eraseAt, expandGroups,
-  fitting, group, intersects, itemAsset, itemBounds, itemRotation, offsetRect, onScreen, openSpot, placement, recolor, rect, removeItems, resizeFromCorner, resizeTurned,
-  rh, rw, rx, ry, sendToBack, snapRect, specimenHeight, toCanvas, toScreen, toStored, ungroup, unionRects, updateItem, zoomed, midX, midY,
+  clampScale, fitting, group, intersects, itemAsset, itemBounds, itemRotation, offsetRect, onScreen, openSpot, placement, recolor, rect, removeItems, resizeFromCorner, resizeTurned,
+  rh, rw, rx, ry, scaleItems, sendToBack, setFontScale, snapRect, specimenHeight, toCanvas, toScreen, toStored, ungroup, unionRects, updateItem, zoomed, midX, midY,
 } from '../shared/board'
 import { pinterestCandidates } from '../shared/web'
 import { announce, edit, endCoalescing, navigate, warn } from './store'
@@ -27,7 +27,7 @@ type Gesture =
   | { kind: 'resize'; id: UUID; corner: Corner; start: Point; frame: Rect }
   | { kind: 'rotate'; id: UUID }
   | { kind: 'draw'; stroke: Stroke }
-type Override = { frame: Rect; rotation?: number }
+type Override = { frame: Rect; rotation?: number; fontScale?: number }
 
 const sampleDefault = 'The quick brown fox jumps over the lazy dog'
 const colourNames = ['Black', 'White', 'Grey', 'Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'Pink'].map(n => tr(n))
@@ -72,7 +72,6 @@ export function MoodboardView({ project, section, board }: { project: Project; s
   const [live, setLive] = useState<Stroke>()
   const [fitWhenReady, setFitWhenReady] = useState(false)
   const gesture = useRef<Gesture | undefined>(undefined)
-  const sketch = useRef<UUID | undefined>(undefined)
   const pending = useRef<{ timer: number; value: Viewport } | undefined>(undefined)
   const menu = useContextMenu()
   const reveal = useUI(s => s.reveal)
@@ -114,7 +113,7 @@ export function MoodboardView({ project, section, board }: { project: Project; s
   }
 
   const byId = new Map(items.map(i => [i.id, i]))
-  const shown = (i: CanvasItem): CanvasItem => { const o = over.get(i.id); return o ? { ...i, frame: o.frame, rotation: o.rotation ?? i.rotation } : i }
+  const shown = (i: CanvasItem): CanvasItem => { const o = over.get(i.id); return o ? { ...i, frame: o.frame, rotation: o.rotation ?? i.rotation, fontScale: o.fontScale ?? i.fontScale } : i }
   const local = (e: { clientX: number; clientY: number }): Point => { const r = root.current!.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] }
   const canvasPoint = (e: { clientX: number; clientY: number }) => toCanvas(view, local(e))
   const centre = (): Point => { const s = sizeNow(); return toCanvas(latest.current.view, [s[0] / 2, s[1] / 2]) }
@@ -346,8 +345,13 @@ export function MoodboardView({ project, section, board }: { project: Project; s
       const delta: [number, number] = [cp[0] - g.start[0], cp[1] - g.start[1]]
       let f = itemRotation(item) ? resizeTurned(g.frame, g.corner, delta, itemRotation(item)) : resizeFromCorner(g.frame, g.corner, delta)
       if ('text' in item.content) {
-        const w = Math.max(rw(f), 60)
-        f = rect(g.corner.endsWith('Left') ? rx(g.frame) + rw(g.frame) - w : rx(f), ry(g.frame), w, measureText(item.content.text._0, textPoints[item.content.text._1], w))
+        // Dragging a corner makes the writing bigger or smaller, the way it does a picture.
+        const w = Math.max(rw(f), 40)
+        const fontScale = clampScale((item.fontScale ?? 1) * (w / Math.max(rw(g.frame), 1)))
+        const width = rw(g.frame) * (fontScale / (item.fontScale ?? 1))
+        f = rect(g.corner.endsWith('Left') ? rx(g.frame) + rw(g.frame) - width : rx(g.frame), ry(g.frame), width, measureText(item.content.text._0, textPoints[item.content.text._1] * fontScale, width))
+        setOver(new Map([[g.id, { frame: f, fontScale }]]))
+        return
       }
       setOver(new Map([[g.id, { frame: f }]]))
     } else if (g.kind === 'rotate') {
@@ -380,13 +384,14 @@ export function MoodboardView({ project, section, board }: { project: Project; s
       const o = overRef.current
       mutate(m => { for (const [id, v] of o) updateItem(m, id, i => {
         i.frame = v.frame
+        if (v.fontScale !== undefined) setFontScale(i, v.fontScale)
         if (g.kind === 'rotate') { if (Math.round(v.rotation ?? 0) % 360 === 0) delete i.rotation; else i.rotation = Math.round((v.rotation ?? 0) * 10) / 10 }
       }) })
     } else if (g.kind === 'draw') {
       const stroke = g.stroke
       if (stroke.points.length) {
         if (stroke.points.length === 1) stroke.points = [stroke.points[0], [stroke.points[0][0] + 0.01, stroke.points[0][1]]]
-        mutate(m => { sketch.current = drawStroke(m, stroke, sketch.current) })
+        mutate(m => { drawStroke(m, stroke) })
       } else endCoalescing()
       setLive(undefined)
     }
@@ -425,9 +430,10 @@ export function MoodboardView({ project, section, board }: { project: Project; s
       ...('text' in c ? [
         { label: tr('Edit Text'), onClick: () => { setSel(new Set([item.id])); setEditing({ kind: 'text' as const, id: item.id }) } },
         { label: tr('Text Size'), items: (['small', 'medium', 'large'] as TextSize[]).map(s => ({
-          label: tr(s[0].toUpperCase() + s.slice(1)), checked: c.text._1 === s,
+          label: tr(s[0].toUpperCase() + s.slice(1)), checked: c.text._1 === s && !item.fontScale,
           onClick: () => mutate(m => updateItem(m, item.id, i => {
             i.content = { text: { _0: c.text._0, _1: s } }
+            delete i.fontScale
             i.frame = rect(rx(i.frame), ry(i.frame), rw(i.frame), measureText(c.text._0, textPoints[s], rw(i.frame)))
           })),
         })) },
@@ -484,7 +490,7 @@ export function MoodboardView({ project, section, board }: { project: Project; s
                 onText={text => mutate(m => updateItem(m, item.id, i => {
                   if (!('text' in i.content)) return
                   i.content = { text: { _0: text, _1: i.content.text._1 } }
-                  i.frame = rect(rx(i.frame), ry(i.frame), rw(i.frame), measureText(text, textPoints[i.content.text._1], rw(i.frame)))
+                  i.frame = rect(rx(i.frame), ry(i.frame), rw(i.frame), measureText(text, textSizeOf(i), rw(i.frame)))
                 }), `text-${item.id}`)} />
             </div>
           )
@@ -534,6 +540,10 @@ export function MoodboardView({ project, section, board }: { project: Project; s
           <span>{'text' in first.content ? tr('Text colour') : tr('Colour')}</span>
           <ColorRow selected={currentColour} onPick={hex => mutate(m => recolor(m, sel, hex), `colour-${[...sel].join()}`)} />
           {colourable.some(i => i.color) && <button onClick={() => mutate(m => { for (const i of m.items) if (sel.has(i.id)) delete i.color })}>{tr('Default')}</button>}
+          <BarSep />
+          <span>{tr('Size')}</span>
+          <IconButton name="minus" title={tr('Smaller')} onClick={() => mutate(m => scaleItems(m, sel, 1 / 1.25, measureText), `size-${[...sel].join()}`)} />
+          <IconButton name="plus" title={tr('Larger')} onClick={() => mutate(m => scaleItems(m, sel, 1.25, measureText), `size-${[...sel].join()}`)} />
         </FloatingBar>
       )}
 
@@ -541,7 +551,7 @@ export function MoodboardView({ project, section, board }: { project: Project; s
         <FloatingBar>
           <IconButton name="photoPlus" title={tr('Add images or videos')} onClick={() => void addMedia()} />
           <IconButton name="aa" title={tr('Add text')} onClick={() => addText(centre())} />
-          <IconButton name="scribble" title={tr('Sketch on the board')} onClick={() => { finishEditing(); setSel(new Set()); sketch.current = undefined; setDrawing(true) }} />
+          <IconButton name="scribble" title={tr('Sketch on the board')} onClick={() => { finishEditing(); setSel(new Set()); setDrawing(true) }} />
           <IconButton name="eyedropper" title={tr('Pick a colour from anywhere on screen')} onClick={() => void pickColour()} />
           <IconButton name="tidy" title={tr('Tidy up (selection, or everything)')} disabled={tidied.length < 2} onClick={() => mutate(m => autoArrange(m, new Set(tidied)))} />
           {selected.length > 1 && <MenuButton className="icon-btn" title={tr('Align, distribute and group')} items={() => arrangeItems(sel)}><Icon name="align" size={16} /></MenuButton>}
@@ -640,7 +650,7 @@ function Content({ item, scale, editing, onText, onDone }: { item: CanvasItem; s
   if ('drawing' in c) return <DrawingView drawing={c.drawing._0} w={w} h={h} scale={scale} />
   if ('font' in c) return <SpecimenView specimen={c.font._0} scale={scale} />
   const text = c.text._0
-  const style: React.CSSProperties = { fontSize: textPoints[c.text._1], color: item.color ?? 'var(--text)' }
+  const style: React.CSSProperties = { fontSize: textSizeOf(item), color: item.color ?? 'var(--text)' }
   return editing
     ? <textarea className="text-edit" autoFocus style={style} value={text} placeholder={tr('Write something')}
         onFocus={e => e.target.setSelectionRange(text.length, text.length)} onChange={e => onText(e.target.value)} onBlur={onDone} onKeyDown={e => { if (e.key === 'Escape') e.currentTarget.blur() }} />

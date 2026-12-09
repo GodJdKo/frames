@@ -3,7 +3,7 @@ import { flush } from './store'
 import { useEffect, useMemo, useState } from 'react'
 import {
   Library, Project, SectionKind, TemplateSection, UUID, deleteTemplate, kindOf, kindTitle, moveItem, renewIdentifiers, saveTemplate, search, sectionAssets, sectionFiles,
-  setInfo, setTemplate,
+  selectSection, setInfo, setTemplate,
 } from '../shared/model'
 import { edit, navigate, useApp } from './store'
 import { setSettings, useSettings } from './settings'
@@ -44,7 +44,7 @@ function SearchSheet() {
   const close = () => setUI({ search: false })
   const open = (r: (typeof results)[number]) => {
     setUI({ reveal: r.itemID, search: false })
-    navigate(l => { l.selectedProjectID = r.projectID; const p = l.projects.find(x => x.id === r.projectID); if (p) p.selectedSectionID = r.sectionID })
+    navigate(l => { l.selectedProjectID = r.projectID; const p = l.projects.find(x => x.id === r.projectID); if (p) selectSection(p, r.sectionID) })
   }
   return (
     <Sheet onClose={close} width={520} className="search">
@@ -85,6 +85,8 @@ async function changeLanguage(language: string) {
 function SettingsSheet() {
   const s = useSettings()
   const [problem, setProblem] = useState<string>()
+  const [version, setVersion] = useState('')
+  useEffect(() => { void window.studio.appVersion().then(setVersion) }, [])
   const close = () => setUI({ settings: false })
   const shown = /^#[0-9a-f]{6}$/i.test(s.accent) ? s.accent : getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toUpperCase()
   const choosePicture = async () => {
@@ -122,6 +124,17 @@ function SettingsSheet() {
       <div className="group">
         <div className="setting"><span>{tr('Show section tabs above the board')}</span><Toggle label={tr('Show section tabs above the board')} on={s.showTabs} onChange={showTabs => setSettings({ showTabs })} /></div>
         <div className="setting"><span className="caption">{tr('Sections are always listed under the open project in the sidebar.')}</span></div>
+      </div>
+
+      <div className="group-title">{tr('Updates')}</div>
+      <div className="group">
+        <div className="setting"><span>{tr('Check for updates automatically')}</span><Toggle label={tr('Check for updates automatically')} on={s.autoUpdate} onChange={autoUpdate => setSettings({ autoUpdate })} /></div>
+        <div className="setting">
+          <span className="caption">{tr('Version {0}', version)}</span>
+          <span className="grow" />
+          <button className="btn" onClick={() => void window.studio.checkForUpdates()}>{tr('Check for Updates…')}</button>
+        </div>
+        <div className="setting"><span className="caption">{tr('Updating replaces the app only. Your projects and files stay as they are.')}</span></div>
       </div>
 
       <div className="group-title">{tr('Background picture')}</div>

@@ -21,21 +21,56 @@ private func whitePNG() -> Data {
 }
 
 final class SketchTests: XCTestCase {
-    func testDrawingGrowsErasesAndRecolours() {
+    func testEveryLineIsAnItemOfItsOwnAndErasesAndRecolours() {
         var board = Moodboard()
-        let first = board.draw(line(.pen, .zero, CGPoint(x: 100, y: 0)), into: nil)
-        let second = board.draw(line(.crayon, CGPoint(x: 0, y: 200), CGPoint(x: 300, y: 200)), into: first)
-        XCTAssertEqual(first, second)
-        XCTAssertEqual(board.items.count, 1)
-        XCTAssertTrue(board.items[0].frame.contains(CGPoint(x: 299, y: 199)))
+        let first = board.draw(line(.pen, .zero, CGPoint(x: 100, y: 0)))
+        let second = board.draw(line(.crayon, CGPoint(x: 0, y: 200), CGPoint(x: 300, y: 200)))
+        // Nothing groups them, and each can be picked up by itself.
+        XCTAssertNotEqual(first, second)
+        XCTAssertEqual(board.items.count, 2)
+        XCTAssertTrue(board.items.allSatisfy { $0.groupID == nil })
+        XCTAssertTrue(board.items[1].frame.contains(CGPoint(x: 299, y: 199)))
         XCTAssertTrue(board.items[0].frame.contains(CGPoint(x: 1, y: -1)))
-        board.recolor([board.items[0].id], "#00FF00")
+        XCTAssertFalse(board.items[0].frame.contains(CGPoint(x: 150, y: 200)))
+        board.recolor([board.items[1].id], "#00FF00")
         board.erase(at: CGPoint(x: 50, y: 1), radius: 5)
+        XCTAssertEqual(board.items.map(\.id), [second])
         guard case .drawing(let d) = board.items[0].content else { return XCTFail() }
         XCTAssertEqual(d.strokes.map(\.tool), [.crayon])
         XCTAssertEqual(d.strokes[0].color, "#00FF00")
         board.erase(at: CGPoint(x: 150, y: 200), radius: 5)
         XCTAssertTrue(board.items.isEmpty)
+    }
+
+    func testAThinLineStillHasRoomToBePicked() {
+        var board = Moodboard()
+        board.draw(line(.pen, .zero, CGPoint(x: 200, y: 0)))
+        XCTAssertGreaterThanOrEqual(board.items[0].frame.height, 16)
+    }
+
+    func testTextAndLinesGetBiggerAndSmallerAboutTheirCentre() {
+        var board = Moodboard()
+        let text = CanvasItem(content: .text("Hello", .medium), frame: CGRect(x: 100, y: 100, width: 200, height: 40))
+        board.items.append(text)
+        board.draw(line(.pen, .zero, CGPoint(x: 100, y: 50)))
+        let drawing = board.items[1]
+        let picture = CanvasItem(content: .swatch("#FF0000"), frame: CGRect(x: 500, y: 500, width: 50, height: 50))
+        board.items.append(picture)
+
+        board.scale([text.id, drawing.id, picture.id], by: 2) { _, points, _ in points * 2 }
+        XCTAssertEqual(board.items[0].fontScale, 2)
+        XCTAssertEqual(board.items[0].textPoints, TextSize.medium.points * 2)
+        XCTAssertEqual(board.items[0].frame.width, 400)
+        XCTAssertEqual(board.items[0].frame.midX, 200)
+        XCTAssertEqual(board.items[1].frame.width, drawing.frame.width * 2, accuracy: 0.001)
+        XCTAssertEqual(board.items[1].frame.midX, drawing.frame.midX, accuracy: 0.001)
+        XCTAssertEqual(board.items[2].frame, picture.frame)
+
+        board.scale([text.id], by: 0.5) { _, _, _ in 20 }
+        XCTAssertNil(board.items[0].fontScale)
+        XCTAssertEqual(board.items[0].frame.width, 200)
+        board.scale([text.id], by: 1000) { _, _, _ in 20 }
+        XCTAssertEqual(board.items[0].fontScale, Moodboard.fontScaleRange.upperBound)
     }
 
     func testEveryToolPaintsRepeatably() {
@@ -161,7 +196,7 @@ final class SketchTests: XCTestCase {
                 var s = Storyboard(); s.insert([a, a]); s.frames[0].scene = "Dawn"; $0.content = .storyboard(s)
             }
             project.updateSection(project.sections[1].id) {
-                var m = Moodboard(); m.draw(line(.marker, .zero, CGPoint(x: 90, y: 40)), into: nil); $0.content = .moodboard(m)
+                var m = Moodboard(); m.draw(line(.marker, .zero, CGPoint(x: 90, y: 40))); $0.content = .moodboard(m)
             }
         }
         let project = library.projects[0]

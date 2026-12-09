@@ -170,6 +170,8 @@ function SiteView({ site, project, resizing }: { site: { id: string; name: strin
     const onMessage = async (e: Event) => {
       const { channel, args } = e as unknown as { channel: string; args: [{ link: string; image: string; title: string }] }
       if (channel === 'frames-drag') rememberWebDrag(args[0], site.id)
+      // Backspace or Delete pressed in the page, outside any text box: the board acts on it as if it had been pressed there.
+      if (channel === 'frames-key') { dispatchEvent(new KeyboardEvent('keydown', { key: args[0] as unknown as string, bubbles: true, cancelable: true })); return }
       if (channel !== 'frames-add') return
       const to = openTarget(), pick = webPickFrom(args[0], site.id, el.getURL())
       if (!to || !pick) return warn(tr('That one can’t be added from here.'))

@@ -2,7 +2,7 @@ import { tr } from '../shared/i18n'
 import { useState } from 'react'
 import {
   BoardSection, Project, SectionKind, TemplateSection, UserTemplate, addProject, addSection, builtInTemplates, deleteProject, deleteSection, kindOf, kindTitle,
-  moveItem, moveSection, renameSection, uniqueName,
+  moveItem, moveSection, renameSection, selectSection, uniqueName,
 } from '../shared/model'
 import { edit, endCoalescing, navigate, useLibrary } from './store'
 import { Anchor, ColorRow, Icon, IconButton, MenuButton, MenuItem, Popover, Rename, Sheet, divider, endTextEditing, sectionIcon, setUI, useContextMenu } from './ui'
@@ -121,20 +121,19 @@ function SectionRow({ project, section, renaming, setRenaming, menu }: {
   const mutate = (fn: (p: Project) => void) => edit(l => { const p = l.projects.find(x => x.id === project.id); if (p) fn(p) })
   return (
     <div className={`section-row ${selected ? 'selected sel' : ''}`} draggable={!renaming}
-      onClick={() => { endTextEditing(); endCoalescing(); navigate(l => { const p = l.projects.find(x => x.id === project.id); if (p) p.selectedSectionID = section.id }) }}
+      onClick={() => { endTextEditing(); endCoalescing(); navigate(l => { const p = l.projects.find(x => x.id === project.id); if (p) selectSection(p, section.id) }) }}
       onDoubleClick={() => setRenaming(section.id)}
       onDragStart={e => { e.stopPropagation(); e.dataTransfer.setData('text/plain', `section:${section.id}`) }}
       onDragOver={e => e.preventDefault()}
       onDrop={e => { const t = e.dataTransfer.getData('text/plain'); if (t.startsWith('section:')) { e.preventDefault(); mutate(p => moveSection(p, t.slice(8), p.sections.findIndex(s => s.id === section.id))) } }}
       onContextMenu={e => menu.open(e, [
         { label: tr('Rename'), onClick: () => setRenaming(section.id) },
-        { label: tr('Close Section'), disabled: project.sections.length < 2, onClick: () => mutate(p => deleteSection(p, section.id)) },
+        { label: tr('Delete Section'), danger: true, disabled: project.sections.length < 2, onClick: () => mutate(p => deleteSection(p, section.id)) },
       ])}>
       <Icon name={sectionIcon[kindOf(section)]} size={12} />
       {renaming
         ? <Rename initial={section.name} onDone={n => { setRenaming(undefined); if (n) mutate(p => renameSection(p, section.id, n)) }} />
         : <span className="ellipsis">{section.name}</span>}
-      {project.sections.length > 1 && <button className="x" title={tr('Close this section')} aria-label={tr('Close this section')} onClick={e => { e.stopPropagation(); mutate(p => deleteSection(p, section.id)) }}><Icon name="x" size={8} /></button>}
     </div>
   )
 }

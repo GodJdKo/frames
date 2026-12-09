@@ -58,7 +58,7 @@ struct SearchView: View {
         store.reveal = result.itemID
         store.navigate {
             $0.selectedProjectID = result.address.project
-            $0.updateProject(result.address.project) { $0.selectedSectionID = result.address.section }
+            $0.updateProject(result.address.project) { $0.selectSection(result.address.section) }
         }
         dismiss()
     }

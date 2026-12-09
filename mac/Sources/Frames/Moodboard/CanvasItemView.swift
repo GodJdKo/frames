@@ -2,13 +2,13 @@ import SwiftUI
 import FramesCore
 
 enum TextMetrics {
-    static func height(_ string: String, _ size: TextSize, width: CGFloat) -> CGFloat {
+    static func height(_ string: String, points: CGFloat, width: CGFloat) -> CGFloat {
         var measured = string.isEmpty ? " " : string
         if measured.hasSuffix("\n") { measured += " " }
         let bounds = (measured as NSString).boundingRect(
             with: CGSize(width: width - 8, height: .greatestFiniteMagnitude),
             options: [.usesLineFragmentOrigin, .usesFontLeading],
-            attributes: [.font: NSFont.systemFont(ofSize: size.points)])
+            attributes: [.font: NSFont.systemFont(ofSize: points)])
         return ceil(bounds.height) + 8
     }
 }
@@ -92,7 +92,7 @@ struct CanvasItemView: View {
                     }
                 }
         case .text(_, let textSize):
-            let font = Font.system(size: textSize.points * scale)
+            let font = Font.system(size: (item.textPoints ?? textSize.points) * scale)
             Group {
                 if editing == .text(item.id) {
                     FocusedField(prompt: "Write something", text: $text, onFinish: onFinishEditing)

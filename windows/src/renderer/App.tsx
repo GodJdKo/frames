@@ -1,6 +1,6 @@
 import { tr } from '../shared/i18n'
 import { useEffect, useState } from 'react'
-import { boot, edit, getState, redo, undo, useApp, warn } from './store'
+import { boot, edit, getState, redo, setActivity, undo, useApp, warn } from './store'
 import { getSettings, setSettings, useSettings } from './settings'
 import { Sidebar, createProject } from './Sidebar'
 import { Workspace } from './Workspace'
@@ -45,6 +45,8 @@ function menuCommand(c: string) {
 // Registered once: the preload has no way to take a listener away again.
 window.studio.onOpenFile(p => { void openProjectFile(p) })
 window.studio.onMenu(menuCommand)
+// While a new version downloads, the progress is shown like any other activity.
+window.studio.onUpdateProgress(percent => setActivity(percent < 100 ? tr('Downloading the update… {0}%', String(percent)) : undefined))
 
 export function App() {
   const ready = useApp(s => s.ready)

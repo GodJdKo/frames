@@ -1,5 +1,6 @@
 // Runs inside the websites shown in the browse panel. It reports what is under a drag, and
 // puts a small "+" on pictures so they can be added without dragging.
+// Backspace and Delete belong to the board unless you are typing in the page: they are handed to the app.
 import { ipcRenderer } from 'electron'
 
 function nearest(node: Element | null) {
@@ -19,6 +20,21 @@ function nearest(node: Element | null) {
 document.addEventListener('dragstart', e => {
   const t = e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement ?? null
   if (t) ipcRenderer.sendToHost('frames-drag', nearest(t))
+}, true)
+
+/** Whether a key press would type into, or edit, something on the page. */
+function isEditing(e: KeyboardEvent) {
+  const el = e.composedPath()[0]
+  if (document.designMode === 'on') return true
+  if (el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return true
+  if (el instanceof HTMLInputElement) return !['button', 'checkbox', 'radio', 'range', 'submit', 'reset', 'image', 'file', 'color'].includes(el.type)
+  return el instanceof HTMLElement && el.isContentEditable
+}
+document.addEventListener('keydown', e => {
+  if ((e.key !== 'Backspace' && e.key !== 'Delete') || e.ctrlKey || e.metaKey || e.altKey || isEditing(e)) return
+  // Not a search box or a form: the page does nothing with it (no going back), and the open board gets the key.
+  e.preventDefault()
+  ipcRenderer.sendToHost('frames-key', e.key)
 }, true)
 
 let button: HTMLButtonElement | null = null

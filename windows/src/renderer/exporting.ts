@@ -2,7 +2,7 @@ import { tr } from '../shared/i18n'
 // Mirrors FramesCore/Export.swift: the same files, sizes and page layouts.
 import {
   AssetRef, BoardSection, ColourPalette, Library, Moodboard, Project, Storyboard, Stroke, frameDuration, infoFor, isLight, isVideo, moodboardOf, paletteOf,
-  scenes, shotIsEmpty, shotListCSV, shotSummary, storyboardOf, textPoints,
+  scenes, shotIsEmpty, shotListCSV, shotSummary, storyboardOf, textSizeOf,
 } from '../shared/model'
 import { frameAspectValue, itemBounds, itemRotation, rect, rh, rw, rx, ry, unionRects, midX, midY } from '../shared/board'
 import { getState, setActivity, warn } from './store'
@@ -96,7 +96,7 @@ export async function renderMoodboard(board: Moodboard, isDark: boolean): Promis
       ctx.fillStyle = c.swatch._0; ctx.fillRect(x, y, w, h)
       write(ctx, c.swatch._0, x + 8, y + h - 22, w - 16, 11, isLight(c.swatch._0) ? '#000' : '#fff')
     } else if ('text' in c) {
-      write(ctx, c.text._0, x + 4, y + 4, w - 8, textPoints[c.text._1], item.color ?? ink())
+      write(ctx, c.text._0, x + 4, y + 4, w - 8, textSizeOf(item), item.color ?? ink())
     } else if ('drawing' in c) {
       const d = c.drawing._0
       ctx.translate(x, y)

@@ -1,7 +1,7 @@
 import { tr } from '../shared/i18n'
 import { useState } from 'react'
 import {
-  BoardSection, Project, SectionKind, addSection, deleteSection, kindTitle, moodboardOf, moveSection, paletteOf, renameSection, storyboardOf,
+  BoardSection, Project, SectionKind, addSection, closeSection, kindTitle, moodboardOf, moveSection, openSections, paletteOf, renameSection, selectSection, storyboardOf,
 } from '../shared/model'
 import { edit, endCoalescing, navigate, useProject } from './store'
 import { Icon, IconButton, MenuButton, Rename, divider, endTextEditing, sectionIcon, useContextMenu } from './ui'
@@ -44,28 +44,32 @@ function SectionTabs({ project }: { project: Project }) {
   const menu = useContextMenu()
   const mutate = (fn: (p: Project) => void) => edit(l => { const p = l.projects.find(x => x.id === project.id); if (p) fn(p) })
   const add = (kind: SectionKind, name?: string) => { let id = ''; mutate(p => { id = addSection(p, kind, name) }); if (!name) setRenaming(id) }
+  // Closing a tab only hides it. The section stays in the project and in the sidebar, where it can also be deleted.
+  const close = (id: string) => { endTextEditing(); endCoalescing(); navigate(l => { const p = l.projects.find(x => x.id === project.id); if (p) closeSection(p, id) }) }
+  const tabs = openSections(project)
+  const place = (id: string) => project.sections.findIndex(s => s.id === id)
   return (
     <div className="tabs no-drag">
-      {project.sections.map((section: BoardSection, index) => {
+      {tabs.map((section: BoardSection, index) => {
         const selected = section.id === project.selectedSectionID
         return (
           <div key={section.id} className={`tab ${selected ? 'selected sel' : ''}`} draggable={renaming !== section.id}
-            onClick={() => { endTextEditing(); endCoalescing(); navigate(l => { const p = l.projects.find(x => x.id === project.id); if (p) p.selectedSectionID = section.id }) }}
+            onClick={() => { endTextEditing(); endCoalescing(); navigate(l => { const p = l.projects.find(x => x.id === project.id); if (p) selectSection(p, section.id) }) }}
             onDoubleClick={() => setRenaming(section.id)}
             onDragStart={e => e.dataTransfer.setData('text/plain', `section:${section.id}`)}
             onDragOver={e => e.preventDefault()}
-            onDrop={e => { const t = e.dataTransfer.getData('text/plain'); if (t.startsWith('section:')) { e.preventDefault(); mutate(p => moveSection(p, t.slice(8), index)) } }}
+            onDrop={e => { const t = e.dataTransfer.getData('text/plain'); if (t.startsWith('section:')) { e.preventDefault(); mutate(p => moveSection(p, t.slice(8), place(section.id))) } }}
             onContextMenu={e => menu.open(e, [
               { label: tr('Rename'), onClick: () => setRenaming(section.id) },
-              { label: tr('Move Left'), disabled: index === 0, onClick: () => mutate(p => moveSection(p, section.id, index - 1)) },
-              { label: tr('Move Right'), disabled: index === project.sections.length - 1, onClick: () => mutate(p => moveSection(p, section.id, index + 1)) },
+              { label: tr('Move Left'), disabled: index === 0, onClick: () => mutate(p => moveSection(p, section.id, place(tabs[index - 1].id))) },
+              { label: tr('Move Right'), disabled: index === tabs.length - 1, onClick: () => mutate(p => moveSection(p, section.id, place(tabs[index + 1].id))) },
               divider,
-              { label: tr('Close Section'), disabled: project.sections.length < 2, onClick: () => mutate(p => deleteSection(p, section.id)) },
+              { label: tr('Close Section'), disabled: tabs.length < 2, onClick: () => close(section.id) },
             ])}>
             {renaming === section.id
               ? <Rename initial={section.name} style={{ width: 130 }} onDone={n => { setRenaming(undefined); if (n) mutate(p => renameSection(p, section.id, n)) }} />
               : <span>{section.name}</span>}
-            {project.sections.length > 1 && <button className="x" title={tr('Close this section')} aria-label={tr('Close this section')} onClick={e => { e.stopPropagation(); mutate(p => deleteSection(p, section.id)) }}><Icon name="x" size={8} /></button>}
+            {tabs.length > 1 && <button className="x" title={tr('Close this section')} aria-label={tr('Close this section')} onClick={e => { e.stopPropagation(); close(section.id) }}><Icon name="x" size={8} /></button>}
           </div>
         )
       })}
