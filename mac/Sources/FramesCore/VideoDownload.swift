@@ -129,12 +129,16 @@ public enum VideoDownload {
                 }
             }
         }
+        // The real length, since the Mac misreads it in these files (often twice as long).
+        common += ["--print-to-file", "%(duration)s", work.appendingPathComponent("duration.txt").path]
         try await fetch("bv*[vcodec^=avc1][height<=1080]/bv*[vcodec^=avc1]/b[ext=mp4]", as: "picture")
         try? await fetch("ba[ext=m4a]/ba[acodec^=mp4a]", as: "sound")
         let files = (try? FileManager.default.contentsOfDirectory(at: work, includingPropertiesForKeys: nil)) ?? []
         func file(_ name: String) -> URL? {
             files.first { $0.lastPathComponent.hasPrefix(name + ".") && !["part", "log", "ytdl"].contains($0.pathExtension) }
         }
+        let seconds = (try? String(contentsOf: work.appendingPathComponent("duration.txt"), encoding: .utf8))?
+            .split(separator: "\n").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }.first
         guard let picture = file("picture") else { throw Problem.failed("") }
         let sound = file("sound")
         let output = work.appendingPathComponent("video.mp4")
@@ -146,7 +150,7 @@ public enum VideoDownload {
                 try? FileManager.default.removeItem(at: output)
             }
         }
-        try await encodeWithMac(picture: picture, sound: sound, to: output)
+        try await encodeWithMac(picture: picture, sound: sound, seconds: seconds, to: output)
         return output
     }
 
@@ -160,30 +164,100 @@ public enum VideoDownload {
         try await run(ffmpeg, arguments, in: work)
     }
 
-    /// The Mac's own HEVC encoder, putting picture and sound together.
-    private static func encodeWithMac(picture: URL, sound: URL?, to output: URL) async throws {
-        let composition = AVMutableComposition()
+    /// The Mac's own HEVC encoder, putting picture and sound together, at 60%
+    /// of the original's bit rate. If that isn't smaller, the original picture
+    /// is kept as it is.
+    private static func encodeWithMac(picture: URL, sound: URL?, seconds: Double?, to output: URL) async throws {
         let source = AVURLAsset(url: picture)
         guard let track = try await source.loadTracks(withMediaType: .video).first else { throw Problem.failed("") }
-        let length = try await source.load(.duration)
-        let range = CMTimeRange(start: .zero, duration: length)
-        let video = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)
-        try video?.insertTimeRange(range, of: track, at: .zero)
-        video?.preferredTransform = try await track.load(.preferredTransform)
-        let audioSource = sound.map { AVURLAsset(url: $0) } ?? source
-        if let audio = try await audioSource.loadTracks(withMediaType: .audio).first {
-            let audioLength = try await audioSource.load(.duration)
-            let added = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
-            try added?.insertTimeRange(CMTimeRange(start: .zero, duration: CMTimeMinimum(length, audioLength)), of: audio, at: .zero)
+        let size = try await track.load(.naturalSize)
+        var length = try await source.load(.duration).seconds
+        if let seconds, seconds > 0, !length.isFinite || seconds < length { length = seconds }
+        let range = CMTimeRange(start: .zero, duration: CMTime(seconds: length, preferredTimescale: 600))
+        let bytes = Double((try? picture.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
+        let original = length > 0 ? bytes * 8 / length : 4_000_000
+        let hevc: [String: Any] = [
+            AVVideoCodecKey: AVVideoCodecType.hevc,
+            AVVideoWidthKey: Int(size.width), AVVideoHeightKey: Int(size.height),
+            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: Int(max(600_000, original * 0.6))],
+        ]
+        do {
+            try await write(picture: picture, sound: sound, range: range, video: hevc, to: output)
+            let made = Double((try? output.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? .max)
+            let soundBytes = Double(sound.flatMap { try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize } ?? 0)
+            if made < bytes + soundBytes { return }
+        } catch {}
+        try? FileManager.default.removeItem(at: output)
+        try await write(picture: picture, sound: sound, range: range, video: nil, to: output)
+    }
+
+    /// Writes picture and sound into one MP4, the picture re-encoded with `video`
+    /// settings or copied when they are nil. The sound is always copied.
+    private static func write(picture: URL, sound: URL?, range: CMTimeRange, video settings: [String: Any]?,
+                              to output: URL) async throws {
+        let source = AVURLAsset(url: picture)
+        guard let track = try await source.loadTracks(withMediaType: .video).first else { throw Problem.failed("") }
+        let transform = try await track.load(.preferredTransform)
+        let reader = try AVAssetReader(asset: source)
+        reader.timeRange = range
+        let pixels: [String: Any]? = settings == nil ? nil
+            : [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange]
+        let pictureOut = AVAssetReaderTrackOutput(track: track, outputSettings: pixels)
+        reader.add(pictureOut)
+
+        let writer = try AVAssetWriter(outputURL: output, fileType: .mp4)
+        writer.shouldOptimizeForNetworkUse = true
+        let format = try await track.load(.formatDescriptions).first
+        let pictureIn = AVAssetWriterInput(mediaType: .video, outputSettings: settings,
+                                           sourceFormatHint: settings == nil ? format : nil)
+        pictureIn.transform = transform
+        pictureIn.expectsMediaDataInRealTime = false
+        writer.add(pictureIn)
+
+        var soundReader: AVAssetReader?
+        var soundOut: AVAssetReaderTrackOutput?
+        var soundIn: AVAssetWriterInput?
+        let soundAsset = sound.map { AVURLAsset(url: $0) } ?? source
+        if let audio = try await soundAsset.loadTracks(withMediaType: .audio).first {
+            let audioReader = try AVAssetReader(asset: soundAsset)
+            audioReader.timeRange = range
+            let out = AVAssetReaderTrackOutput(track: audio, outputSettings: nil)
+            audioReader.add(out)
+            let input = AVAssetWriterInput(mediaType: .audio, outputSettings: nil,
+                                           sourceFormatHint: try await audio.load(.formatDescriptions).first)
+            input.expectsMediaDataInRealTime = false
+            writer.add(input)
+            (soundReader, soundOut, soundIn) = (audioReader, out, input)
         }
-        guard let export = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetHEVC1920x1080) else {
-            throw Problem.failed("")
+
+        guard reader.startReading(), soundReader?.startReading() ?? true, writer.startWriting() else {
+            throw Problem.failed(writer.error?.localizedDescription ?? reader.error?.localizedDescription ?? "")
         }
-        export.outputURL = output
-        export.outputFileType = .mp4
-        export.shouldOptimizeForNetworkUse = true
-        await export.export()
-        guard export.status == .completed else { throw Problem.failed(export.error?.localizedDescription ?? "") }
+        writer.startSession(atSourceTime: range.start)
+        async let pictureDone: Void = pump(pictureOut, into: pictureIn, label: "picture")
+        if let soundOut, let soundIn { await pump(soundOut, into: soundIn, label: "sound") }
+        await pictureDone
+        await writer.finishWriting()
+        guard writer.status == .completed, reader.status != .failed else {
+            throw Problem.failed(writer.error?.localizedDescription ?? reader.error?.localizedDescription ?? "")
+        }
+    }
+
+    private static func pump(_ output: AVAssetReaderOutput, into input: AVAssetWriterInput, label: String) async {
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            var finished = false
+            input.requestMediaDataWhenReady(on: DispatchQueue(label: "frames.download.\(label)")) {
+                guard !finished else { return }
+                while input.isReadyForMoreMediaData {
+                    guard let sample = output.copyNextSampleBuffer(), input.append(sample) else {
+                        finished = true
+                        input.markAsFinished()
+                        done.resume()
+                        return
+                    }
+                }
+            }
+        }
     }
 
     private static func run(_ tool: URL, _ arguments: [String], in work: URL) async throws {
