@@ -31,15 +31,20 @@ public struct AssetInfo: Codable, Equatable, Sendable {
     public var author: String?
     public var title: String?
     public var tags: [String]?
+    /// The address the full picture was downloaded from. When it is set and the stored
+    /// file is smaller than the picture, the stored file is a preview and the full
+    /// picture is fetched from here when it is needed.
+    public var original: URL?
 
-    public init(source: URL? = nil, author: String? = nil, title: String? = nil, tags: [String]? = nil) {
+    public init(source: URL? = nil, author: String? = nil, title: String? = nil, tags: [String]? = nil, original: URL? = nil) {
         self.source = source
         self.author = author
         self.title = title
         self.tags = tags
+        self.original = original
     }
 
-    public var isEmpty: Bool { source == nil && author == nil && title == nil && (tags ?? []).isEmpty }
+    public var isEmpty: Bool { source == nil && author == nil && title == nil && (tags ?? []).isEmpty && original == nil }
 
     public static func tags(from text: String) -> [String] {
         var seen: Set<String> = []
@@ -644,6 +649,16 @@ public struct Library: Codable, Equatable, Sendable {
 
     public var referencedAssetNames: Set<String> {
         Set((projects + (templates ?? []).map(\.project)).flatMap { $0.sections.flatMap(\.fileNames) })
+    }
+
+    /// Every asset used by a project or template.
+    public var allAssets: [AssetRef] {
+        (projects + (templates ?? []).map(\.project)).flatMap { $0.sections.flatMap(\.assets) }
+    }
+
+    /// Download addresses of pictures stored as previews, by file name.
+    public var originalAddresses: [String: URL] {
+        (info ?? [:]).compactMapValues(\.original)
     }
 
     /// A copy whose references to the files in `renamed` point at their new names,

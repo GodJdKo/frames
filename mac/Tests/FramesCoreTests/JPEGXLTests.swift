@@ -109,3 +109,84 @@ final class JPEGXLTests: XCTestCase {
         }
     }
 }
+
+final class WebPreviewTests: XCTestCase {
+    private func fakeDownload(_ data: Data) -> @Sendable (URL) async throws -> URL {
+        { _ in
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
+            try data.write(to: file)
+            return file
+        }
+    }
+
+    func testWebPictureIsStoredAsPreviewWithFullSize() throws {
+        let store = AssetStore(root: temporaryRoot(), compressesImages: { true }, keepsPreviews: { true })
+        let ref = try store.importImage(data: photo(width: 3000, height: 2000, type: .jpeg), previewOnly: true)
+        XCTAssertEqual([ref.pixelWidth, ref.pixelHeight], [3000, 2000])
+        XCTAssertEqual(store.storedLongSide(of: ref), ImageCompressor.previewSide)
+        // Without a way to download it again, the full picture is kept.
+        let kept = try store.importImage(data: photo(width: 3000, height: 2000, type: .jpeg))
+        XCTAssertEqual(store.storedLongSide(of: kept), 3000)
+    }
+
+    func testFullPictureIsFetchedWhenZoomedIn() async throws {
+        let root = temporaryRoot()
+        let full = photo(width: 3000, height: 2000, type: .jpeg)
+        let store = AssetStore(root: root, compressesImages: { true }, keepsPreviews: { true })
+        let ref = try store.importImage(data: full, previewOnly: true)
+        let originals = OriginalCache(root: root, download: fakeDownload(full))
+        originals.update([ref.fileName: URL(string: "https://example.com/a.jpg")!])
+        let cache = ThumbnailCache(store: store, originals: originals)
+
+        XCTAssertEqual(cache.image(ref, bucket: 1280)?.width, 1280) // the preview is enough
+        let arrived = expectation(forNotification: OriginalCache.didArrive, object: ref.fileName)
+        XCTAssertEqual(cache.image(ref, bucket: 4096)?.width, 2048) // preview while downloading
+        await fulfillment(of: [arrived], timeout: 10)
+        XCTAssertEqual(cache.image(ref, bucket: 4096)?.width, 3000)
+    }
+
+    func testDeadLinkKeepsThePreview() async throws {
+        let root = temporaryRoot()
+        let store = AssetStore(root: root, compressesImages: { true }, keepsPreviews: { true })
+        let ref = try store.importImage(data: photo(width: 3000, height: 2000, type: .jpeg), previewOnly: true)
+        let originals = OriginalCache(root: root, download: { _ in throw URLError(.fileDoesNotExist) })
+        originals.update([ref.fileName: URL(string: "https://example.com/gone.jpg")!])
+        let cache = ThumbnailCache(store: store, originals: originals)
+        XCTAssertEqual(cache.image(ref, bucket: 4096)?.width, 2048)
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(cache.image(ref, bucket: 4096)?.width, 2048)
+    }
+
+    @MainActor func testExistingWebPicturesBecomePreviews() async throws {
+        let root = temporaryRoot()
+        let full = photo(width: 3000, height: 2000, type: .jpeg)
+        let other = photo(width: 2600, height: 2000, type: .jpeg)
+        let store = LibraryStore(root: root, compressesImages: { true }, keepsPreviews: { true },
+                                 originals: OriginalCache(root: root, download: fakeDownload(full)))
+        let projectID = try XCTUnwrap(store.library.selectedProjectID)
+        let boardID = store.storyboardID()
+        let a = try store.assets.importImage(data: full)      // from the web, address known
+        let b = try store.assets.importImage(data: full)      // from the web, page only
+        let c = try store.assets.importImage(data: full)      // the page now shows another picture
+        let d = try store.assets.importImage(data: full)      // a local file
+        store.editStoryboard(boardID, in: projectID) { $0.insert([a, b, c, d]) }
+        store.edit {
+            $0.setInfo(AssetInfo(source: URL(string: "https://example.com/a"), original: URL(string: "https://example.com/a.jpg")), for: a.fileName)
+            $0.setInfo(AssetInfo(source: URL(string: "https://example.com/b")), for: b.fileName)
+            $0.setInfo(AssetInfo(source: URL(string: "https://example.com/c")), for: c.fileName)
+        }
+        let saved = await store.keepPreviewsOfWebPictures { page in
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
+            try (page.lastPathComponent == "b" ? full : other).write(to: file)
+            return (file, AssetInfo(source: page, original: page.appendingPathExtension("jpg")))
+        }
+        XCTAssertGreaterThan(saved, 0)
+        XCTAssertEqual(store.assets.storedLongSide(of: a), ImageCompressor.previewSide)
+        XCTAssertEqual(store.assets.storedLongSide(of: b), ImageCompressor.previewSide)
+        XCTAssertEqual(store.library.info?[b.fileName]?.original, URL(string: "https://example.com/b.jpg"))
+        XCTAssertEqual(store.assets.storedLongSide(of: c), 3000)
+        XCTAssertNil(store.library.info?[c.fileName]?.original)
+        XCTAssertEqual(store.assets.storedLongSide(of: d), 3000)
+        XCTAssertEqual(LibraryStore(root: root).library.info, store.library.info)
+    }
+}

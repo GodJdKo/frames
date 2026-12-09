@@ -16,8 +16,9 @@ export interface AssetRef { fileName: string; pixelWidth: number; pixelHeight: n
 export const isVideo = (a: AssetRef) => a.duration !== undefined
 export const aspectRatio = (a: AssetRef) => (a.pixelHeight > 0 ? a.pixelWidth / a.pixelHeight : 1)
 
-export interface AssetInfo { source?: string; author?: string; title?: string; tags?: string[] }
-export const infoIsEmpty = (i: AssetInfo) => !i.source && !i.author && !i.title && !(i.tags?.length)
+/** original: where the full picture can be downloaded again, when the Mac app keeps only a preview of it. */
+export interface AssetInfo { source?: string; author?: string; title?: string; tags?: string[]; original?: string }
+export const infoIsEmpty = (i: AssetInfo) => !i.source && !i.author && !i.title && !(i.tags?.length) && !i.original
 export function parseTags(text: string): string[] {
   const seen = new Set<string>()
   return text.split(',').map(t => t.trim()).filter(t => t && !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase()))

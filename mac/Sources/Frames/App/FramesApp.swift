@@ -4,7 +4,8 @@ import FramesCore
 @main
 struct FramesApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @State private var store = LibraryStore(compressesImages: { ImageCompressor.isEnabled })
+    @State private var store = LibraryStore(compressesImages: { ImageCompressor.isEnabled },
+                                                keepsPreviews: { ImageCompressor.keepsPreviews })
 
     var body: some Scene {
         Window("Frames", id: "main") {

@@ -200,13 +200,16 @@ public struct ArenaClient: Sendable {
         guard let id = Self.blockID(from: url) else {
             var last: Error = ArenaError.notMedia
             for candidate in Pinterest.imageCandidates(for: url) {
-                do { return (try await Self.fetchMedia(candidate), AssetInfo(source: url)) } catch { last = error }
+                do { return (try await Self.fetchMedia(candidate), AssetInfo(source: url, original: candidate)) } catch { last = error }
             }
             throw last
         }
         let found = try await block(id)
         switch found.media {
-        case .image(let file, _), .video(let file, _): return (try await Self.fetchMedia(file), found.credit)
+        case .image(let file, _), .video(let file, _):
+            var credit = found.credit
+            credit.original = file
+            return (try await Self.fetchMedia(file), credit)
         default: throw ArenaError.notMedia
         }
     }

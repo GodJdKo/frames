@@ -111,6 +111,7 @@ struct SettingsView: View {
 private struct StorageSettings: View {
     @Environment(LibraryStore.self) private var store
     @AppStorage(ImageCompressor.preferenceKey) private var compresses = true
+    @AppStorage(ImageCompressor.previewPreferenceKey) private var keepsPreviews = true
     @State private var confirming = false
     @State private var result: String?
 
@@ -118,6 +119,10 @@ private struct StorageSettings: View {
         Section("Storage") {
             Toggle("Store new pictures as JPEG XL", isOn: $compresses)
             Text("JPEG files are recompressed without any loss. Other pictures are stored at a quality you can't tell apart from the original.")
+                .font(.caption).foregroundStyle(.secondary)
+            Toggle("Keep only a preview of large web pictures", isOn: $keepsPreviews)
+                .disabled(!compresses)
+            Text("Pictures added from a web page or Are.na are kept at board size. The full picture is downloaded again when you zoom in or present. If the link stops working, the preview stays.")
                 .font(.caption).foregroundStyle(.secondary)
             HStack {
                 Button("Convert Existing Pictures…") { confirming = true }
@@ -128,15 +133,20 @@ private struct StorageSettings: View {
         .confirmationDialog("Convert every stored picture to JPEG XL?", isPresented: $confirming) {
             Button("Convert") { convert() }
         } message: {
-            Text("The original files are replaced, and Undo forgets earlier changes. This can take a few minutes.")
+            Text("The original files are replaced, and Undo forgets earlier changes. Large web pictures are checked online first. This can take a few minutes.")
         }
     }
 
     private func convert() {
         store.activity = String(localized: "Converting pictures…")
         result = nil
+        let arena = ArenaSession.shared.client
         Task {
-            let saved = await store.compressLibrary()
+            var saved = await store.compressLibrary()
+            if keepsPreviews {
+                store.activity = String(localized: "Checking web pictures…")
+                saved += await store.keepPreviewsOfWebPictures { try await arena.mediaFile(for: $0) }
+            }
             store.activity = nil
             let size = ByteCountFormatter.string(fromByteCount: Int64(saved), countStyle: .file)
             result = String(localized: "\(size) saved")
