@@ -37,10 +37,15 @@ public enum VideoDownload {
         let missing = missingTools
         guard missing.isEmpty, let ytdlp = tool("yt-dlp"), let ffmpeg = tool("ffmpeg") else { throw Problem.missingTools(missing) }
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
-        try await run(ytdlp, ["--no-playlist", "--no-progress", "--quiet", "--no-warnings",
-                              "-f", "bv*[height<=1080]+ba/b[height<=1080]/bv*+ba/b",
-                              "--merge-output-format", "mkv", "--ffmpeg-location", ffmpeg.path,
-                              "-o", work.appendingPathComponent("source.%(ext)s").path, page.absoluteString], in: work)
+        do {
+            try await run(ytdlp, ["--no-playlist", "--no-progress", "--quiet", "--no-warnings",
+                                  "-f", "bv*[height<=1080]+ba/b[height<=1080]/bv*+ba/b",
+                                  "--merge-output-format", "mkv", "--ffmpeg-location", ffmpeg.path,
+                                  "-o", work.appendingPathComponent("source.%(ext)s").path, page.absoluteString], in: work)
+        } catch Problem.failed(let detail) {
+            // YouTube changes often, and a refusal usually means yt-dlp is out of date.
+            throw Problem.failed(detail + "\n" + String(localized: "Updating yt-dlp often fixes this: brew upgrade yt-dlp"))
+        }
         let files = (try? FileManager.default.contentsOfDirectory(at: work, includingPropertiesForKeys: nil)) ?? []
         guard let source = files.first(where: { $0.lastPathComponent.hasPrefix("source.") && $0.pathExtension != "part" })
         else { throw Problem.failed("") }

@@ -362,6 +362,7 @@ Undo|Annuler|Deshacer|Widerrufen|Annulla
 Ungroup|Dégrouper|Desagrupar|Gruppierung aufheben|Separa
 Unmute|Rétablir le son|Activar sonido|Ton einschalten|Riattiva audio
 Untitled|Sans titre|Sin título|Ohne Titel|Senza titolo
+Updating yt-dlp often fixes this: brew upgrade yt-dlp|Mettre yt-dlp à jour règle souvent le problème : brew upgrade yt-dlp|Actualizar yt-dlp suele solucionarlo: brew upgrade yt-dlp|Ein Update von yt-dlp behebt das oft: brew upgrade yt-dlp|Aggiornare yt-dlp spesso risolve: brew upgrade yt-dlp
 Use a folder, font files, or the fonts installed on this PC.|Utilisez un dossier, des fichiers ou les polices installées sur ce PC.|Usa una carpeta, archivos o las fuentes instaladas en este PC.|Nutze einen Ordner, Schriftdateien oder die auf diesem PC installierten Schriften.|Usa una cartella, file di font o i font installati su questo PC.
 View|Affichage|Ver|Darstellung|Vista
 Visual References|Références visuelles|Referencias visuales|Visuelle Referenzen|Riferimenti visivi

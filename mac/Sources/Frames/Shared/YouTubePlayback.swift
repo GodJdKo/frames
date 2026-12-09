@@ -5,7 +5,7 @@ import WebKit
 /// with the tile's controls in place of YouTube's. Nothing is downloaded.
 @MainActor final class YouTubePlayback: NSObject, TilePlayer, WKScriptMessageHandler {
     var loops = true
-    var muted = false { didSet { command(muted ? "player.mute()" : "player.unMute()") } }
+    var muted = false { didSet { command("v.muted = \(muted)") } }
     var onProgress: ((Double) -> Void)?
     var onFinish: (() -> Void)?
     var onUnavailable: (() -> Void)?
@@ -20,49 +20,66 @@ import WebKit
         let configuration = WKWebViewConfiguration()
         configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15"
+        configuration.userContentController.addUserScript(
+            WKUserScript(source: Self.watcher, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         webView = WKWebView(frame: .zero, configuration: configuration)
         webView.setValue(false, forKey: "drawsBackground")
         super.init()
         configuration.userContentController.add(WeakHandler(self), name: "youtube")
-        webView.loadHTMLString(Self.page(id: id, start: start), baseURL: URL(string: "https://www.youtube.com"))
+        // YouTube's embedded player only plays for a page that says where it is
+        // embedded (errors 152 and 153 otherwise), so the player itself is the
+        // page, opened with the app's address as its referrer.
+        var parts = URLComponents(string: "https://www.youtube-nocookie.com/embed/\(id)")!
+        parts.queryItems = [("autoplay", "1"), ("controls", "0"), ("disablekb", "1"), ("fs", "0"), ("rel", "0"),
+                            ("iv_load_policy", "3"), ("playsinline", "1"), ("start", "\(start)"),
+                            ("origin", Self.referrer.absoluteString), ("widget_referrer", Self.referrer.absoluteString)]
+            .map { URLQueryItem(name: $0.0, value: $0.1) }
+        var request = URLRequest(url: parts.url!)
+        request.setValue(Self.referrer.absoluteString, forHTTPHeaderField: "Referer")
+        webView.load(request)
     }
+
+    /// Where the player says it is embedded.
+    private static let referrer = URL(string: "https://github.com/fuckofflee/frames")!
 
     func play(speed: Float) {
         wanted = (true, speed)
-        command("player.setPlaybackRate(\(speed)); player.playVideo()")
+        command("v.playbackRate = \(speed); v.play()")
     }
 
     func pause() {
         wanted.playing = false
-        command("player.pauseVideo()")
+        command("v.pause()")
     }
 
     func setSpeed(_ speed: Float, playing: Bool) {
         wanted.speed = speed
-        command("player.setPlaybackRate(\(speed))")
+        command("v.playbackRate = \(speed)")
     }
 
     func seek(to fraction: Double) {
         guard duration > 0 else { return }
-        command("player.seekTo(\(fraction * duration), true)")
+        command("v.currentTime = \(fraction * duration)")
         onProgress?(fraction)
     }
 
     func surface(fill: Bool) -> AnyView { AnyView(Surface(webView: webView).allowsHitTesting(false)) }
 
+    /// Runs a line against the page's video, once there is one.
     private func command(_ script: String) {
         guard ready else { return }
-        webView.evaluateJavaScript(script, completionHandler: nil)
+        webView.evaluateJavaScript("(() => { const v = document.querySelector('video'); if (v) { \(script); } })()",
+                                   completionHandler: nil)
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any] else { return }
-        if body["ready"] != nil {
+        if body["ready"] != nil, !ready {
             ready = true
-            command(muted ? "player.mute()" : "player.unMute()")
-            if wanted.playing { play(speed: wanted.speed) }
+            command("v.muted = \(muted)")
+            if wanted.playing { play(speed: wanted.speed) } else { command("v.pause()") }
         }
-        if let time = body["time"] as? Double, let length = body["duration"] as? Double, length > 0 {
+        if let time = body["time"] as? Double, let length = body["duration"] as? Double, length > 0, length.isFinite {
             duration = length
             onProgress?(min(max(time / length, 0), 1))
         }
@@ -71,10 +88,9 @@ import WebKit
             wanted.playing = false
             onUnavailable?()
         }
-        // 0 is YouTube's "ended".
-        if let state = body["state"] as? Int, state == 0 {
+        if body["ended"] != nil {
             if loops {
-                command("player.seekTo(0, true); player.playVideo()")
+                command("v.currentTime = 0; v.play()")
             } else {
                 wanted.playing = false
                 onFinish?()
@@ -83,36 +99,30 @@ import WebKit
         }
     }
 
-    private static func page(id: String, start: Int) -> String {
-        """
-        <!doctype html>
-        <html><head><meta name="viewport" content="width=device-width, initial-scale=1">
-        <style>html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
-        #player { position: absolute; inset: 0; width: 100%; height: 100%; }</style></head>
-        <body><div id="player"></div>
-        <script>
-        const post = message => window.webkit.messageHandlers.youtube.postMessage(message);
-        var player;
-        function onYouTubeIframeAPIReady() {
-          player = new YT.Player('player', {
-            videoId: '\(id)',
-            playerVars: { controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1,
-                          modestbranding: 1, start: \(start), origin: 'https://www.youtube.com' },
-            events: {
-              onReady: () => {
-                post({ ready: true });
-                setInterval(() => post({ time: player.getCurrentTime(), duration: player.getDuration() }), 100);
-              },
-              onStateChange: event => post({ state: event.data }),
-              onError: event => post({ error: event.data })
-            }
-          });
+    /// Reports the video's position and its end, and when YouTube shows an error instead.
+    private static let watcher = """
+    (() => {
+      const post = message => window.webkit.messageHandlers.youtube.postMessage(message);
+      let watched = null, failed = false;
+      setInterval(() => {
+        if (!failed && document.querySelector('.ytp-error')) { failed = true; post({ error: true }); }
+        const v = document.querySelector('video');
+        if (!v) return;
+        if (v !== watched) {
+          watched = v;
+          v.addEventListener('ended', () => post({ ended: true }));
+          post({ ready: true });
         }
-        </script>
-        <script src="https://www.youtube.com/iframe_api"></script>
-        </body></html>
-        """
-    }
+        post({ time: v.currentTime, duration: v.duration || 0 });
+      }, 100);
+      // Only the picture: YouTube's own buttons and titles stay hidden.
+      const style = document.createElement('style');
+      style.textContent = '.ytp-chrome-top, .ytp-chrome-bottom, .ytp-gradient-top, .ytp-gradient-bottom, .ytp-pause-overlay, '
+        + '.ytp-large-play-button, .ytp-watermark, .ytp-ce-element, .ytp-endscreen-content { display: none !important; } '
+        + 'html, body { background: transparent !important; }';
+      document.documentElement.appendChild(style);
+    })();
+    """
 
     /// The content controller keeps its handlers alive; this keeps the player from being one of them.
     private final class WeakHandler: NSObject, WKScriptMessageHandler {
