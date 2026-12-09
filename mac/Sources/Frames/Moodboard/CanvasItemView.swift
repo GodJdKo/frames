@@ -54,17 +54,8 @@ struct CanvasItemView: View {
     @ViewBuilder private var content: some View {
         switch item.content {
         case .image(let asset):
-            if let crop = item.crop, crop.width > 0, crop.height > 0 {
-                // Show the whole file enlarged, then keep only the chosen part.
-                let full = CGSize(width: screenSize.width / crop.width, height: screenSize.height / crop.height)
-                MediaView(asset: asset, size: full, fill: true)
-                    .offset(x: -crop.minX * full.width, y: -crop.minY * full.height)
-                    .frame(width: screenSize.width, height: screenSize.height, alignment: .topLeading)
-                    .clipped()
-                    .contentShape(Rectangle())
-            } else {
-                MediaView(asset: asset, size: screenSize, fill: true)
-            }
+            MediaView(asset: asset, size: screenSize, fill: true, crop: item.crop)
+                .contentShape(Rectangle())
         case .drawing(let sketch):
             Canvas { context, size in
                 context.withCGContext { cg in

@@ -286,7 +286,7 @@ struct MoodboardView: View {
         }
         if let asset = item.asset {
             Button("Replace…") { replace(item.id) }
-            if !asset.isVideo { Button("Crop…") { sheet = .crop(item: item.id) } }
+            Button("Crop…") { sheet = .crop(item: item.id) }
             Button("Colour Palette…") { sheet = .palette(asset, item: item.id) }
             Button("Details & Tags…") { sheet = .info(asset) }
         }

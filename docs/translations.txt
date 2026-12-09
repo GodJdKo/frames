@@ -24,6 +24,7 @@ Add images or videos|Ajouter des images ou des vidéos|Añadir imágenes o víde
 Add installed fonts|Ajouter des polices installées|Añadir fuentes instaladas|Installierte Schriften hinzufügen|Aggiungi font installati
 Add text|Ajouter du texte|Añadir texto|Text hinzufügen|Aggiungi testo
 Add this block to {0}|Ajouter ce bloc à {0}|Añadir este bloque a {0}|Diesen Block zu {0} hinzufügen|Aggiungi questo blocco a {0}
+Add this frame to {0}|Ajouter cette image à {0}|Añadir este fotograma a {0}|Dieses Standbild zu {0} hinzufügen|Aggiungi questo fotogramma a {0}
 Add this pin to {0}|Ajouter cette épingle à {0}|Añadir este pin a {0}|Diesen Pin zu {0} hinzufügen|Aggiungi questo pin a {0}
 Add to Palette|Ajouter à la palette|Añadir a la paleta|Zur Palette hinzufügen|Aggiungi alla palette
 Add to favourites|Ajouter aux favoris|Añadir a favoritos|Zu Favoriten hinzufügen|Aggiungi ai preferiti
@@ -32,6 +33,8 @@ Add to “{0}”|Ajouter à « {0} »|Añadir a «{0}»|Zu „{0}“ hinzufügen
 Added to {0}|Ajouté à {0}|Añadido a {0}|Zu {0} hinzugefügt|Aggiunto a {0}
 Adding…|Ajout…|Añadiendo…|Wird hinzugefügt…|Aggiunta in corso…
 Address|Adresse|Dirección|Adresse|Indirizzo
+Adds the picture the video is showing now, at the video's own size|Ajoute l’image affichée par la vidéo en ce moment, à la taille de la vidéo|Añade la imagen que muestra el vídeo ahora, al tamaño del vídeo|Fügt das Bild hinzu, das das Video gerade zeigt, in der Größe des Videos|Aggiunge l’immagine che il video mostra ora, alle dimensioni del video
+Adds the video's thumbnail|Ajoute la miniature de la vidéo|Añade la miniatura del vídeo|Fügt das Vorschaubild des Videos hinzu|Aggiunge la miniatura del video
 Align Bottom|Aligner en bas|Alinear abajo|Unten ausrichten|Allinea in basso
 Align Centres|Centrer horizontalement|Alinear centros|Zentriert ausrichten|Allinea al centro
 Align Left|Aligner à gauche|Alinear a la izquierda|Links ausrichten|Allinea a sinistra
@@ -120,6 +123,7 @@ Distribute Horizontally|Répartir horizontalement|Distribuir horizontalmente|Hor
 Distribute Vertically|Répartir verticalement|Distribuir verticalmente|Vertikal verteilen|Distribuisci in verticale
 Done|Terminé|Listo|Fertig|Fine
 Double-click to write. Scroll to pan, pinch to zoom.|Double-cliquez pour écrire. Faites défiler pour vous déplacer, pincez pour zoomer.|Haz doble clic para escribir. Desplaza para moverte, pellizca para hacer zoom.|Doppelklick zum Schreiben. Scrollen zum Verschieben, zum Zoomen zusammenziehen.|Doppio clic per scrivere. Scorri per spostarti, pizzica per lo zoom.
+Drag to move through the video|Faites glisser pour avancer dans la vidéo|Arrastra para moverte por el vídeo|Ziehen, um im Video zu springen|Trascina per spostarti nel video
 Drag to reorder|Faites glisser pour réordonner|Arrastra para ordenar|Zum Umordnen ziehen|Trascina per riordinare
 Drag to resize|Faites glisser pour redimensionner|Arrastra para cambiar el tamaño|Zum Ändern der Größe ziehen|Trascina per ridimensionare
 Drag to rotate|Faites glisser pour faire pivoter|Arrastra para girar|Zum Drehen ziehen|Trascina per ruotare
@@ -179,6 +183,8 @@ Line|Trait|Línea|Linie|Linea
 Lines off|Lignes désactivées|Líneas desactivadas|Zeilen aus|Righe disattivate
 Lines on|Lignes activées|Líneas activadas|Zeilen ein|Righe attivate
 Load More|Charger plus|Cargar más|Mehr laden|Carica altro
+Looping: off|Lecture en boucle : désactivée|Bucle: desactivado|Endlosschleife: aus|Riproduzione continua: disattivata
+Looping: on|Lecture en boucle : activée|Bucle: activado|Endlosschleife: an|Riproduzione continua: attivata
 Making the deck…|Création du dossier…|Creando la presentación…|Pitch-Deck wird erstellt…|Creazione della presentazione…
 Making the video…|Création de la vidéo…|Creando el vídeo…|Video wird erstellt…|Creazione del video…
 Manage Templates…|Gérer les modèles…|Gestionar plantillas…|Vorlagen verwalten…|Gestisci modelli…
@@ -213,6 +219,7 @@ No matches|Aucun résultat|Sin resultados|Keine Treffer|Nessun risultato
 No picture was found on this pin yet. Try again once it has loaded.|Aucune image trouvée sur cette épingle. Réessayez une fois la page chargée.|Aún no se encontró imagen en este pin. Inténtalo cuando haya cargado.|Noch kein Bild auf diesem Pin gefunden. Versuche es erneut, wenn er geladen ist.|Nessuna immagine trovata su questo pin. Riprova a caricamento terminato.
 No picture was found to take colours from.|Aucune image dont extraire des couleurs.|No se encontró ninguna imagen de la que tomar colores.|Kein Bild zum Übernehmen von Farben gefunden.|Nessuna immagine da cui prendere i colori.
 No projects|Aucun projet|No hay proyectos|Keine Projekte|Nessun progetto
+No video frame was found yet. Try again once the video has started.|Aucune image de la vidéo n’a encore été trouvée. Réessayez une fois la vidéo lancée.|Aún no se encontró ningún fotograma del vídeo. Inténtalo de nuevo cuando el vídeo haya empezado.|Noch kein Videobild gefunden. Versuche es erneut, sobald das Video läuft.|Nessun fotogramma trovato. Riprova quando il video è partito.
 None yet. Make one here, or right-click a project and choose Save as Template.|Aucun pour l’instant. Créez-en un ici, ou faites un clic droit sur un projet et choisissez Enregistrer comme modèle.|Aún no hay ninguna. Crea una aquí o haz clic derecho en un proyecto y elige Guardar como plantilla.|Noch keine. Erstelle hier eine oder klicke rechts auf ein Projekt und wähle „Als Vorlage sichern“.|Ancora nessuno. Creane uno qui, o fai clic destro su un progetto e scegli Salva come modello.
 Not a font file.|Ce n’est pas un fichier de police.|No es un archivo de fuente.|Keine Schriftdatei.|Non è un file di font.
 Note|Note|Nota|Notiz|Nota
@@ -302,6 +309,7 @@ Sketch & Annotate…|Dessiner et annoter…|Dibujar y anotar…|Skizzieren & anm
 Sketch and annotate|Dessiner et annoter|Dibujar y anotar|Skizzieren und anmerken|Disegna e annota
 Sketch on the board|Dessiner sur le tableau|Dibujar en el tablero|Auf dem Board skizzieren|Disegna sulla tavola
 Small|Petit|Pequeño|Klein|Piccolo
+Speed: 1×, 2× or 0.5×|Vitesse : 1×, 2× ou 0,5×|Velocidad: 1×, 2× o 0,5×|Geschwindigkeit: 1×, 2× oder 0,5×|Velocità: 1×, 2× o 0,5×
 Start a Scene Here|Commencer une scène ici|Empezar una escena aquí|Hier eine Szene beginnen|Inizia una scena qui
 Storyboard|Storyboard|Storyboard|Storyboard|Storyboard
 Storyboard PDF…|Storyboard en PDF…|Storyboard en PDF…|Storyboard als PDF…|Storyboard PDF…
@@ -335,6 +343,7 @@ Thickness|Épaisseur|Grosor|Strichstärke|Spessore
 This computer can’t keep the token safely.|Cet ordinateur ne peut pas conserver le jeton de façon sûre.|Este equipo no puede guardar el token de forma segura.|Dieser Computer kann das Token nicht sicher speichern.|Questo computer non può conservare il token in modo sicuro.
 This file’s colours couldn’t be read.|Les couleurs de ce fichier n’ont pas pu être lues.|No se pudieron leer los colores de este archivo.|Die Farben dieser Datei konnten nicht gelesen werden.|Impossibile leggere i colori di questo file.
 Those files couldn’t be read as fonts.|Ces fichiers n’ont pas pu être lus comme des polices.|Esos archivos no se pudieron leer como fuentes.|Diese Dateien konnten nicht als Schriften gelesen werden.|Impossibile leggere quei file come font.
+Thumbnail|Miniature|Miniatura|Vorschaubild|Miniatura
 Tidy Up|Ranger|Ordenar|Aufräumen|Riordina
 Tidy up (selection, or everything)|Ranger (la sélection, ou tout)|Ordenar (la selección o todo)|Aufräumen (Auswahl oder alles)|Riordina (selezione o tutto)
 Try Again|Réessayer|Reintentar|Erneut versuchen|Riprova

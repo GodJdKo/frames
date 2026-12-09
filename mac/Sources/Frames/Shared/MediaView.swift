@@ -8,6 +8,8 @@ struct MediaView: View {
     let asset: AssetRef
     let size: CGSize
     var fill = false
+    /// The part of the picture or video to show, in fractions of its size.
+    var crop: CGRect?
     /// Videos start by themselves, without controls: used in presentations.
     var autoplay: Autoplay?
 
@@ -15,90 +17,195 @@ struct MediaView: View {
 
     var body: some View {
         if asset.isVideo, let autoplay {
-            AutoVideo(url: store.assets.url(for: asset), asset: asset, size: size, fill: fill, state: autoplay)
-                .id(asset.fileName)
+            Cropped(crop: crop, size: size) { full in
+                AutoVideo(url: store.assets.url(for: asset), asset: asset, size: full, fill: fill, state: autoplay)
+            }
+            .id(asset.fileName)
         } else if asset.isVideo {
-            VideoTile(url: store.assets.url(for: asset), asset: asset, size: size, fill: fill)
+            VideoTile(url: store.assets.url(for: asset), asset: asset, size: size, fill: fill, crop: crop)
                 .id(asset.fileName)
         } else {
-            AssetImage(asset: asset, size: size, fill: fill)
+            Cropped(crop: crop, size: size) { full in AssetImage(asset: asset, size: full, fill: fill) }
         }
     }
 }
 
-/// A poster frame with a play button. Playback loops and stops when the view goes away.
+/// Shows the whole picture enlarged, then keeps only the chosen part.
+private struct Cropped<Content: View>: View {
+    let crop: CGRect?
+    let size: CGSize
+    @ViewBuilder let content: (CGSize) -> Content
+
+    var body: some View {
+        if let crop, crop.width > 0, crop.height > 0, crop != CGRect(x: 0, y: 0, width: 1, height: 1) {
+            let full = CGSize(width: size.width / crop.width, height: size.height / crop.height)
+            content(full)
+                .frame(width: full.width, height: full.height)
+                .offset(x: -crop.minX * full.width, y: -crop.minY * full.height)
+                .frame(width: size.width, height: size.height, alignment: .topLeading)
+                .clipped()
+        } else {
+            content(size)
+        }
+    }
+}
+
+/// A poster frame with a play button. While playing, hovering shows the speed,
+/// looping, sound and a bar to move through the video. Playback stops when the
+/// view goes away.
 private struct VideoTile: View {
     let url: URL
     let asset: AssetRef
     let size: CGSize
     let fill: Bool
+    let crop: CGRect?
 
     @State private var playback: Playback?
     @State private var playing = false
     @State private var muted = false
+    @State private var loops = true
+    @State private var speed: Float = 1
+    @State private var progress = 0.0
     @State private var hovering = false
 
+    private static let speeds: [Float] = [1, 2, 0.5]
+
     var body: some View {
-        AssetImage(asset: asset, size: size, fill: fill)
-            .overlay {
-                if let playback {
-                    PlayerSurface(player: playback.player, fill: fill).allowsHitTesting(false)
-                }
-            }
-            .overlay {
-                if (!playing || hovering) && min(size.width, size.height) >= 56 {
-                    round(playing ? "pause.fill" : "play.fill", diameter: 40, help: playing ? "Pause" : "Play", action: toggle)
-                }
-            }
-            .overlay(alignment: .bottomLeading) {
-                if size.width >= 110 && size.height >= 90 {
-                    Text(Duration.seconds(asset.duration ?? 0).formatted(.time(pattern: .minuteSecond)))
-                        .font(.system(size: 10, weight: .medium).monospacedDigit())
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 2)
-                        .background(.black.opacity(0.55), in: Capsule())
-                        .padding(6)
-                        .allowsHitTesting(false)
-                }
-            }
-            .overlay(alignment: .bottomTrailing) {
-                if playing && hovering && size.width >= 110 {
-                    round(muted ? "speaker.slash.fill" : "speaker.wave.2.fill", diameter: 24,
-                          help: muted ? "Unmute" : "Mute") {
-                        muted.toggle()
-                        playback?.player.isMuted = muted
+        Cropped(crop: crop, size: size) { full in
+            AssetImage(asset: asset, size: full, fill: fill)
+                .overlay {
+                    if let playback {
+                        PlayerSurface(player: playback.player, fill: fill).allowsHitTesting(false)
                     }
+                }
+        }
+        .frame(width: size.width, height: size.height)
+        .overlay {
+            if (!playing || hovering) && min(size.width, size.height) >= 56 {
+                round(playing ? "pause.fill" : "play.fill", diameter: 40, help: playing ? "Pause" : "Play", action: toggle)
+            }
+        }
+        .overlay(alignment: .bottomLeading) {
+            if size.width >= 110 && size.height >= 90 && !showsControls {
+                Text(Duration.seconds(asset.duration ?? 0).formatted(.time(pattern: .minuteSecond)))
+                    .font(.system(size: 10, weight: .medium).monospacedDigit())
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(.black.opacity(0.55), in: Capsule())
                     .padding(6)
+                    .allowsHitTesting(false)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if showsControls { controls }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            // Too small for every control: only the sound.
+            if playing && hovering && !roomForControls && size.width >= 110 {
+                round(muted ? "speaker.slash.fill" : "speaker.wave.2.fill", diameter: 24, help: muted ? "Unmute" : "Mute") {
+                    muted.toggle()
+                    playback?.player.isMuted = muted
+                }
+                .padding(6)
+            }
+        }
+        .onHover { hovering = $0 }
+        .onDisappear {
+            playback?.player.pause()
+            playback = nil
+            playing = false
+        }
+    }
+
+    private var roomForControls: Bool { size.width >= 150 && size.height >= 130 }
+    private var showsControls: Bool { hovering && playback != nil && roomForControls }
+
+    private var controls: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 6) {
+                pill(speed == 1 ? "1×" : speed == 2 ? "2×" : "0.5×", help: "Speed: 1×, 2× or 0.5×") {
+                    speed = Self.speeds[((Self.speeds.firstIndex(of: speed) ?? 0) + 1) % Self.speeds.count]
+                    playback?.setSpeed(speed, playing: playing)
+                }
+                round("repeat", diameter: 24, help: loops ? "Looping: on" : "Looping: off", dimmed: !loops) {
+                    loops.toggle()
+                    playback?.loops = loops
+                }
+                Spacer(minLength: 0)
+                round(muted ? "speaker.slash.fill" : "speaker.wave.2.fill", diameter: 24, help: muted ? "Unmute" : "Mute") {
+                    muted.toggle()
+                    playback?.player.isMuted = muted
                 }
             }
-            .onHover { hovering = $0 }
-            .onDisappear {
-                playback?.player.pause()
-                playback = nil
-                playing = false
-            }
+            Scrubber(progress: progress) { fraction in playback?.seek(to: fraction) }
+                .frame(height: 10)
+        }
+        .padding(.horizontal, 8)
+        .padding(.bottom, 6)
     }
 
     private func toggle() {
-        if playback == nil { playback = Playback(url: url) }
+        if playback == nil {
+            let made = Playback(url: url)
+            made.onProgress = { progress = $0 }
+            made.onFinish = { playing = false }
+            playback = made
+        }
         playing.toggle()
         playback?.player.isMuted = muted
-        if playing { playback?.player.play() } else { playback?.player.pause() }
+        playback?.loops = loops
+        if playing { playback?.play(speed: speed) } else { playback?.player.pause() }
     }
 
-    private func round(_ symbol: String, diameter: CGFloat, help: String, action: @escaping () -> Void) -> some View {
+    private func round(_ symbol: String, diameter: CGFloat, help: String, dimmed: Bool = false,
+                       action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: diameter * 0.38))
-                .foregroundStyle(.white)
+                .font(.system(size: diameter * 0.38, weight: .semibold))
+                .foregroundStyle(.white.opacity(dimmed ? 0.4 : 1))
                 .frame(width: diameter, height: diameter)
                 .background(.black.opacity(0.55), in: Circle())
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .help(LocalizedStringKey(help))
-        .accessibilityLabel(help)
+        .accessibilityLabel(LocalizedStringKey(help))
+    }
+
+    private func pill(_ title: String, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(verbatim: title)
+                .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                .foregroundStyle(.white)
+                .frame(minWidth: 34, minHeight: 24)
+                .background(.black.opacity(0.55), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(LocalizedStringKey(help))
+        .accessibilityLabel(LocalizedStringKey(help))
+    }
+}
+
+/// How far through the video it is. Click or drag along it to move.
+private struct Scrubber: View {
+    let progress: Double
+    let seek: (Double) -> Void
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(.white.opacity(0.3)).frame(height: 3)
+                Capsule().fill(.white).frame(width: max(3, geo.size.width * progress), height: 3)
+            }
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { seek(min(max($0.location.x / max(geo.size.width, 1), 0), 1)) })
+        }
+        .shadow(color: .black.opacity(0.4), radius: 1)
+        .help("Drag to move through the video")
     }
 }
 
@@ -108,12 +215,12 @@ private struct AutoVideo: View {
     let size: CGSize
     let fill: Bool
     let state: MediaView.Autoplay
-    @State private var playback: Playback?
+    @State private var playback: LoopingPlayback?
 
     var body: some View {
         AssetImage(asset: asset, size: size, fill: fill)
             .overlay { if let playback { PlayerSurface(player: playback.player, fill: fill) } }
-            .onAppear { playback = Playback(url: url); apply() }
+            .onAppear { playback = LoopingPlayback(url: url); apply() }
             .onChange(of: state) { apply() }
             .onDisappear { playback?.player.pause(); playback = nil }
     }
@@ -124,11 +231,62 @@ private struct AutoVideo: View {
     }
 }
 
-private final class Playback {
+/// Plays a video over and over, without a gap: used in presentations.
+private final class LoopingPlayback {
     let player = AVQueuePlayer()
     private let looper: AVPlayerLooper
 
     init(url: URL) { looper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: url)) }
+}
+
+/// Plays a video at a chosen speed, once or over and over, reporting how far it has got.
+private final class Playback {
+    let player: AVPlayer
+    var loops = true
+    var onProgress: ((Double) -> Void)?
+    var onFinish: (() -> Void)?
+    private var ended: NSObjectProtocol?
+    private var ticks: Any?
+
+    init(url: URL) {
+        player = AVPlayer(url: url)
+        player.actionAtItemEnd = .pause
+        // Keeps the sound natural when slowed down or sped up.
+        player.currentItem?.audioTimePitchAlgorithm = .timeDomain
+        ended = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: player.currentItem,
+                                                       queue: .main) { [weak self] _ in self?.reachedEnd() }
+        ticks = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 20), queue: .main) { [weak self] time in
+            guard let self, let item = self.player.currentItem, item.duration.isNumeric, item.duration.seconds > 0 else { return }
+            self.onProgress?(min(max(time.seconds / item.duration.seconds, 0), 1))
+        }
+    }
+
+    deinit {
+        if let ended { NotificationCenter.default.removeObserver(ended) }
+        if let ticks { player.removeTimeObserver(ticks) }
+    }
+
+    func play(speed: Float) {
+        player.defaultRate = speed
+        player.rate = speed
+    }
+
+    func setSpeed(_ speed: Float, playing: Bool) {
+        player.defaultRate = speed
+        if playing { player.rate = speed }
+    }
+
+    func seek(to fraction: Double) {
+        guard let item = player.currentItem, item.duration.isNumeric else { return }
+        player.seek(to: CMTime(seconds: fraction * item.duration.seconds, preferredTimescale: 600),
+                    toleranceBefore: .zero, toleranceAfter: .zero)
+        onProgress?(fraction)
+    }
+
+    private func reachedEnd() {
+        player.seek(to: .zero)
+        if loops { player.rate = player.defaultRate } else { onFinish?(); onProgress?(0) }
+    }
 }
 
 private struct PlayerSurface: NSViewRepresentable {
