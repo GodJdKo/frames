@@ -28,7 +28,8 @@ struct MediaView: View {
                 .id(asset.fileName)
         } else if let video = store.library.info(for: asset).video, let id = YouTube.videoID(from: video) {
             // A YouTube video, shown by its thumbnail until it plays.
-            VideoTile(asset: asset, size: size, fill: fill, crop: crop, badge: "YouTube") {
+            VideoTile(asset: asset, size: size, fill: fill, crop: crop, badge: "YouTube",
+                      unavailable: { OfflineCopies.keep(asset, store: store, because: true) }) {
                 YouTubePlayback(id: id, start: YouTube.startSeconds(in: video))
             }
             .id(asset.fileName + id)
@@ -64,6 +65,7 @@ private struct Cropped<Content: View>: View {
     var muted: Bool { get set }
     var onProgress: ((Double) -> Void)? { get set }
     var onFinish: (() -> Void)? { get set }
+    var onUnavailable: (() -> Void)? { get set }
     func play(speed: Float)
     func pause()
     func setSpeed(_ speed: Float, playing: Bool)
@@ -82,6 +84,8 @@ private struct VideoTile: View {
     let crop: CGRect?
     /// Shown in a corner while the video isn't being controlled: its length, or where it is from.
     let badge: String
+    /// Called when the video can't be played here.
+    var unavailable: (() -> Void)?
     let make: () -> TilePlayer
 
     @State private var playback: TilePlayer?
@@ -172,6 +176,7 @@ private struct VideoTile: View {
             let made = make()
             made.onProgress = { progress = $0 }
             made.onFinish = { playing = false }
+            made.onUnavailable = { playing = false; unavailable?() }
             playback = made
         }
         playing.toggle()
@@ -267,6 +272,7 @@ private final class LoopingPlayback {
     var loops = true
     var onProgress: ((Double) -> Void)?
     var onFinish: (() -> Void)?
+    var onUnavailable: (() -> Void)?
     private var ended: NSObjectProtocol?
     private var ticks: Any?
 

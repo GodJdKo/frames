@@ -287,6 +287,9 @@ struct MoodboardView: View {
         if let asset = item.asset {
             Button("Replace…") { replace(item.id) }
             Button("Crop…") { sheet = .crop(item: item.id) }
+            if OfflineCopies.canKeep(asset, store: store) {
+                Button("Keep a Copy on This Mac") { OfflineCopies.keep(asset, store: store) }
+            }
             Button("Colour Palette…") { sheet = .palette(asset, item: item.id) }
             Button("Details & Tags…") { sheet = .info(asset) }
         }

@@ -646,6 +646,38 @@ public struct Library: Codable, Equatable, Sendable {
         change(&projects[i])
     }
 
+    /// Puts another file in place of one everywhere it is used, keeping its
+    /// credit. Used when an online video gets a copy on this Mac.
+    public mutating func replaceAsset(named old: String, with new: AssetRef) {
+        for project in projects {
+            updateProject(project.id) { project in
+                for section in project.sections {
+                    project.updateSection(section.id) { section in
+                        switch section.content {
+                        case .storyboard(var board):
+                            for i in board.frames.indices where board.frames[i].asset.fileName == old { board.frames[i].asset = new }
+                            section.content = .storyboard(board)
+                        case .moodboard(var board):
+                            for i in board.items.indices {
+                                guard case .image(let asset) = board.items[i].content, asset.fileName == old else { continue }
+                                board.items[i].content = .image(new)
+                                // A different shape: same width, and the old crop no longer fits.
+                                if abs(asset.aspectRatio - new.aspectRatio) > 0.01 {
+                                    board.items[i].crop = nil
+                                    board.items[i].frame.size.height = board.items[i].frame.width / new.aspectRatio
+                                }
+                            }
+                            section.content = .moodboard(board)
+                        case .palette:
+                            break
+                        }
+                    }
+                }
+            }
+        }
+        if let credit = info?[old] { setInfo(credit, for: new.fileName) }
+    }
+
     public var referencedAssetNames: Set<String> {
         Set((projects + (templates ?? []).map(\.project)).flatMap { $0.sections.flatMap(\.fileNames) })
     }

@@ -8,6 +8,7 @@ import WebKit
     var muted = false { didSet { command(muted ? "player.mute()" : "player.unMute()") } }
     var onProgress: ((Double) -> Void)?
     var onFinish: (() -> Void)?
+    var onUnavailable: (() -> Void)?
 
     private let webView: WKWebView
     private var ready = false
@@ -68,7 +69,7 @@ import WebKit
         // The video can't be played here, for example when its owner doesn't allow embedding.
         if body["error"] != nil {
             wanted.playing = false
-            onFinish?()
+            onUnavailable?()
         }
         // 0 is YouTube's "ended".
         if let state = body["state"] as? Int, state == 0 {

@@ -29,4 +29,28 @@ final class YouTubeTests: XCTestCase {
         XCTAssertTrue(YouTube.isSite(URL(string: "https://music.youtube.com/")!))
         XCTAssertFalse(YouTube.isSite(URL(string: "https://notyoutube.com/")!))
     }
+
+    func testAnOfflineCopyTakesTheThumbnailsPlace() {
+        var library = Library()
+        let p = library.addProject(named: "P")
+        var mood = UUID()
+        library.updateProject(p) { mood = $0.addMoodboard(named: "M") }
+        let thumbnail = AssetRef(fileName: "thumb.jpg", pixelWidth: 1280, pixelHeight: 720)
+        let video = URL(string: "https://www.youtube.com/watch?v=dQw4w9WgXcQ")!
+        library.setInfo(AssetInfo(source: video, title: "Film", video: video), for: thumbnail.fileName)
+        library.updateProject(p) { $0.updateSection(mood) {
+            var m = Moodboard()
+            m.items.append(CanvasItem(content: .image(thumbnail), frame: CGRect(x: 0, y: 0, width: 320, height: 180),
+                                      crop: CGRect(x: 0.1, y: 0.1, width: 0.5, height: 0.5)))
+            $0.content = .moodboard(m)
+        } }
+        let copy = AssetRef(fileName: "copy.mp4", pixelWidth: 1920, pixelHeight: 1080, duration: 12)
+        library.replaceAsset(named: thumbnail.fileName, with: copy)
+        let section = library.section(at: SectionAddress(project: p, section: mood))!
+        guard case .moodboard(let m) = section.content else { return XCTFail() }
+        XCTAssertEqual(m.items[0].asset, copy)
+        XCTAssertNotNil(m.items[0].crop, "same shape, so the crop is kept")
+        XCTAssertEqual(library.info(for: copy).video, video)
+        XCTAssertEqual(library.info(for: copy).title, "Film")
+    }
 }
