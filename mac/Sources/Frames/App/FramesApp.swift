@@ -71,6 +71,11 @@ struct FramesApp: App {
                     defaults.set(!defaults.bool(forKey: "showsArena"), forKey: "showsArena")
                 }
                 .keyboardShortcut("a", modifiers: [.command, .shift])
+                Button("Keep Above Other Apps") {
+                    let defaults = UserDefaults.standard
+                    defaults.set(!defaults.bool(forKey: WindowFloat.floatsKey), forKey: WindowFloat.floatsKey)
+                }
+                .keyboardShortcut("p", modifiers: [.command, .option])
             }
         }
 

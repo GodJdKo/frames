@@ -29,6 +29,8 @@ struct WorkspaceView: View {
                 }
                 if showsTabs { SectionBar(project: project) } else { sectionTitle }
                 if showsTabs {} else { Spacer() }
+                WindowFloatControl()
+                    .padding(.trailing, 6)
                 Button { withAnimation(.snappy) { showsBrowser.toggle() } } label: {
                     Text("Browse")
                         .font(.system(size: 12, weight: showsBrowser ? .medium : .regular))

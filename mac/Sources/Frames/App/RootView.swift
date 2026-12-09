@@ -4,6 +4,8 @@ import FramesCore
 struct RootView: View {
     @Environment(LibraryStore.self) private var store
     @State private var visibility = NavigationSplitViewVisibility.all
+    @AppStorage(WindowFloat.floatsKey) private var floats = false
+    @AppStorage(WindowFloat.opacityKey) private var opacity = 1.0
 
     private func toggleSidebar() {
         withAnimation(.snappy) { visibility = visibility == .detailOnly ? .all : .detailOnly }
@@ -36,6 +38,7 @@ struct RootView: View {
         }
         .background { BackgroundImageView().ignoresSafeArea() }
         .background(WindowChrome())
+        .background(WindowFloatApplier(floats: floats, opacity: opacity))
         .task {
             // AppKit focuses the first text field at launch; start with nothing being edited.
             try? await Task.sleep(for: .milliseconds(150))
