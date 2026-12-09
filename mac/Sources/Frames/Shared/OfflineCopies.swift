@@ -14,12 +14,6 @@ enum OfflineCopies {
     static func keep(_ asset: AssetRef, store: LibraryStore, because unavailable: Bool = false) {
         guard canKeep(asset, store: store), let video = store.library.info(for: asset).video,
               !running.contains(asset.fileName) else { return }
-        let missing = VideoDownload.missingTools
-        guard missing.isEmpty else {
-            store.warning = (unavailable ? String(localized: "This video can't be played inside Frames.") + " " : "")
-                + (VideoDownload.Problem.missingTools(missing).errorDescription ?? "")
-            return
-        }
         running.insert(asset.fileName)
         store.announce(unavailable ? String(localized: "This video can't be played online here, so a copy is being downloaded…")
                                    : String(localized: "Downloading a copy of the video…"))
