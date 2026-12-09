@@ -16,7 +16,7 @@ public final class OriginalCache: @unchecked Sendable {
     private var failed: Set<String> = []
     let download: @Sendable (URL) async throws -> URL
 
-    public init(root: URL, download: @escaping @Sendable (URL) async throws -> URL = ArenaClient.fetchMedia) {
+    public init(root: URL, download: @escaping @Sendable (URL) async throws -> URL = { try await ArenaClient.fetchMedia($0) }) {
         directory = root.appendingPathComponent("Originals", isDirectory: true)
         self.download = download
     }
