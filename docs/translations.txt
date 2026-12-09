@@ -79,6 +79,7 @@ Close|Fermer|Cerrar|Schließen|Chiudi
 Close (Esc)|Fermer (Échap)|Cerrar (Esc)|Schließen (Esc)|Chiudi (Esc)
 Close Section|Fermer la section|Cerrar sección|Abschnitt schließen|Chiudi sezione
 Close panel (Ctrl+Shift+A)|Fermer le panneau (Ctrl+Maj+A)|Cerrar panel (Ctrl+Mayús+A)|Seitenleiste schließen (Strg+Umschalt+A)|Chiudi pannello (Ctrl+Maiusc+A)
+Close Tab|Fermer l’onglet|Cerrar pestaña|Tab schließen|Chiudi scheda
 Close this section|Fermer cette section|Cerrar esta sección|Diesen Abschnitt schließen|Chiudi questa sezione
 Colour|Couleur|Color|Farbe|Colore
 Colour Grading|Étalonnage|Etalonaje|Farbkorrektur|Color grading
@@ -205,6 +206,7 @@ My Templates|Mes modèles|Mis plantillas|Meine Vorlagen|I miei modelli
 Name (optional)|Nom (facultatif)|Nombre (opcional)|Name (optional)|Nome (facoltativo)
 New Project|Nouveau projet|Nuevo proyecto|Neues Projekt|Nuovo progetto
 New Section|Nouvelle section|Nueva sección|Neuer Abschnitt|Nuova sezione
+New tab|Nouvel onglet|Nueva pestaña|Neuer Tab|Nuova scheda
 New Template|Nouveau modèle|Nueva plantilla|Neue Vorlage|Nuovo modello
 New category|Nouvelle catégorie|Nueva categoría|Neue Kategorie|Nuova categoria
 New colours go here|Les nouvelles couleurs vont ici|Los colores nuevos van aquí|Neue Farben kommen hierher|I nuovi colori vanno qui
@@ -219,7 +221,6 @@ No matches|Aucun résultat|Sin resultados|Keine Treffer|Nessun risultato
 No picture was found on this pin yet. Try again once it has loaded.|Aucune image trouvée sur cette épingle. Réessayez une fois la page chargée.|Aún no se encontró imagen en este pin. Inténtalo cuando haya cargado.|Noch kein Bild auf diesem Pin gefunden. Versuche es erneut, wenn er geladen ist.|Nessuna immagine trovata su questo pin. Riprova a caricamento terminato.
 No picture was found to take colours from.|Aucune image dont extraire des couleurs.|No se encontró ninguna imagen de la que tomar colores.|Kein Bild zum Übernehmen von Farben gefunden.|Nessuna immagine da cui prendere i colori.
 No projects|Aucun projet|No hay proyectos|Keine Projekte|Nessun progetto
-No video frame was found yet. Try again once the video has started.|Aucune image de la vidéo n’a encore été trouvée. Réessayez une fois la vidéo lancée.|Aún no se encontró ningún fotograma del vídeo. Inténtalo de nuevo cuando el vídeo haya empezado.|Noch kein Videobild gefunden. Versuche es erneut, sobald das Video läuft.|Nessun fotogramma trovato. Riprova quando il video è partito.
 None yet. Make one here, or right-click a project and choose Save as Template.|Aucun pour l’instant. Créez-en un ici, ou faites un clic droit sur un projet et choisissez Enregistrer comme modèle.|Aún no hay ninguna. Crea una aquí o haz clic derecho en un proyecto y elige Guardar como plantilla.|Noch keine. Erstelle hier eine oder klicke rechts auf ein Projekt und wähle „Als Vorlage sichern“.|Ancora nessuno. Creane uno qui, o fai clic destro su un progetto e scegli Salva come modello.
 Not a font file.|Ce n’est pas un fichier de police.|No es un archivo de fuente.|Keine Schriftdatei.|Non è un file di font.
 Note|Note|Nota|Notiz|Nota
@@ -342,6 +343,7 @@ There are no frames to export.|Aucune vignette à exporter.|No hay fotogramas qu
 Thickness|Épaisseur|Grosor|Strichstärke|Spessore
 This computer can’t keep the token safely.|Cet ordinateur ne peut pas conserver le jeton de façon sûre.|Este equipo no puede guardar el token de forma segura.|Dieser Computer kann das Token nicht sicher speichern.|Questo computer non può conservare il token in modo sicuro.
 This file’s colours couldn’t be read.|Les couleurs de ce fichier n’ont pas pu être lues.|No se pudieron leer los colores de este archivo.|Die Farben dieser Datei konnten nicht gelesen werden.|Impossibile leggere i colori di questo file.
+This frame couldn't be captured. Pause the video and try again, or add the thumbnail.|Cette image n’a pas pu être capturée. Mettez la vidéo en pause et réessayez, ou ajoutez la miniature.|No se pudo capturar este fotograma. Pausa el vídeo y vuelve a intentarlo, o añade la miniatura.|Dieses Standbild konnte nicht aufgenommen werden. Halte das Video an und versuche es erneut, oder füge das Vorschaubild hinzu.|Impossibile catturare questo fotogramma. Metti in pausa il video e riprova, oppure aggiungi la miniatura.
 Those files couldn’t be read as fonts.|Ces fichiers n’ont pas pu être lus comme des polices.|Esos archivos no se pudieron leer como fuentes.|Diese Dateien konnten nicht als Schriften gelesen werden.|Impossibile leggere quei file come font.
 Thumbnail|Miniature|Miniatura|Vorschaubild|Miniatura
 Tidy Up|Ranger|Ordenar|Aufräumen|Riordina

@@ -234,28 +234,46 @@ final class SiteBrowser: NSObject, WKUIDelegate, WKScriptMessageHandler {
     var videoID: String? { url.flatMap(YouTube.videoID) }
 
     /// The frame the largest video on the page is showing, at its own size, and
-    /// the moment it was taken. Falls back to a picture of the screen when the
-    /// page won't hand the frame over.
+    /// the moment it was taken. WebKit hands over a black picture until it has
+    /// decoded a frame for drawing, so this asks again for a moment before
+    /// falling back to a picture of the screen.
     func currentFrame() async -> (data: Data, seconds: Double)? {
         let script = """
-        (() => {
-          const v = [...document.querySelectorAll('video')].filter(v => v.videoWidth > 0)
-            .map(v => ({ v, r: v.getBoundingClientRect() })).sort((a, b) => b.r.width * b.r.height - a.r.width * a.r.height)[0];
-          if (!v) return null;
-          const found = { time: v.v.currentTime, x: v.r.x, y: v.r.y, width: v.r.width, height: v.r.height };
-          try {
-            const c = document.createElement('canvas');
-            c.width = v.v.videoWidth; c.height = v.v.videoHeight;
-            c.getContext('2d').drawImage(v.v, 0, 0);
-            found.data = c.toDataURL('image/jpeg', 0.95);
-          } catch (e) {}
-          return found;
-        })()
+        const found = [...document.querySelectorAll('video')].filter(v => v.videoWidth > 0)
+          .map(v => ({ v, r: v.getBoundingClientRect() }))
+          .sort((a, b) => b.r.width * b.r.height - a.r.width * a.r.height)[0];
+        if (!found) return null;
+        const v = found.v;
+        const result = { x: found.r.x, y: found.r.y, width: found.r.width, height: found.r.height };
+        const wait = ms => new Promise(done => setTimeout(done, ms));
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = v.videoWidth; canvas.height = v.videoHeight;
+          const context = canvas.getContext('2d', { willReadFrequently: true });
+          const probe = document.createElement('canvas');
+          probe.width = 32; probe.height = 18;
+          const small = probe.getContext('2d', { willReadFrequently: true });
+          const dark = () => {
+            small.drawImage(canvas, 0, 0, 32, 18);
+            const d = small.getImageData(0, 0, 32, 18).data;
+            for (let i = 0; i < d.length; i += 4) if (d[i] > 16 || d[i + 1] > 16 || d[i + 2] > 16) return false;
+            return true;
+          };
+          for (let attempt = 0; attempt < 15; attempt++) {
+            context.drawImage(v, 0, 0, canvas.width, canvas.height);
+            if (!dark()) { result.data = canvas.toDataURL('image/jpeg', 0.95); break; }
+            // A paused video may need its frame decoded again.
+            if (attempt === 4 && v.paused) v.currentTime = v.currentTime;
+            await wait(120);
+          }
+        } catch (e) {}
+        result.time = v.currentTime;
+        return result;
         """
-        guard let found = try? await webView.evaluateJavaScript(script) as? [String: Any] else { return nil }
+        guard let found = try? await webView.callAsyncJavaScript(script, contentWorld: .page) as? [String: Any] else { return nil }
         let seconds = (found["time"] as? Double) ?? 0
         if let text = found["data"] as? String, let comma = text.firstIndex(of: ","),
-           let data = Data(base64Encoded: String(text[text.index(after: comma)...])), data.count > 2_000 {
+           let data = Data(base64Encoded: String(text[text.index(after: comma)...])) {
             return (data, seconds)
         }
         guard let x = found["x"] as? Double, let y = found["y"] as? Double,
@@ -265,9 +283,24 @@ final class SiteBrowser: NSObject, WKUIDelegate, WKScriptMessageHandler {
         let snapshot: NSImage? = await withCheckedContinuation { done in
             webView.takeSnapshot(with: configuration) { image, _ in done.resume(returning: image) }
         }
-        guard let image = snapshot, let tiff = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiff),
-              let data = bitmap.representation(using: .jpeg, properties: [.compressionFactor: 0.95]) else { return nil }
-        return (data, seconds)
+        guard let image = snapshot?.cgImage(forProposedRect: nil, context: nil, hints: nil), !Self.isDark(image) else { return nil }
+        let data = NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [.compressionFactor: 0.95])
+        return data.map { ($0, seconds) }
+    }
+
+    /// Whether a picture is black all over, as a video that couldn't be captured comes out.
+    private static func isDark(_ image: CGImage) -> Bool {
+        let width = 32, height = 18
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                          bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard drawn else { return false }
+        return !stride(from: 0, to: pixels.count, by: 4).contains { i in pixels[i] > 16 || pixels[i + 1] > 16 || pixels[i + 2] > 16 }
     }
 }
 
@@ -360,7 +393,7 @@ struct SiteView: View {
         let section = project.selectedSection
         Task {
             guard let frame = await browser.currentFrame() else {
-                store.warning = String(localized: "No video frame was found yet. Try again once the video has started.")
+                store.warning = String(localized: "This frame couldn't be captured. Pause the video and try again, or add the thumbnail.")
                 return
             }
             let info = AssetInfo(source: YouTube.watchURL(for: id, at: frame.seconds), title: YouTube.videoTitle(fromPageTitle: browser.title))
