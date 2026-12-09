@@ -172,7 +172,8 @@ public enum VideoDownload {
         guard let track = try await source.loadTracks(withMediaType: .video).first else { throw Problem.failed("") }
         let size = try await track.load(.naturalSize)
         var length = try await source.load(.duration).seconds
-        if let seconds, seconds > 0, !length.isFinite || seconds < length { length = seconds }
+        // yt-dlp rounds to whole seconds: one more keeps the last frames without the misread tail.
+        if let seconds, seconds > 0, !length.isFinite || seconds + 1 < length { length = seconds + 1 }
         let range = CMTimeRange(start: .zero, duration: CMTime(seconds: length, preferredTimescale: 600))
         let bytes = Double((try? picture.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
         let original = length > 0 ? bytes * 8 / length : 4_000_000
