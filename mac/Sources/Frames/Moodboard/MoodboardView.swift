@@ -37,7 +37,7 @@ struct MoodboardView: View {
     /// Where just-dropped items are shown until the board catches up, so they never jump back
     /// for a frame and then glide again.
     @State private var pendingFrames: [UUID: CGRect] = [:]
-    /// The pointer is over a note in another area: letting go links the dragged element there.
+    /// The pointer is over a note or another board in another area: letting go links or copies the element there.
     @State private var draggingToNote = false
     /// Items just moved a layer with + or -, for a short pop up or dip down.
     @State private var layerNudge: (ids: Set<UUID>, up: Bool)?
@@ -142,6 +142,18 @@ struct MoodboardView: View {
                 }
                 return true
             }
+            .background(BoardDropAnchor(section: sectionID, hover: { point in
+                let over = point != nil
+                if over != isDropTarget { withAnimation(Self.lift) { isDropTarget = over } }
+                let node = board.isMindMap ? point.flatMap { node(at: viewport.toCanvas($0), excluding: []) } : nil
+                if node != dropTarget { withAnimation(Self.lift) { dropTarget = node } }
+            }, drop: { payload, point in
+                let spot = viewport.toCanvas(point)
+                let parent = board.isMindMap ? node(at: spot, excluding: []) : nil
+                withAnimation(Self.settleSpring) {
+                    store.edit { $0.transfer(payload.ids, from: payload.from, to: address, move: false, at: .point(spot, parent: parent)) }
+                }
+            }))
             .background(WorkspaceEvents(onKey: handle, onScroll: scroll, onMagnify: magnify))
             .onAppear { size = geo.size }
             .onChange(of: geo.size) { _, new in size = new }
@@ -385,13 +397,20 @@ struct MoodboardView: View {
                     }
                 }
                 interaction = .move(delta)
-                let overNote = NoteDropTargets.shared.hover(at: NSEvent.mouseLocation, link: noteLink(for: movingIDs))
+                // Over a note in another area, or another board: dropping there links or copies.
+                let toNote = NoteDropTargets.shared.hover(at: NSEvent.mouseLocation, link: noteLink(for: movingIDs))
+                if toNote { BoardDropTargets.shared.end() }
+                let overNote = toNote || BoardDropTargets.shared.hover(at: NSEvent.mouseLocation, dragPayload)
                 if overNote != draggingToNote { withAnimation(Self.lift) { draggingToNote = overNote } }
             }
             .onEnded { _ in
                 if case .move = interaction, draggingToNote, let link = noteLink(for: movingIDs),
-                   NoteDropTargets.shared.drop(link.0, title: link.1, at: NSEvent.mouseLocation) {
+                   NoteDropTargets.shared.drop(link.0, title: link.1, image: droppedPicture, at: NSEvent.mouseLocation) {
                     // Linked from a note: the element goes back where it was.
+                    withAnimation(Self.settleSpring) { interaction = nil }
+                } else if case .move = interaction, draggingToNote,
+                          BoardDropTargets.shared.drop(dragPayload, at: NSEvent.mouseLocation) {
+                    // Copied to another board: the element goes back where it was.
                     withAnimation(Self.settleSpring) { interaction = nil }
                 } else if case .move(let d) = interaction, d != .zero {
                     // Stays where it was let go, unless dropped on another idea or on top of one:
@@ -434,12 +453,25 @@ struct MoodboardView: View {
                 guides = CanvasGeometry.Snap()
                 movingIDs = []
                 NoteDropTargets.shared.end()
+                BoardDropTargets.shared.end()
                 withAnimation(Self.lift) {
                     dropTarget = nil
                     dragPreview = [:]
                     draggingToNote = false
                 }
             }
+    }
+
+    private var address: SectionAddress { SectionAddress(project: projectID, section: sectionID) }
+
+    private var dragPayload: BoardDragPayload {
+        BoardDragPayload(from: address, ids: movingIDs, hasMedia: board.items.contains { movingIDs.contains($0.id) && $0.asset != nil })
+    }
+
+    /// The picture a note can show when one picture is dropped on it.
+    private var droppedPicture: AssetRef? {
+        let items = board.items.filter { movingIDs.contains($0.id) }
+        return items.count == 1 ? items[0].asset : nil
     }
 
     /// What a note links to when these are dropped on it: their group when they make one up,

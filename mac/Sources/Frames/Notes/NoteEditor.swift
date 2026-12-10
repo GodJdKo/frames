@@ -30,6 +30,8 @@ struct NoteEditor: NSViewRepresentable {
     var controller: NoteEditorController?
     /// What a dragged string such as "section:<id>" links to, and the words to write for it.
     var resolveDrop: ((String) -> (NoteLink, String)?)?
+    /// A picture from the library, small enough to show in the note.
+    var thumbnail: (AssetRef) -> NSImage? = { _ in nil }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -115,7 +117,7 @@ struct NoteEditor: NSViewRepresentable {
             // The text is replaced, preview and all.
             ghost = nil
             highlighted = nil
-            storage.setAttributedString(NoteStyler.attributed(markdown))
+            storage.setAttributedString(NoteStyler.attributed(markdown, thumbnail: parent?.thumbnail ?? { _ in nil }))
             lastText = markdown
             restyle()
         }
@@ -142,6 +144,8 @@ struct NoteEditor: NSViewRepresentable {
             // Typing after a link must not make the link longer.
             var attributes = new
             attributes[.link] = nil
+            attributes[.attachment] = nil
+            attributes[NoteStyler.imageKey] = nil
             attributes[.toolTip] = nil
             attributes[.underlineStyle] = nil
             attributes[.strikethroughStyle] = nil
@@ -208,6 +212,25 @@ struct NoteEditor: NSViewRepresentable {
                 textView.didChangeText()
                 textView.setSelectedRange(NSRange(location: range.location + text.length, length: 0))
             }
+        }
+
+        /// Puts a picture from the library on its own line at `range`.
+        func insertImage(_ asset: AssetRef, caption: String, in range: NSRange) {
+            guard let textView, let parent else { return }
+            let markdown = NoteMarkup.image(asset, caption: caption)
+            guard let found = NoteMarkup.images(in: markdown).first else { return }
+            let string = textView.string as NSString
+            let at = range.location + range.length
+            let before = at == 0 || string.character(at: at - 1) == 0x0A ? "" : "\n"
+            let after = at < string.length && string.character(at: at) == 0x0A ? "" : "\n"
+            let text = NSMutableAttributedString(string: before, attributes: NoteStyler.baseAttributes)
+            text.append(NoteStyler.imageText(found, markdown: markdown, thumbnail: parent.thumbnail))
+            text.append(NSAttributedString(string: after, attributes: NoteStyler.baseAttributes))
+            let target = NSRange(location: at, length: 0)
+            guard textView.shouldChangeText(in: target, replacementString: text.string) else { return }
+            textView.textStorage?.replaceCharacters(in: target, with: text)
+            textView.didChangeText()
+            textView.setSelectedRange(NSRange(location: at + text.length, length: 0))
         }
 
         /// The target's name as a link, kept apart from the words around `location` by a space outside the link.

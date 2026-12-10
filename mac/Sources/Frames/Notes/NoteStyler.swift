@@ -19,8 +19,54 @@ enum NoteStyler {
 
     // MARK: Markdown in and out
 
-    /// The note as text to edit: Frames links become their words, carrying the link.
-    static func attributed(_ markdown: String) -> NSAttributedString {
+    /// Marks a picture shown in a note; its value is the Markdown it is written as.
+    static let imageKey = NSAttributedString.Key("FramesNoteImage")
+    /// Width pictures are shown at, at most.
+    static let imageWidth: CGFloat = 420
+
+    /// A picture from the library as one character of the note.
+    static func imageText(_ found: NoteMarkup.FoundImage, markdown: String,
+                          thumbnail: (AssetRef) -> NSImage?) -> NSAttributedString {
+        let w = found.pixelWidth ?? 4, h = found.pixelHeight ?? 3
+        let asset = AssetRef(fileName: found.fileName, pixelWidth: w, pixelHeight: h)
+        let attachment = NSTextAttachment()
+        let width = min(imageWidth, CGFloat(max(w, 1)))
+        let size = NSSize(width: width, height: width * CGFloat(h) / CGFloat(max(w, 1)))
+        if let image = thumbnail(asset) {
+            image.size = size
+            attachment.image = image
+        } else {
+            let blank = NSImage(size: size)
+            blank.lockFocus()
+            NSColor.quaternaryLabelColor.setFill()
+            NSBezierPath(roundedRect: NSRect(origin: .zero, size: size), xRadius: 6, yRadius: 6).fill()
+            blank.unlockFocus()
+            attachment.image = blank
+        }
+        attachment.bounds = NSRect(origin: .zero, size: size)
+        var attributes = baseAttributes
+        attributes[.attachment] = attachment
+        attributes[imageKey] = markdown
+        if !found.caption.isEmpty { attributes[.toolTip] = found.caption }
+        return NSAttributedString(string: "\u{FFFC}", attributes: attributes)
+    }
+
+    /// The note as text to edit: Frames links become their words, carrying the link, and
+    /// pictures are shown.
+    static func attributed(_ markdown: String, thumbnail: (AssetRef) -> NSImage? = { _ in nil }) -> NSAttributedString {
+        let ns = markdown as NSString
+        let result = NSMutableAttributedString()
+        var cursor = 0
+        for found in NoteMarkup.images(in: markdown) {
+            result.append(linked(ns.substring(with: NSRange(location: cursor, length: found.range.location - cursor))))
+            result.append(imageText(found, markdown: ns.substring(with: found.range), thumbnail: thumbnail))
+            cursor = NSMaxRange(found.range)
+        }
+        result.append(linked(ns.substring(from: cursor)))
+        return result
+    }
+
+    private static func linked(_ markdown: String) -> NSAttributedString {
         let ns = markdown as NSString
         let result = NSMutableAttributedString()
         var cursor = 0
@@ -38,6 +84,18 @@ enum NoteStyler {
 
     /// The edited text written back as Markdown.
     static func markdown(from text: NSAttributedString) -> String {
+        var out = ""
+        text.enumerateAttribute(imageKey, in: NSRange(location: 0, length: text.length)) { value, range, _ in
+            if let image = value as? String {
+                out += String(repeating: image, count: range.length)
+            } else {
+                out += linkMarkdown(from: text.attributedSubstring(from: range))
+            }
+        }
+        return out
+    }
+
+    private static func linkMarkdown(from text: NSAttributedString) -> String {
         let ns = text.string as NSString
         var out = ""
         text.enumerateAttribute(.link, in: NSRange(location: 0, length: ns.length)) { value, range, _ in
@@ -100,6 +158,13 @@ enum NoteStyler {
         var boardLinks: [(NSRange, URL)] = []
         storage.enumerateAttribute(.link, in: full) { value, range, _ in
             if let url = value as? URL, NoteLink(url: url) != nil { boardLinks.append((range, url)) }
+        }
+        // Pictures too.
+        var pictures: [(NSRange, NSTextAttachment, String)] = []
+        storage.enumerateAttribute(imageKey, in: full) { value, range, _ in
+            if let markdown = value as? String, let attachment = storage.attribute(.attachment, at: range.location, effectiveRange: nil) as? NSTextAttachment {
+                pictures.append((range, attachment, markdown))
+            }
         }
 
         storage.beginEditing()
@@ -242,6 +307,9 @@ enum NoteStyler {
                                        .strikethroughStyle: NSUnderlineStyle.single.rawValue,
                                        .toolTip: String(localized: "What this linked to is gone")], range: range)
             }
+        }
+        for (range, attachment, markdown) in pictures where NSMaxRange(range) <= ns.length {
+            storage.addAttributes([.attachment: attachment, imageKey: markdown], range: range)
         }
         storage.endEditing()
     }

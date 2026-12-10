@@ -48,15 +48,37 @@ final class NoteDropTargets {
         hovered = nil
     }
 
-    /// Drops a link at the pointer. True when a note took it.
-    func drop(_ link: NoteLink, title: String, at screenPoint: NSPoint) -> Bool {
+    /// Drops at the pointer. True when a note took it. With a picture, a menu asks whether the
+    /// note gets a link to the element or the picture itself.
+    func drop(_ link: NoteLink, title: String, image: AssetRef? = nil, at screenPoint: NSPoint) -> Bool {
         guard let (c, range) = target(at: screenPoint) else { end(); return false }
-        end()
-        c.insertLink(link, title: title, in: range)
+        guard let image, let textView = c.textView else {
+            end()
+            place(c, range) { $0.insertLink(link, title: title, in: range) }
+            return true
+        }
+        // The preview stays while the menu is open, so it is clear where the drop goes.
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        var choice: ((NoteEditor.Coordinator) -> Void)?
+        menu.addItem(ClosureItem(String(localized: "Insert a Link"), symbol: "link") { choice = { $0.insertLink(link, title: title, in: range) } })
+        menu.addItem(ClosureItem(String(localized: image.isVideo ? "Insert the Video’s Picture" : "Insert the Picture"), symbol: "photo") {
+            choice = { $0.insertImage(image, caption: title, in: range) }
+        })
+        let point = textView.convert(textView.window?.convertPoint(fromScreen: screenPoint) ?? .zero, from: nil)
+        DispatchQueue.main.async {
+            menu.popUp(positioning: nil, at: point, in: textView)
+            self.end()
+            if let choice { self.place(c, range, choice) }
+        }
+        return true
+    }
+
+    private func place(_ c: NoteEditor.Coordinator, _ range: NSRange, _ change: (NoteEditor.Coordinator) -> Void) {
+        change(c)
         if let textView = c.textView {
             textView.window?.makeFirstResponder(textView)
             if range.length > 0 { textView.showFindIndicator(for: range) }
         }
-        return true
     }
 }

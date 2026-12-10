@@ -13,6 +13,8 @@ struct StoryboardView: View {
     @State private var reorder: Reorder?
     @State private var drop: DropTarget?
     @State private var sheet: BoardSheet?
+    /// The dragged frame is over a note or another board: letting go links or copies it there.
+    @State private var outside = false
 
     private let margin: CGFloat = 28
     private static let space = "storyboard"
@@ -51,6 +53,15 @@ struct StoryboardView: View {
                     addTile(layout)
                     insertionMark(layout)
                 }
+                .background(BoardDropAnchor(section: sectionID, accepts: \.hasMedia, hover: { point in
+                    let next = point.map { DropTarget.insert(layout.insertionIndex(at: $0)) }
+                    if next != drop { withAnimation(.snappy(duration: 0.18)) { drop = next } }
+                }, drop: { payload, point in
+                    let index = layout.insertionIndex(at: point)
+                    withAnimation(.snappy) {
+                        store.edit { $0.transfer(payload.ids, from: payload.from, to: address, move: false, at: .index(index)) }
+                    }
+                }))
                 .frame(width: max(geo.size.width - margin * 2, 1), height: height, alignment: .topLeading)
                 .coordinateSpace(name: Self.space)
                 .padding(margin)
@@ -112,11 +123,23 @@ struct StoryboardView: View {
             onShot: { sheet = .shot(frame: frame.id) },
             onSketch: { select(frame.id); sheet = .sketch(frame: frame.id) })
         .frame(width: grid.cellWidth, height: grid.cellHeight, alignment: .top)
-        .scaleEffect(isDragged ? 1.03 : 1)
+        .scaleEffect(isDragged ? (outside ? 0.9 : 1.03) : 1)
+        .opacity(isDragged && outside ? 0.45 : 1)
         .shadow(color: .black.opacity(isDragged ? 0.22 : 0), radius: 14, y: 6)
         .offset(x: origin.x, y: origin.y)
         .zIndex(isDragged ? 1 : 0)
         .animation(isDragged ? nil : .snappy(duration: 0.22), value: slot)
+    }
+
+    private func payload(_ id: UUID) -> BoardDragPayload {
+        BoardDragPayload(from: address, ids: [id], hasMedia: true)
+    }
+
+    /// What a note links to when a frame is dropped on it, and the words to write.
+    private func noteLink(_ id: UUID) -> (NoteLink, String)? {
+        guard let i = board.frames.firstIndex(where: { $0.id == id }) else { return nil }
+        let note = board.frames[i].note.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
+        return (.element(section: sectionID, element: id), note.isEmpty ? String(localized: "Frame \(String(i + 1))") : String(note.prefix(60)))
     }
 
     private var revealed: Int? { board.frames.firstIndex { $0.id == store.reveal } }
@@ -189,9 +212,28 @@ struct StoryboardView: View {
                 reorder = Reorder(id: id, start: index,
                                   target: layout.slot(at: value.location),
                                   translation: value.translation)
+                // Over a note or another board in another area.
+                let mouse = NSEvent.mouseLocation
+                let toNote = NoteDropTargets.shared.hover(at: mouse, link: noteLink(id))
+                if toNote { BoardDropTargets.shared.end() }
+                let away = toNote || BoardDropTargets.shared.hover(at: mouse, payload(id))
+                if away != outside { withAnimation(.snappy(duration: 0.2)) { outside = away } }
             }
             .onEnded { _ in
                 guard let finished = reorder else { return }
+                if outside {
+                    let mouse = NSEvent.mouseLocation
+                    let frame = board.frames.first { $0.id == id }
+                    if let (link, title) = noteLink(id),
+                       !NoteDropTargets.shared.drop(link, title: title, image: frame?.asset, at: mouse) {
+                        BoardDropTargets.shared.drop(payload(id), at: mouse)
+                    }
+                    NoteDropTargets.shared.end()
+                    BoardDropTargets.shared.end()
+                    // Linked or copied elsewhere: the frame goes back where it was.
+                    withAnimation(.snappy(duration: 0.22)) { reorder = nil; outside = false }
+                    return
+                }
                 withAnimation(.snappy(duration: 0.22)) {
                     edit { $0.move(finished.id, to: finished.target) }
                     reorder = nil
