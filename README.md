@@ -101,14 +101,14 @@ Compare fonts side by side with your own sample text.
 | **Find references** | Are.na and Pinterest built in, browser tabs <sub>Mac</sub>, and **Add Website…** keeps any other site in the same menu |
 | **Moodboard** | Align, group, tidy up, crop, rotate, annotate and sketch |
 | **Storyboard** | Drag to reorder, scene headings, blank frames to draw on, soundtrack, present |
-| **Mind map** <sub>Mac</sub> | Branch ideas out from the middle, hang pictures from them, frame groups, fold branches |
-| **Notes** <sub>Mac</sub> | Write in Markdown beside your boards, and link words to a picture, a section or another note |
-| **Your layout** <sub>Mac</sub> | Split the window into areas, choose what each one shows, and save layouts you like |
-| **Video** | Play videos on boards, crop them; YouTube links play in place and you can capture a frame <sub>Mac</sub> |
+| **Mind map** | Branch ideas out from the middle, hang pictures from them, frame groups, fold branches |
+| **Notes** | Write in Markdown beside your boards, and link words to a picture, a section or another note |
+| **Your layout** | Split the window into areas, choose what each one shows, and save layouts you like |
+| **Video** | Play videos on boards, crop them; YouTube links play in place and you can capture a frame |
 | **Export** | Moodboard as PNG, storyboard as PDF or MP4, shot list as CSV, whole project as a pitch deck |
 | **Organise** | Search across projects, tags and sources, templates, copy or move between boards |
 | **Keep your work safe** | One automatic backup a day, and project files you can send to someone else |
-| **Make it yours** | Light or dark (and black <sub>Mac</sub>), your own accent colour, a background picture, keep the window on top <sub>Mac</sub>; in English, French, Spanish, German or Italian |
+| **Make it yours** | Light or dark (and black <sub>Mac</sub>), your own accent colour, a background picture, keep the window on top; in English, French, Spanish, German or Italian |
 
 <sub>Mac</sub> marks what is on the Mac app only for now.
 
