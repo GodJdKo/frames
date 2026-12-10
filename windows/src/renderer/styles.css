@@ -10,13 +10,15 @@
   --canvas: #fbfbfb; --card: #ffffff; --raised: #ffffff; --bar: rgba(255,255,255,.86); --text: #1d1d1d; --ink: #000; --paper: #fff;
   --text2: rgba(0,0,0,.52); --text3: rgba(0,0,0,.30); --hair: rgba(0,0,0,.10); --soft: rgba(0,0,0,.05); --softer: rgba(0,0,0,.08);
   --menu: rgba(246,246,246,.97); --shadow: 0 10px 30px rgba(0,0,0,.18); --dot: rgba(0,0,0,.16); --placeholder: rgba(0,0,0,.05);
-  --sel-bg: var(--accent); --sel-ink: #000; --sel-ring: transparent; color-scheme: light;
+  --accent-ink: #000;
+  /* Selected and active controls: filled with the accent, black or white text, no outline, in both themes. */
+  --sel-bg: var(--accent); --sel-ink: var(--accent-ink); --sel-ring: transparent; color-scheme: light;
 }
 [data-scheme='dark'] {
   --canvas: #1b1b1b; --card: #1e1e1e; --raised: #282725; --bar: rgba(40,40,40,.86); --text: #dedede; --ink: #fff; --paper: #000;
   --text2: rgba(255,255,255,.55); --text3: rgba(255,255,255,.28); --hair: rgba(255,255,255,.10); --soft: rgba(255,255,255,.06); --softer: rgba(255,255,255,.09);
   --menu: rgba(45,45,45,.96); --shadow: 0 10px 34px rgba(0,0,0,.55); --dot: rgba(255,255,255,.16); --placeholder: rgba(255,255,255,.05);
-  --sel-bg: #000; --sel-ink: var(--accent); --sel-ring: color-mix(in srgb, var(--accent) 50%, transparent); color-scheme: dark;
+  color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
@@ -115,7 +117,7 @@ input.rename { background: transparent; border: 0; border-radius: 0; padding: 0;
 .browse-head { height: 44px; display: flex; align-items: center; gap: 6px; padding: 0 10px; flex: none; }
 .win .browse-head { padding-right: 140px; }
 .browse-head .push { flex: 1; align-self: stretch; }
-.site-btn { height: 26px; padding: 0 11px; border-radius: 9px; background: #000; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); font-weight: 600; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.site-btn { height: 26px; padding: 0 11px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); border: 0; font-weight: 600; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .site-row { width: 100%; height: 26px; padding: 0 8px; display: flex; align-items: center; gap: 8px; font-size: 12px; border-radius: 6px; text-align: left; }
 .site-row:hover { background: var(--softer); }
 .site-row .check { margin-left: auto; display: flex; }
@@ -135,7 +137,7 @@ input.rename { background: transparent; border: 0; border-radius: 0; padding: 0;
 .webwrap { flex: 1; min-height: 0; margin: 0 6px 6px; border-radius: 8px; overflow: hidden; position: relative; }
 .webwrap webview { position: absolute; inset: 0; width: 100%; height: 100%; background: #fff; }
 .webwrap .shield { position: absolute; inset: 0; z-index: 4; }
-.cta { height: 38px; padding: 0 18px; border-radius: 11px; background: var(--accent); color: #000; font-weight: 600; font-size: 13px; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+.cta { height: 38px; padding: 0 18px; border-radius: 11px; background: var(--accent); color: var(--accent-ink); font-weight: 600; font-size: 13px; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
 .cta:active { opacity: .8; }
 .add-this { align-self: center; margin: 0 10px 10px; max-width: calc(100% - 20px); flex: none; }
 .arena-home { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px; font-size: 12px; }
