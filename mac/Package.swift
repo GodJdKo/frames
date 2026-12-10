@@ -7,9 +7,14 @@ let package = Package(
     dependencies: [
         // JPEG XL encoding, which macOS can read but not write.
         .package(url: "https://github.com/awxkee/jxl-coder-swift", exact: "2.0.1"),
+        // Merges the library between devices (docs/sync.md).
+        .package(url: "https://github.com/automerge/automerge-swift", exact: "0.7.2"),
     ],
     targets: [
-        .target(name: "FramesCore", dependencies: [.product(name: "JxlCoder", package: "jxl-coder-swift")]),
+        .target(name: "FramesCore", dependencies: [
+            .product(name: "JxlCoder", package: "jxl-coder-swift"),
+            .product(name: "Automerge", package: "automerge-swift"),
+        ]),
         .executableTarget(name: "Frames", dependencies: ["FramesCore"]),
         .testTarget(name: "FramesCoreTests", dependencies: ["FramesCore"]),
     ]

@@ -10,6 +10,10 @@ import JSZip from 'jszip'
 import { runTestSteps } from './testHarness'
 import { checkAtStart, checkForUpdates } from './updater'
 import { roundedShape } from '../shared/shape'
+import { Op, deviceState, fromTree } from '../shared/sync/tree'
+import { SyncDoc, SyncFiles, absorb, applyOps, joinLibrary, newDoc, readTree } from './syncDoc'
+import { SyncService } from './sync/service'
+import { hostname } from 'node:os'
 
 // The test steps run scripts from a file, so installed copies never read them.
 if (app.isPackaged) delete process.env.FRAMES_TEST_OUT
@@ -66,12 +70,31 @@ function filesIn(lib: any): Set<string> {
   return names
 }
 let pruned = false
+// The synced copy of the library (docs/sync.md). library.json is still written after every change,
+// from this document, so older versions of the app and the backups keep working.
+let syncDoc: SyncDoc | undefined
+const syncFiles = () => new SyncFiles(dir())
+
+function writeLibraryFile(library: unknown) {
+  snapshotIfNeeded()
+  const tmp = libraryFile() + '.tmp'
+  writeFileSync(tmp, JSON.stringify(library, null, 2))
+  renameSync(tmp, libraryFile())
+}
+
 ipcMain.handle('library:load', () => {
   const file = libraryFile()
-  if (!existsSync(file)) return { library: null }
-  try {
-    const library = JSON.parse(readFileSync(file, 'utf8'))
-    if (!Array.isArray(library.projects) || typeof library.version !== 'number' || library.version > 1) throw new Error('unsupported')
+  const files = syncFiles()
+  let library: any = null
+  if (existsSync(file)) {
+    try {
+      library = JSON.parse(readFileSync(file, 'utf8'))
+      if (!Array.isArray(library.projects) || typeof library.version !== 'number' || library.version > 1) throw new Error('unsupported')
+    } catch {
+      const copy = join(dir(), `library-unreadable-${Math.floor(Date.now() / 1000)}.json`)
+      try { copyFileSync(file, copy) } catch { /* nothing to keep */ }
+      return { library: null, warning: `Your library could not be read. A copy was saved as ${basename(copy)} in ${dir()}.` }
+    }
     snapshotIfNeeded()
     if (!pruned) {
       pruned = true
@@ -82,19 +105,72 @@ ipcMain.handle('library:load', () => {
       }
       for (const f of readdirSync(assetsDir())) if (!keep.has(f)) rmSync(join(assetsDir(), f), { force: true })
     }
-    return { library }
-  } catch {
-    const copy = join(dir(), `library-unreadable-${Math.floor(Date.now() / 1000)}.json`)
-    try { copyFileSync(file, copy) } catch { /* nothing to keep */ }
-    return { library: null, warning: `Your library could not be read. A copy was saved as ${basename(copy)} in ${dir()}.` }
+  }
+  try {
+    // First launch with sync: the document is made from library.json. Later, anything library.json has
+    // that the document lacks (written by an older version of the app) is taken in as a local edit.
+    syncDoc = files.loadDoc() ?? newDoc()
+    if (library) syncDoc = absorb(syncDoc, library)
+    files.saveDoc(syncDoc)
+    const device = library ? deviceState(library, files.loadDevice()) : files.loadDevice()
+    const tree = readTree(syncDoc)
+    startSync()
+    return library ? { library: fromTree(tree, device), tree } : { library: null, tree }
+  } catch (e) {
+    syncDoc = undefined
+    return { library, warning: tr('Sync is off: {0}', (e as Error).message) }
   }
 })
-ipcMain.handle('library:save', (_e, library: unknown) => {
-  snapshotIfNeeded()
-  const tmp = libraryFile() + '.tmp'
-  writeFileSync(tmp, JSON.stringify(library, null, 2))
-  renameSync(tmp, libraryFile())
+ipcMain.handle('library:save', (_e, library: unknown, ops?: Op[]) => {
+  const files = syncFiles()
+  const device = deviceState(library, files.loadDevice())
+  files.saveDevice(device)
+  if (!syncDoc) return writeLibraryFile(library)
+  if (ops?.length) {
+    syncDoc = applyOps(syncDoc, ops)
+    files.saveDoc(syncDoc)
+    sync?.localChange()
+  }
+  writeLibraryFile(fromTree(readTree(syncDoc), device))
 })
+
+// MARK: Sync with other devices
+
+let sync: SyncService | undefined
+
+/** The document changed because of another device: keep it, write library.json and show it. */
+function remoteChange(doc: SyncDoc) {
+  syncDoc = doc
+  const files = syncFiles()
+  files.saveDoc(doc)
+  const tree = readTree(doc)
+  writeLibraryFile(fromTree(tree, files.loadDevice()))
+  mainWindow?.webContents.send('library:changed', tree)
+}
+
+function startSync() {
+  if (sync || !syncDoc) return
+  try {
+    sync = new SyncService(join(dir(), 'Sync'), hostname(), {
+      seal: data => (safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(data.toString('base64')) : undefined),
+      open: data => { try { return Buffer.from(safeStorage.decryptString(data), 'base64') } catch { return undefined } },
+    }, {
+      doc: () => syncDoc!,
+      update: (doc, changed) => { if (changed) remoteChange(doc); else syncDoc = doc },
+      join: theirs => remoteChange(joinLibrary(theirs, fromTree(readTree(syncDoc!), syncFiles().loadDevice()))),
+    }, {
+      status: status => mainWindow?.webContents.send('sync:status', status),
+      pairing: request => mainWindow?.webContents.send('sync:pairing', request),
+      pairingEnded: (id, paired) => mainWindow?.webContents.send('sync:pairingEnded', id, paired),
+    })
+    sync.start().catch(() => { sync?.stop(); sync = undefined })
+  } catch { sync = undefined }
+}
+ipcMain.handle('sync:status', () => sync?.status() ?? null)
+ipcMain.handle('sync:pair', (_e, id: string) => sync?.pair(id))
+ipcMain.handle('sync:confirm', (_e, id: string, yes: boolean) => sync?.confirm(id, yes))
+ipcMain.handle('sync:forget', (_e, id: string) => sync?.forget(id))
+app.on('will-quit', () => sync?.stop())
 ipcMain.handle('library:snapshots', () => {
   if (!existsSync(snapshotsDir())) return []
   return readdirSync(snapshotsDir()).filter(f => f.endsWith('.json')).sort().reverse().flatMap(f => {

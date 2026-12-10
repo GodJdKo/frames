@@ -10,10 +10,15 @@ struct FramesApp: App {
     var body: some Scene {
         Window("Frames", id: "main") {
             RootView()
+                // Inside .environment(store): it reads the store from the environment.
+                .modifier(PairingPresenter())
                 .environment(store)
                 .modifier(Themed())
                 .frame(minWidth: 760, minHeight: 480)
-                .onAppear { delegate.attach(store) }
+                .onAppear {
+                    delegate.attach(store)
+                    store.startSync(deviceName: Host.current().localizedName ?? "Mac")
+                }
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1280, height: 820)

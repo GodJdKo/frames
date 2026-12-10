@@ -72,6 +72,8 @@ struct SettingsView: View {
 
             StorageSettings()
 
+            SyncSettings()
+
             ArenaSettings()
         }
         .formStyle(.grouped)

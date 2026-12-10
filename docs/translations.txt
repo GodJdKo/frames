@@ -68,6 +68,7 @@ Category name|Nom de la catégorie|Nombre de la categoría|Name der Kategorie|No
 Change Picture…|Changer d’image…|Cambiar imagen…|Bild ändern…|Cambia immagine…
 Changes could not be saved: {0}|Les modifications n’ont pas pu être enregistrées : {0}|No se pudieron guardar los cambios: {0}|Änderungen konnten nicht gesichert werden: {0}|Impossibile salvare le modifiche: {0}
 Channels|Chaînes|Canales|Kanäle|Canali
+Check that {0} shows the same code, then pair on both devices.|Vérifie que {0} affiche le même code, puis appaire les deux appareils.|Comprueba que {0} muestra el mismo código y empareja los dos dispositivos.|Prüfe, ob {0} denselben Code zeigt, und kopple dann beide Geräte.|Controlla che {0} mostri lo stesso codice, poi abbina i due dispositivi.
 Choose Picture…|Choisir une image…|Elegir imagen…|Bild auswählen…|Scegli immagine…
 Choose a website. Starred sites are favourites; star any page you visit to keep it.|Choisissez un site. Les sites étoilés sont vos favoris ; ajoutez une étoile à une page pour la garder.|Elige un sitio web. Los marcados con estrella son favoritos; marca cualquier página para guardarla.|Website wählen. Websites mit Stern sind Favoriten; markiere eine Seite, um sie zu behalten.|Scegli un sito. Quelli con la stella sono preferiti; aggiungi la stella a una pagina per conservarla.
 Choose the sections a new project starts with, and drag to reorder them.|Choisissez les sections d’un nouveau projet et faites-les glisser pour les réordonner.|Elige las secciones con las que empieza un proyecto nuevo y arrástralas para ordenarlas.|Wähle die Abschnitte eines neuen Projekts und ziehe sie, um sie neu zu ordnen.|Scegli le sezioni iniziali di un nuovo progetto e trascinale per riordinarle.
@@ -224,16 +225,22 @@ No picture was found to take colours from.|Aucune image dont extraire des couleu
 No projects|Aucun projet|No hay proyectos|Keine Projekte|Nessun progetto
 None yet. Make one here, or right-click a project and choose Save as Template.|Aucun pour l’instant. Créez-en un ici, ou faites un clic droit sur un projet et choisissez Enregistrer comme modèle.|Aún no hay ninguna. Crea una aquí o haz clic derecho en un proyecto y elige Guardar como plantilla.|Noch keine. Erstelle hier eine oder klicke rechts auf ein Projekt und wähle „Als Vorlage sichern“.|Ancora nessuno. Creane uno qui, o fai clic destro su un progetto e scegli Salva come modello.
 Not a font file.|Ce n’est pas un fichier de police.|No es un archivo de fuente.|Keine Schriftdatei.|Non è un file di font.
+Not nearby|Pas à proximité|No está cerca|Nicht in der Nähe|Non nelle vicinanze
 Note|Note|Nota|Notiz|Nota
 Nothing here|Rien ici|No hay nada|Nichts vorhanden|Niente qui
 Nothing in that drop could be imported. Drop images or videos, or use the + on a picture in the browse panel.|Rien n’a pu être importé. Déposez des images ou des vidéos, ou utilisez le + sur une image dans le panneau de navigation.|No se pudo importar nada. Suelta imágenes o vídeos, o usa el + sobre una imagen en el panel de navegación.|Nichts davon konnte importiert werden. Lege Bilder oder Videos ab oder nutze das + auf einem Bild in der Browser-Seitenleiste.|Impossibile importare. Rilascia immagini o video, o usa il + su un’immagine nel pannello di navigazione.
 OK|OK|Aceptar|OK|OK
+Open Frames on another device on the same Wi-Fi to pair it.|Ouvre Frames sur un autre appareil connecté au même Wi-Fi pour l’appairer.|Abre Frames en otro dispositivo de la misma red wifi para emparejarlo.|Öffne Frames auf einem anderen Gerät im selben WLAN, um es zu koppeln.|Apri Frames su un altro dispositivo sulla stessa rete Wi-Fi per abbinarlo.
 Open Project File…|Ouvrir un fichier de projet…|Abrir archivo de proyecto…|Projektdatei öffnen…|Apri file di progetto…
 Open source page|Ouvrir la page source|Abrir página de origen|Quellseite öffnen|Apri pagina di origine
 Opened “{0}”|« {0} » ouvert|«{0}» abierto|„{0}“ geöffnet|«{0}» aperto
 Or add a blank frame below and sketch it.|Ou ajoutez ci-dessous une vignette vierge et dessinez-la.|O añade abajo un fotograma en blanco y dibújalo.|Oder füge unten ein leeres Bild hinzu und zeichne es.|Oppure aggiungi qui sotto un riquadro vuoto e disegnalo.
 Orange|Orange|Naranja|Orange|Arancione
 Pages follow the order of your section tabs. Empty sections are left out.|Les pages suivent l’ordre des onglets. Les sections vides sont ignorées.|Las páginas siguen el orden de las pestañas. Las secciones vacías se omiten.|Die Seiten folgen der Reihenfolge der Tabs. Leere Abschnitte werden ausgelassen.|Le pagine seguono l’ordine dei pannelli. Le sezioni vuote sono escluse.
+Pair|Appairer|Emparejar|Koppeln|Abbina
+Pair with {0}?|Appairer avec {0} ?|¿Emparejar con {0}?|Mit {0} koppeln?|Abbinare a {0}?
+Paired with {0}|Appairé avec {0}|Emparejado con {0}|Mit {0} gekoppelt|Abbinato a {0}
+Pairing cancelled|Appairage annulé|Emparejamiento cancelado|Kopplung abgebrochen|Abbinamento annullato
 Paste a channel link|Collez le lien d’une chaîne|Pega el enlace de un canal|Kanal-Link einfügen|Incolla il link di un canale
 Paste a link like are.na/name/channel.|Collez un lien du type are.na/nom/chaine.|Pega un enlace como are.na/nombre/canal.|Füge einen Link wie are.na/name/kanal ein.|Incolla un link come are.na/nome/canale.
 Pause|Pause|Pausa|Pause|Pausa
@@ -315,7 +322,9 @@ Storyboard|Storyboard|Storyboard|Storyboard|Storyboard
 Storyboard PDF…|Storyboard en PDF…|Storyboard en PDF…|Storyboard als PDF…|Storyboard PDF…
 Straighten|Redresser|Enderezar|Gerade ausrichten|Raddrizza
 Subtitle on the cover|Sous-titre en couverture|Subtítulo en la portada|Untertitel auf dem Deckblatt|Sottotitolo in copertina
+Sync with your devices|Synchro avec tes appareils|Sincronizar con tus dispositivos|Mit deinen Geräten synchronisieren|Sincronizza con i tuoi dispositivi
 System|Système|Sistema|System|Sistema
+Sync is off: {0}|La synchronisation est désactivée : {0}|La sincronización está desactivada: {0}|Die Synchronisierung ist aus: {0}|La sincronizzazione è disattivata: {0}
 Tags, separated by commas|Mots-clés, séparés par des virgules|Etiquetas, separadas por comas|Schlagwörter, durch Kommas getrennt|Tag, separati da virgole
 Take the colours of a picture|Prélever les couleurs d’une image|Tomar los colores de una imagen|Farben aus einem Bild übernehmen|Prendi i colori da un’immagine
 Template name|Nom du modèle|Nombre de la plantilla|Name der Vorlage|Nome del modello
@@ -345,6 +354,8 @@ Theme|Thème|Tema|Erscheinungsbild|Tema
 There are no frames to export.|Aucune vignette à exporter.|No hay fotogramas que exportar.|Es gibt keine Bilder zum Exportieren.|Non ci sono riquadri da esportare.
 Thickness|Épaisseur|Grosor|Strichstärke|Spessore
 This computer can’t keep the token safely.|Cet ordinateur ne peut pas conserver le jeton de façon sûre.|Este equipo no puede guardar el token de forma segura.|Dieser Computer kann das Token nicht sicher speichern.|Questo computer non può conservare il token in modo sicuro.
+This device is {0}. Paired devices on the same network keep the same library, with no account and no internet.|Cet appareil s’appelle {0}. Les appareils appairés sur le même réseau gardent la même bibliothèque, sans compte ni internet.|Este dispositivo es {0}. Los dispositivos emparejados en la misma red mantienen la misma biblioteca, sin cuenta ni internet.|Dieses Gerät heißt {0}. Gekoppelte Geräte im selben Netzwerk behalten dieselbe Mediathek, ohne Konto und ohne Internet.|Questo dispositivo è {0}. I dispositivi abbinati sulla stessa rete mantengono la stessa libreria, senza account né internet.
+This device joins the library of {0}. The projects already here are added to it.|Cet appareil rejoint la bibliothèque de {0}. Les projets déjà présents ici y sont ajoutés.|Este dispositivo se une a la biblioteca de {0}. Los proyectos que ya hay aquí se añaden a ella.|Dieses Gerät übernimmt die Mediathek von {0}. Die Projekte, die schon hier sind, kommen dazu.|Questo dispositivo si unisce alla libreria di {0}. I progetti già presenti qui vengono aggiunti.
 This file’s colours couldn’t be read.|Les couleurs de ce fichier n’ont pas pu être lues.|No se pudieron leer los colores de este archivo.|Die Farben dieser Datei konnten nicht gelesen werden.|Impossibile leggere i colori di questo file.
 This frame couldn't be captured. Pause the video and try again.|Cette image n’a pas pu être capturée. Mettez la vidéo en pause et réessayez.|No se pudo capturar este fotograma. Pausa el vídeo y vuelve a intentarlo.|Dieses Standbild konnte nicht aufgenommen werden. Halte das Video an und versuche es erneut.|Impossibile catturare questo fotogramma. Metti in pausa il video e riprova.
 This video can't be played online here, so a copy is being downloaded…|Cette vidéo ne peut pas être lue en ligne ici, une copie est en cours de téléchargement…|Este vídeo no se puede reproducir en línea aquí, así que se está descargando una copia…|Dieses Video kann hier nicht online abgespielt werden, daher wird eine Kopie geladen…|Questo video non può essere riprodotto online qui, quindi se ne sta scaricando una copia…
@@ -361,6 +372,7 @@ Untitled|Sans titre|Sin título|Ohne Titel|Senza titolo
 Use a folder, font files, or the fonts installed on this PC.|Utilisez un dossier, des fichiers ou les polices installées sur ce PC.|Usa una carpeta, archivos o las fuentes instaladas en este PC.|Nutze einen Ordner, Schriftdateien oder die auf diesem PC installierten Schriften.|Usa una cartella, file di font o i font installati su questo PC.
 View|Affichage|Ver|Darstellung|Vista
 Visual References|Références visuelles|Referencias visuales|Visuelle Referenzen|Riferimenti visivi
+Waiting for {0}…|En attente de {0}…|Esperando a {0}…|Warten auf {0}…|In attesa di {0}…
 Web|Web|Web|Web|Web
 Website|Site web|Sitio web|Website|Sito web
 Website address|Adresse du site web|Dirección del sitio web|Website-Adresse|Indirizzo del sito web

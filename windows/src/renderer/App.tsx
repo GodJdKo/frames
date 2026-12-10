@@ -1,3 +1,4 @@
+import { startSync } from './sync'
 import { tr } from '../shared/i18n'
 import { useEffect, useState } from 'react'
 import { boot, edit, getState, redo, setActivity, undo, useApp, warn } from './store'
@@ -58,7 +59,7 @@ export function App() {
   const [systemAccent, setSystemAccent] = useState('#0A84FF')
   const win = window.studio.platform === 'win32'
 
-  useEffect(() => { void boot() }, [])
+  useEffect(() => { void boot(); startSync() }, [])
   useEffect(() => {
     const m = matchMedia('(prefers-color-scheme: dark)'), on = () => setSystem(m.matches)
     m.addEventListener('change', on)

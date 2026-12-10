@@ -1,4 +1,7 @@
 import type { Library, Project, AssetInfo } from '../shared/model'
+import type { Op, Tree } from '../shared/sync/tree'
+import type { SyncStatus } from '../main/sync/service'
+import type { PairingRequest } from '../main/sync/engine'
 
 export interface FontFace2 { path: string; family: string; style: string; postScript: string }
 export interface FramesApi {
@@ -6,8 +9,16 @@ export interface FramesApi {
   popupMenu(): Promise<void>
   setTheme(theme: 'system' | 'light' | 'dark'): Promise<void>
   systemAccent(): Promise<string>
-  loadLibrary(): Promise<{ library: Library | null; warning?: string }>
-  saveLibrary(lib: Library): Promise<void>
+  loadLibrary(): Promise<{ library: Library | null; warning?: string; tree?: Tree }>
+  saveLibrary(lib: Library, ops?: Op[]): Promise<void>
+  onLibraryChanged(handler: (tree: Tree) => void): void
+  syncStatus(): Promise<SyncStatus | null>
+  syncPair(id: string): Promise<void>
+  syncConfirm(id: string, yes: boolean): Promise<void>
+  syncForget(id: string): Promise<void>
+  onSyncStatus(handler: (status: SyncStatus) => void): void
+  onSyncPairing(handler: (request: PairingRequest) => void): void
+  onSyncPairingEnded(handler: (id: string, paired: boolean) => void): void
   snapshots(): Promise<{ date: string; library: Library }[]>
   storeFile(path: string): Promise<{ fileName: string; original: string }>
   storeBytes(bytes: ArrayBuffer, ext: string): Promise<{ fileName: string }>
