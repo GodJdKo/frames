@@ -3550,5 +3550,23 @@
   "Importando…",
   "Wird importiert…",
   "Importazione…"
+ ],
+ "Insert a Link": [
+  "Insérer un lien",
+  "Insertar un enlace",
+  "Link einfügen",
+  "Inserisci un link"
+ ],
+ "Insert the Picture": [
+  "Insérer l’image",
+  "Insertar la imagen",
+  "Bild einfügen",
+  "Inserisci l’immagine"
+ ],
+ "Insert the Video’s Picture": [
+  "Insérer l’image de la vidéo",
+  "Insertar la imagen del vídeo",
+  "Bild des Videos einfügen",
+  "Inserisci l’immagine del video"
  ]
 }

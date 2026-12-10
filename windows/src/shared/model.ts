@@ -183,8 +183,14 @@ export const selectedSection = (p: Project) => p.sections.find(s => s.id === p.s
 export const referencedFiles = (lib: Library): Set<string> => {
   const names = new Set<string>()
   for (const p of [...lib.projects, ...(lib.templates ?? []).map(t => t.project)]) {
-    for (const s of p.sections) for (const n of sectionFiles(s)) names.add(n)
+    for (const n of projectFiles(p)) names.add(n)
   }
+  return names
+}
+/** Every stored file a project depends on: its sections' and the pictures in its notes. */
+export function projectFiles(p: Project): string[] {
+  const names = p.sections.flatMap(sectionFiles)
+  for (const n of p.notes ?? []) for (const m of n.text.matchAll(/\]\(frames-asset:([A-Za-z0-9][A-Za-z0-9._-]*)/g)) names.push(m[1])
   return names
 }
 export function sectionAssets(s: BoardSection): AssetRef[] {

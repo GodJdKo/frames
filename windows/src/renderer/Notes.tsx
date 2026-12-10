@@ -1,9 +1,9 @@
 import { tr } from '../shared/i18n'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { BoardSection, Note, Project, UUID, kindOf, moodboardOf, paletteOf, storyboardOf } from '../shared/model'
+import { AssetRef, BoardSection, Note, Project, UUID, kindOf, moodboardOf, paletteOf, storyboardOf } from '../shared/model'
 import {
   LinkTarget, NoteLink, TargetKind, addNote, blockPrefix, deleteNote, kindNames, linkTarget, linkURL, nextPrefix, noteDate, noteLinks, notePreview,
-  noteTags, noteTitle, noteTitled, notesLinkingTo, parseLink, sameLink, sortedNotes, tagRanges, updateNote,
+  noteTags, noteTitle, noteTitled, notesLinkingTo, parseLink, findImages, imageMarkdown, sameLink, sortedNotes, tagRanges, updateNote,
 } from '../shared/notes'
 import { announce, edit, getState, navigate } from './store'
 import { Icon, IconButton, Menu, MenuButton, MenuItem, copyText, divider, getUI, sectionIcon, setUI, useUI } from './ui'
@@ -79,7 +79,7 @@ interface DropTarget {
   over(x: number, y: number): boolean
   preview(link: NoteLink, title: string, x: number, y: number): void
   clear(): void
-  drop(link: NoteLink, title: string, x: number, y: number): void
+  drop(link: NoteLink, title: string, x: number, y: number, picture?: AssetRef): void
 }
 const dropTargets = new Set<DropTarget>()
 let hovered: DropTarget | undefined
@@ -95,12 +95,12 @@ export const noteDrops = {
     return !!t
   },
   end() { hovered?.clear(); hovered = undefined },
-  /** Drops a link at the pointer. True when a note took it. */
-  drop(x: number, y: number, link: NoteLink, title: string): boolean {
+  /** Drops at the pointer. True when a note took it. With a picture, a menu asks for a link or the picture itself. */
+  drop(x: number, y: number, link: NoteLink, title: string, picture?: AssetRef): boolean {
     const t = [...dropTargets].find(d => d.el.isConnected && d.over(x, y))
-    noteDrops.end()
-    if (!t) return false
-    t.drop(link, title, x, y)
+    if (!picture) noteDrops.end()
+    if (!t) { noteDrops.end(); return false }
+    t.drop(link, title, x, y, picture)
     return true
   },
 }
@@ -320,6 +320,18 @@ interface Doc { text: string; links: (string | undefined)[] }
 const framesLink = /\[([^\]\n]+)\]\((frames:\/\/[^)\s]+)\)/g
 
 export function toDoc(markdown: string): Doc {
+  // Pictures are one character each, carrying the Markdown they are written as.
+  let text = '', links: (string | undefined)[] = [], cursor = 0
+  for (const img of findImages(markdown)) {
+    const part = linkedDoc(markdown.slice(cursor, img.start))
+    text += part.text + '\uFFFC'; links.push(...part.links, img.markdown)
+    cursor = img.end
+  }
+  const rest = linkedDoc(markdown.slice(cursor))
+  return { text: text + rest.text, links: [...links, ...rest.links] }
+}
+const isPicture = (href?: string) => !!href && href.startsWith('![')
+function linkedDoc(markdown: string): Doc {
   let text = '', links: (string | undefined)[] = [], cursor = 0
   for (const m of markdown.matchAll(framesLink)) {
     if (!parseLink(m[2])) continue
@@ -338,6 +350,7 @@ export function toMarkdown(doc: Doc): string {
     let j = i + 1
     while (j < doc.text.length && doc.links[j] === href) j++
     const piece = doc.text.slice(i, j)
+    if (isPicture(href)) { out += [...piece].map(c => (c === '\uFFFC' ? href : c)).join(''); i = j; continue }
     // A link can't hold a line break: each line keeps its own.
     out += href ? piece.split('\n').map(line => { const words = line.replace(/]/g, ''); return words.trim() ? `[${words}](${href})` : line }).join('\n') : piece
     i = j
@@ -347,7 +360,7 @@ export function toMarkdown(doc: Doc): string {
 /** Replaces visible characters a to b with `insert`, which takes the link given, or inside a link's words, that link. */
 function replace(doc: Doc, a: number, b: number, insert: string, href?: string | null): Doc {
   const inside = href === undefined && a > 0 && a < doc.text.length && doc.links[a - 1] !== undefined && doc.links[a - 1] === doc.links[b] ? doc.links[a - 1] : undefined
-  const link = href === null ? undefined : href ?? inside
+  const link = href === null ? undefined : href ?? (isPicture(inside) ? undefined : inside)
   return {
     text: doc.text.slice(0, a) + insert + doc.text.slice(b),
     links: [...doc.links.slice(0, a), ...[...insert].map(c => (c === '\n' ? undefined : link)), ...doc.links.slice(b)],
@@ -429,6 +442,7 @@ function render(doc: Doc, describe: (href: string) => LinkTarget | undefined, ex
     for (let i = 0; i < line.length; i++) {
       const href = doc.links[start + i]
       if (!href) continue
+      if (isPicture(href)) { looks[i].cls = new Set(['nimg']); looks[i].data = { picture: href }; continue }
       const target = describe(href)
       looks[i].cls.add(target ? 'flink' : 'flink gone')
       looks[i].data = { href }
@@ -445,6 +459,15 @@ function render(doc: Doc, describe: (href: string) => LinkTarget | undefined, ex
       let j = i + 1
       while (j < line.length && j !== ghostAt && key(j) === key(i)) j++
       const l = looks[i]
+      const picture = l.data?.picture
+      if (picture) {
+        const found = findImages(picture)[0]
+        const ratio = found?.width && found.height ? `${found.width} / ${found.height}` : '4 / 3'
+        const url = found ? assetUrl(found.fileName) : ''
+        for (let k = i; k < j; k++) out += `<span class="nimg" data-href="${esc(picture)}" title="${esc(found?.caption ?? '')}" style="aspect-ratio:${ratio};background-image:url('${esc(url)}')">${esc(line[k])}</span>`
+        i = j
+        continue
+      }
       const attrs = [l.cls.size ? ` class="${[...l.cls].join(' ')}"` : '', ...Object.entries(l.data ?? {}).map(([k, v]) => ` data-${k}="${esc(v)}"`), l.title ? ` title="${esc(l.title)}"` : '']
       out += attrs.join('') ? `<span${attrs.join('')}>${esc(line.slice(i, j))}</span>` : esc(line.slice(i, j))
       i = j
@@ -617,6 +640,15 @@ function NoteEditor({ project, note, focusOnLoad, onChange, onOpen }: {
     d = setLinks(d, a + before.length, a + before.length + words.length, href)
     commit(d, a + before.length + words.length + after.length, undefined, true)
   }
+  /** Puts a picture from the library on its own line. */
+  const insertPicture = (asset: AssetRef, caption: string, range = selection()) => {
+    const at = range[1], t = doc.current.text
+    const before = at === 0 || t[at - 1] === '\n' ? '' : '\n'
+    const after = t[at] === '\n' ? '' : '\n'
+    let d = replace(doc.current, at, at, before + '\uFFFC' + after, null)
+    d = { text: d.text, links: d.links.map((l, i) => (i === at + before.length ? imageMarkdown(asset, caption) : l)) }
+    commit(d, at + before.length + 1 + after.length, undefined, true)
+  }
   const removeLink = () => {
     let [a, b] = selection()
     const l = doc.current.links
@@ -726,13 +758,22 @@ function NoteEditor({ project, note, focusOnLoad, onChange, onOpen }: {
         if (preview.current.key !== key) { preview.current = { key, ghost: { at: a, text: before + words + after } }; draw(preview.current) }
       },
       clear: () => { if (preview.current.key) { preview.current = {}; draw() } },
-      drop: (link, title, x, y) => {
+      drop: (link, title, x, y, picture) => {
         const range = rangeAt(x, y)
-        preview.current = {}
-        draw()
-        el.focus()
-        select(range[0], range[1])
-        insertLink(link, title, range)
+        const place = (put: () => void) => {
+          preview.current = {}
+          hovered = undefined
+          draw()
+          el.focus()
+          select(range[0], range[1])
+          put()
+        }
+        if (!picture) { place(() => insertLink(link, title, range)); return }
+        // The preview stays while the menu is open, so it is clear where the drop goes.
+        setPopup({ x, y, items: [
+          { label: tr('Insert a Link'), icon: 'link', onClick: () => place(() => insertLink(link, title, range)) },
+          { label: picture.duration !== undefined ? tr('Insert the Video’s Picture') : tr('Insert the Picture'), icon: 'photo', onClick: () => place(() => insertPicture(picture, title, range)) },
+        ] })
       },
     }
     dropTargets.add(target)
@@ -845,6 +886,7 @@ function NoteEditor({ project, note, focusOnLoad, onChange, onOpen }: {
     const box = el.closest<HTMLElement>('[data-box]')
     if (box) { e.preventDefault(); tick(Number(box.dataset.box)); return }
     const href = el.closest<HTMLElement>('[data-href]')?.dataset.href ?? el.closest<HTMLElement>('[data-url]')?.dataset.url
+    if (isPicture(href)) return
     if (href) { e.preventDefault(); live.current.onOpen(href) }
   }
   const onDragOver = (e: React.DragEvent) => {
@@ -867,7 +909,7 @@ function NoteEditor({ project, note, focusOnLoad, onChange, onOpen }: {
       onClick={onClick} onDragOver={onDragOver} onDragLeave={() => noteDrops.end()} onDrop={onDrop}
       onCompositionStart={() => { composing.current = true }} onCompositionEnd={() => { composing.current = false; onInput() }}
       onBlur={() => { kept.current = selection() }} onKeyUp={() => { kept.current = selection() }} onMouseUp={() => { kept.current = selection() }} />
-    {popup && <Menu items={popup.items} x={popup.x} y={popup.y} onClose={() => { setPopup(undefined); root.current?.focus() }} />}
+    {popup && <Menu items={popup.items} x={popup.x} y={popup.y} onClose={() => { setPopup(undefined); if (preview.current.key) { preview.current = {}; draw() } root.current?.focus() }} />}
   </>
 }
 
