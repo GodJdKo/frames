@@ -239,23 +239,79 @@ final class SiteBrowser: NSObject, WKUIDelegate, WKScriptMessageHandler {
 
     // MARK: The pin being viewed
 
-    /// The main picture of an open pin page.
+    /// What the open pin shows now: the slide on screen in a carousel, or the video, with its
+    /// still as a fallback. Never a pin from the grid under it.
     func currentPin() async -> [MediaSource] {
         let script = """
         (() => {
-          // The open pin's own picture, never one from the "more like this" grid under it.
-          const area = i => { const r = i.getBoundingClientRect(); return r.width * r.height; };
-          const largest = list => list.filter(i => i.src.includes('pinimg.com') && area(i) > 0).sort((a, b) => area(b) - area(a))[0];
-          const id = (location.pathname.match(/\\/pin\\/([^/]+)/) || [])[1];
-          const otherPin = i => { const a = i.closest('a[href*="/pin/"]'); return a && !(id && a.getAttribute('href').includes('/pin/' + id)); };
-          const best = largest([...document.querySelectorAll('img[data-test-id="pin-closeup-image"], [data-test-id="pin-closeup-image"] img')])
-            || largest([...document.querySelectorAll('[data-test-id="CloseupMainPin"] img')].filter(i => !otherPin(i)))
-            || largest([...document.images].filter(i => !otherPin(i)));
-          return best ? [best.currentSrc || best.src, best.alt || ''] : null;
+          const id = (location.pathname.split('/pin/')[1] || '').split('/')[0];
+          const otherPin = el => { const a = el.closest('a[href*="/pin/"]'); return !!a && !(id && a.getAttribute('href').includes('/pin/' + id)); };
+          // The part of an element really on screen: inside the window and inside every box that clips it.
+          const seen = el => {
+            const r = el.getBoundingClientRect();
+            let l = Math.max(r.left, 0), t = Math.max(r.top, 0), rt = Math.min(r.right, innerWidth), b = Math.min(r.bottom, innerHeight);
+            for (let n = el; n && n !== document.body; n = n.parentElement) {
+              const s = getComputedStyle(n);
+              if (s.visibility === 'hidden' || s.display === 'none' || Number(s.opacity) === 0) return 0;
+              if (n !== el && s.overflow !== 'visible') {
+                const c = n.getBoundingClientRect();
+                l = Math.max(l, c.left); t = Math.max(t, c.top); rt = Math.min(rt, c.right); b = Math.min(b, c.bottom);
+              }
+            }
+            return rt > l && b > t ? (rt - l) * (b - t) : 0;
+          };
+          const size = el => { const r = el.getBoundingClientRect(); return r.width * r.height; };
+          const isMedia = el => el.tagName === 'VIDEO' || (el.currentSrc || el.src || '').includes('pinimg.com');
+          // The open pin only, never the "more like this" grid under it.
+          const main = document.querySelector('[data-test-id="CloseupMainPin"]');
+          const all = [...(main || document).querySelectorAll('img, video')].filter(el => isMedia(el) && !otherPin(el));
+          // What is on screen now: the slide showing in a carousel, or the video playing.
+          const onScreen = all.map(el => ({ el, area: seen(el) })).filter(x => x.area > 4000).sort((a, b) => b.area - a.area);
+          let best = onScreen.length ? onScreen[0].el : null;
+          if (best && best.tagName === 'IMG') {
+            const video = onScreen.find(x => x.el.tagName === 'VIDEO' && x.area >= onScreen[0].area * 0.5);
+            if (video) best = video.el;
+          }
+          // Scrolled away from it: the pin's main picture.
+          if (!best) {
+            const closeup = [...document.querySelectorAll('img[data-test-id="pin-closeup-image"], [data-test-id="pin-closeup-image"] img')];
+            best = closeup.concat(all).filter(el => isMedia(el) && size(el) > 0).sort((a, b) => size(b) - size(a))[0] || null;
+          }
+          if (!best) return null;
+          if (best.tagName !== 'VIDEO') return [best.currentSrc || best.src, best.alt || ''];
+
+          // A video. Its still: the poster, or the largest picture over it.
+          const still = best.poster || ((onScreen.find(x => x.el.tagName === 'IMG') || {}).el || {}).src || '';
+          const title = best.getAttribute('aria-label') || ((document.querySelector('h1') || {}).textContent || '');
+          // Pinterest streams it (HLS); the same file sits beside the stream as an MP4.
+          // Stream: https://v1.pinimg.com/videos/mc/hls/ab/cd/ef/<hash>.m3u8, still: .../videos/thumbnails/originals/ab/cd/ef/<hash>.0000000.jpg
+          const pathOf = (url, marker) => {
+            const after = url.split('?')[0].split(marker)[1];
+            if (!after) return '';
+            const parts = after.split('/');
+            parts[parts.length - 1] = parts[parts.length - 1].split('.')[0].split('_')[0];
+            return parts.join('/');
+          };
+          const streams = [best.currentSrc || best.src || '', ...[...best.querySelectorAll('source')].map(s => s.src)]
+            .concat(performance.getEntriesByType('resource').map(e => e.name).reverse())
+            .filter(u => u.includes('pinimg.com/videos/') && u.includes('.m3u8'));
+          const fromStill = pathOf(still, '/videos/thumbnails/originals/');
+          const stream = streams.find(u => fromStill && u.includes(fromStill)) || (streams[0] && streams[0].startsWith('http') && !fromStill ? streams[0] : '');
+          const path = stream ? pathOf(stream, '/hls/') : fromStill;
+          const heads = stream ? [stream.split('/hls/')[0]] : ['https://v1.pinimg.com/videos/mc', 'https://v1.pinimg.com/videos/iht'];
+          const videos = [];
+          if (path) for (const head of heads) {
+            videos.push(head + '/720p/' + path + '.mp4');
+            for (const n of [4, 3, 2, 1]) videos.push(head + '/expMp4/' + path + '_t' + n + '.mp4');
+          }
+          return [still, title].concat(videos);
         })()
         """
-        guard let found = try? await webView.evaluateJavaScript(script) as? [String], found.count == 2 else { return [] }
-        return Self.forms(site: .pinterest, link: url?.absoluteString, image: found[0], title: found[1], page: url)
+        guard let found = try? await webView.evaluateJavaScript(script) as? [String], found.count >= 2 else { return [] }
+        let stills = Self.forms(site: .pinterest, link: url?.absoluteString, image: found[0], title: found[1], page: url)
+        let info = AssetInfo(source: url, title: found[1].isEmpty ? nil : found[1])
+        let videos: [MediaSource] = found.dropFirst(2).compactMap(URL.init(string:)).map { .credited(.web($0), info) }
+        return videos + stills
     }
 
     // MARK: The video being watched
@@ -378,7 +434,7 @@ struct SiteView: View {
                 .padding(.bottom, 6)
             if let id = browser.videoID {
                 HStack(spacing: 8) {
-                    Button(String(localized: "Add this video to \(project.selectedSection.name)")) { addVideo(id, browser) }
+                    Button(String(localized: "Add this video to \(AreaStore.shared.addTarget(in: project).name)")) { addVideo(id, browser) }
                         .buttonStyle(AccentButtonStyle())
                         .help("The video plays on the board, from where it is now. Only its address and thumbnail are stored.")
                     Button("Still frame") { addFrame(of: id, browser) }
@@ -387,8 +443,8 @@ struct SiteView: View {
                 .lineLimit(1)
                 .padding(.bottom, 10)
             } else if let url = browser.url, canAdd(url) {
-                Button(site.id == "arena" ? String(localized: "Add this block to \(project.selectedSection.name)")
-                                          : String(localized: "Add this pin to \(project.selectedSection.name)")) { add(url, browser) }
+                Button(site.id == "arena" ? String(localized: "Add this block to \(AreaStore.shared.addTarget(in: project).name)")
+                                          : String(localized: "Add this pin to \(AreaStore.shared.addTarget(in: project).name)")) { add(url, browser) }
                     .buttonStyle(AccentButtonStyle())
                     .lineLimit(1)
                     .padding(.bottom, 10)
@@ -403,7 +459,7 @@ struct SiteView: View {
     }
 
     private func add(_ url: URL, _ browser: SiteBrowser) {
-        let section = project.selectedSection
+        let section = AreaStore.shared.addTarget(in: project)
         Task {
             let source: MediaSource
             if site.id == "arena" {
@@ -420,7 +476,7 @@ struct SiteView: View {
     }
 
     private func addFrame(of id: String, _ browser: SiteBrowser) {
-        let section = project.selectedSection
+        let section = AreaStore.shared.addTarget(in: project)
         Task {
             guard let frame = await browser.currentFrame() else {
                 store.warning = String(localized: "This frame couldn't be captured. Pause the video and try again.")
@@ -434,7 +490,7 @@ struct SiteView: View {
     }
 
     private func addVideo(_ id: String, _ browser: SiteBrowser) {
-        let section = project.selectedSection
+        let section = AreaStore.shared.addTarget(in: project)
         Task {
             // Starts where it was being watched.
             let seconds = (try? await browser.webView.evaluateJavaScript(

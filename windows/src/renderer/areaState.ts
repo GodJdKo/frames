@@ -3,10 +3,11 @@ import { useSyncExternalStore } from 'react'
 import {
   Area, AreaAxis, AreaKind, AreaNode, LayoutPreset, leaf, leaves, removing, renewed, replacing, settingFraction, split, starterPresets, updating, validNode,
 } from '../shared/areas'
+import { BoardSection, Project, selectedSection } from '../shared/model'
 
 // The window's layout presets, kept between launches, like AreaStore on the Mac.
 
-interface State { presets: LayoutPreset[]; currentID: string; maximized?: string }
+interface State { presets: LayoutPreset[]; currentID: string; maximized?: string; lastBoard?: string }
 const presetsKey = 'frames.layoutPresets', currentKey = 'frames.layoutPreset'
 
 function load(): State {
@@ -146,6 +147,8 @@ export function openInNewArea(sectionID: string) {
 
 /** Makes sure a section picked in the sidebar is on screen: the areas following the sidebar show it already; with none, the first board area switches to it. */
 export function reveal(sectionID: string) {
+  // Picked in the sidebar: what the browser adds goes there now.
+  if (state.lastBoard) set({ lastBoard: undefined })
   const all = leaves(root())
   const showing = (a: Area) => a.kind === 'board' && (!a.sectionID || a.sectionID === sectionID)
   if (all.some(showing)) {
@@ -162,7 +165,16 @@ export function reveal(sectionID: string) {
 
 let active: string | undefined
 /** Called when an area is clicked or focused: it takes the keyboard. */
-export const setActiveArea = (id: string) => { active = id }
+export const setActiveArea = (id: string) => {
+  active = id
+  if (id !== state.lastBoard && leaves(root()).some(a => a.id === id && a.kind === 'board')) set({ lastBoard: id })
+}
+
+/** Where the browser adds a pin, block or video: the board area clicked last, else the section open in the sidebar. */
+export function addTarget(project: Project, s = state): BoardSection {
+  const area = leaves(currentPreset(s).root).find(a => a.id === s.lastBoard && a.kind === 'board')
+  return project.sections.find(x => x.id === area?.sectionID) ?? selectedSection(project)
+}
 /** Whether the board in this area should answer the keyboard: the area last clicked, or with none, the first board. */
 export function isActiveArea(id: string | undefined): boolean {
   if (!id) return true
