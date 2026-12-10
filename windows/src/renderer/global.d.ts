@@ -1,4 +1,5 @@
 import type { Library, Project, AssetInfo } from '../shared/model'
+import type { Op, Tree } from '../shared/sync/tree'
 
 export interface FontFace2 { path: string; family: string; style: string; postScript: string }
 export interface FramesApi {
@@ -6,8 +7,8 @@ export interface FramesApi {
   popupMenu(): Promise<void>
   setTheme(theme: 'system' | 'light' | 'dark'): Promise<void>
   systemAccent(): Promise<string>
-  loadLibrary(): Promise<{ library: Library | null; warning?: string }>
-  saveLibrary(lib: Library): Promise<void>
+  loadLibrary(): Promise<{ library: Library | null; warning?: string; tree?: Tree }>
+  saveLibrary(lib: Library, ops?: Op[]): Promise<void>
   snapshots(): Promise<{ date: string; library: Library }[]>
   storeFile(path: string): Promise<{ fileName: string; original: string }>
   storeBytes(bytes: ArrayBuffer, ext: string): Promise<{ fileName: string }>

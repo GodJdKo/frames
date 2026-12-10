@@ -31,8 +31,20 @@ public final class LibraryStore {
     @ObservationIgnored public let assets: AssetStore
     @ObservationIgnored public let thumbnails: ThumbnailCache
     @ObservationIgnored private let repository: LibraryRepository
-    @ObservationIgnored private var undoStack: [Library] = []
-    @ObservationIgnored private var redoStack: [Library] = []
+    @ObservationIgnored private var undoStack: [Step] = []
+    @ObservationIgnored private var redoStack: [Step] = []
+    @ObservationIgnored private let syncFiles: SyncFiles
+    /// The synced copy of the library (docs/sync.md). Nil when it could not be opened: the app then
+    /// works as before, on library.json alone.
+    @ObservationIgnored private var syncDocument: SyncDocument?
+    /// The library as the document last received it.
+    @ObservationIgnored private var syncedTree: Json = .object([:])
+
+    /// One undoable change: the library just before and just after it.
+    private struct Step {
+        var before: Library
+        var after: Library
+    }
     @ObservationIgnored private var coalescingKey: String?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var isDirty = false
@@ -42,9 +54,11 @@ public final class LibraryStore {
         repository = LibraryRepository(root: root)
         assets = AssetStore(root: root)
         thumbnails = ThumbnailCache(store: assets)
+        syncFiles = SyncFiles(root: root)
         let result = repository.load()
         library = result.library
         warning = result.warning
+        if result.warning == nil { openSyncDocument(hasLibraryFile: FileManager.default.fileExists(atPath: repository.fileURL.path)) }
         // Safe only at launch (no undo history yet) and only for a library we could read.
         if result.warning == nil, FileManager.default.fileExists(atPath: repository.fileURL.path) {
             repository.snapshot()
@@ -65,8 +79,10 @@ public final class LibraryStore {
         var next = library
         change(&next)
         guard next != library else { return }
-        if key == nil || key != coalescingKey {
-            undoStack.append(library)
+        if key != nil, key == coalescingKey, !undoStack.isEmpty {
+            undoStack[undoStack.count - 1].after = next
+        } else {
+            undoStack.append(Step(before: library, after: next))
             if undoStack.count > historyLimit { undoStack.removeFirst() }
         }
         coalescingKey = key
@@ -89,42 +105,30 @@ public final class LibraryStore {
     public func endCoalescing() { coalescingKey = nil }
 
     public func undo() {
-        guard let previous = undoStack.popLast() else { return }
-        redoStack.append(library)
-        restore(previous)
+        guard let step = undoStack.popLast() else { return }
+        redoStack.append(step)
+        replay(from: step.after, to: step.before)
     }
 
     public func redo() {
-        guard let next = redoStack.popLast() else { return }
-        undoStack.append(library)
-        restore(next)
+        guard let step = redoStack.popLast() else { return }
+        undoStack.append(step)
+        replay(from: step.before, to: step.after)
     }
 
-    private func restore(_ snapshot: Library) {
-        var result = snapshot
-        // Stay where the user is looking, when that place still exists.
-        for current in library.projects {
-            result.updateProject(current.id) { project in
-                if project.sections.contains(where: { $0.id == current.selectedSectionID }) {
-                    project.selectedSectionID = current.selectedSectionID
-                }
-                for section in current.sections {
-                    guard case .moodboard(let now) = section.content else { continue }
-                    project.updateSection(section.id) {
-                        if case .moodboard(var board) = $0.content {
-                            board.viewport = now.viewport
-                            $0.content = .moodboard(board)
-                        }
-                    }
-                }
-            }
+    /// Replays a step backwards or forwards on the library as it is now. Only what that step changed is
+    /// touched, so a change that arrived from another device since stays. Where the user is looking stays too.
+    private func replay(from: Library, to: Library) {
+        do {
+            let current = try SyncTree.tree(library, base: syncedTree)
+            let result = SyncTree.rebase(current, from: try SyncTree.tree(from, base: current),
+                                         to: try SyncTree.tree(to, base: current)) ?? current
+            coalescingKey = nil
+            library = try SyncTree.library(result, device: DeviceState(library: library))
+            scheduleSave()
+        } catch {
+            warning = String(localized: "Changes could not be saved: \(error.localizedDescription)")
         }
-        if result.projects.contains(where: { $0.id == library.selectedProjectID }) {
-            result.selectedProjectID = library.selectedProjectID
-        }
-        coalescingKey = nil
-        library = result
-        scheduleSave()
     }
 
     // MARK: Convenience
@@ -202,6 +206,7 @@ public final class LibraryStore {
     public func flush() {
         guard isDirty else { return }
         do {
+            try saveSyncDocument()
             try repository.save(library)
             isDirty = false
         } catch {
@@ -222,5 +227,37 @@ extension LibraryStore {
                 }
             }
         }
+    }
+}
+
+// MARK: Sync document
+
+extension LibraryStore {
+    /// First launch with sync: the document is made from library.json. Later, anything library.json has
+    /// that the document lacks (written by an older version of the app) is taken in as a local edit.
+    fileprivate func openSyncDocument(hasLibraryFile: Bool) {
+        do {
+            let document = try syncFiles.loadDocument() ?? SyncDocument()
+            if hasLibraryFile { try document.absorb(library) }
+            try syncFiles.save(document)
+            let device = DeviceState(library: library, previous: syncFiles.loadDevice())
+            syncedTree = try document.tree()
+            if hasLibraryFile { library = try SyncTree.library(syncedTree, device: device) }
+            syncDocument = document
+        } catch {
+            syncDocument = nil
+            warning = String(localized: "Sync is off: \(error.localizedDescription)")
+        }
+    }
+
+    fileprivate func saveSyncDocument() throws {
+        syncFiles.save(DeviceState(library: library, previous: syncFiles.loadDevice()))
+        guard let syncDocument else { return }
+        let tree = try SyncTree.tree(library, base: syncedTree)
+        let ops = SyncTree.diff(syncedTree, tree)
+        guard !ops.isEmpty else { return }
+        try syncDocument.apply(ops)
+        try syncFiles.save(syncDocument)
+        syncedTree = tree
     }
 }

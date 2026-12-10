@@ -8,7 +8,7 @@ contextBridge.exposeInMainWorld('studio', {
   setTheme: (theme: string) => call('theme:set', theme),
   systemAccent: () => call('system:accent'),
   loadLibrary: () => call('library:load'),
-  saveLibrary: (lib: unknown) => call('library:save', lib),
+  saveLibrary: (lib: unknown, ops?: unknown) => call('library:save', lib, ops),
   snapshots: () => call('library:snapshots'),
   storeFile: (path: string) => call('assets:storeFile', path),
   storeBytes: (bytes: ArrayBuffer, ext: string) => call('assets:storeBytes', bytes, ext),

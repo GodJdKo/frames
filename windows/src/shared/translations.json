@@ -1859,6 +1859,12 @@
   "System",
   "Sistema"
  ],
+ "Sync is off: {0}": [
+  "La synchronisation est désactivée : {0}",
+  "La sincronización está desactivada: {0}",
+  "Die Synchronisierung ist aus: {0}",
+  "La sincronizzazione è disattivata: {0}"
+ ],
  "Tags, separated by commas": [
   "Mots-clés, séparés par des virgules",
   "Etiquetas, separadas por comas",

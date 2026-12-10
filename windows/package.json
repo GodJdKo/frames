@@ -51,6 +51,7 @@
     ]
   },
   "dependencies": {
+    "@automerge/automerge": "^3.5.0",
     "ffmpeg-static": "^5.3.0",
     "fontkit": "^3.0.0",
     "jszip": "^3.10.2",
