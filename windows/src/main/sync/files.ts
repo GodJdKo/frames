@@ -28,6 +28,8 @@ export function fileList(tree: Tree): Record<string, FileEntry> {
 export function referencedFiles(tree: Tree, first?: string): string[] {
   const names: string[] = []
   const walk = (v: Json | undefined) => {
+    // Pictures shown in notes.
+    if (typeof v === 'string' && v.includes('frames-asset:')) for (const m of v.matchAll(/\]\(frames-asset:([A-Za-z0-9][A-Za-z0-9._-]*)/g)) names.push(m[1])
     if (Array.isArray(v)) v.forEach(walk)
     else if (isObject(v)) {
       for (const [key, child] of Object.entries(v)) {
