@@ -1,3 +1,5 @@
+import AppKit
+import FramesCore
 import SwiftUI
 
 /// What an area of the window shows. Like Blender's editors: any area can become any kind.
@@ -115,6 +117,11 @@ final class AreaStore {
     var currentID: UUID { didSet { UserDefaults.standard.set(currentID.uuidString, forKey: Self.currentKey) } }
     /// The area filling the whole window for now, if any.
     var maximized: UUID?
+    /// The board area clicked last, which the browser adds to.
+    var lastBoard: UUID?
+    /// The board area under the pointer.
+    @ObservationIgnored var hoveredBoard: UUID?
+    @ObservationIgnored var clicks: Any?
 
     var current: LayoutPreset { presets.first { $0.id == currentID } ?? presets[0] }
 
@@ -141,6 +148,7 @@ final class AreaStore {
         let saved = defaults.string(forKey: Self.currentKey).flatMap(UUID.init(uuidString:))
         currentID = presets.first { $0.id == saved }?.id ?? presets[0].id
         save()
+        watchClicks()
     }
 
     /// The three presets a new window starts with.
@@ -257,6 +265,8 @@ final class AreaStore {
     /// Makes sure a section picked in the sidebar is on screen: the areas following the sidebar
     /// show it already; with none, the first board area switches to it.
     func reveal(_ sectionID: UUID) {
+        // Picked in the sidebar: what the browser adds goes there now.
+        if lastBoard != nil { lastBoard = nil }
         let leaves = root.leaves
         if leaves.contains(where: { $0.kind == .board && ($0.sectionID == nil || $0.sectionID == sectionID) }) {
             if let maximized, let area = leaves.first(where: { $0.id == maximized }),
@@ -266,6 +276,32 @@ final class AreaStore {
         let target = leaves.first { $0.kind == .board } ?? leaves.first { $0.kind != .browse } ?? leaves[0]
         root = root.updating(target.id) { $0.kind = .board; $0.sectionID = nil }
         maximized = nil
+    }
+}
+
+// MARK: Where the browser adds
+
+extension AreaStore {
+    /// Called as the pointer enters or leaves a board area.
+    func pointer(over id: UUID, _ inside: Bool) {
+        if inside { hoveredBoard = id } else if hoveredBoard == id { hoveredBoard = nil }
+    }
+
+    /// A click in a board area makes it where the browser adds.
+    fileprivate func watchClicks() {
+        clicks = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+            MainActor.assumeIsolated {
+                if let self, let id = self.hoveredBoard, self.lastBoard != id { self.lastBoard = id }
+            }
+            return event
+        }
+    }
+
+    /// Where the browser adds a pin, block or video: the board area clicked last, else the
+    /// section open in the sidebar.
+    func addTarget(in project: Project) -> BoardSection {
+        let area = root.leaves.first { $0.id == lastBoard && $0.kind == .board }
+        return area?.sectionID.flatMap { id in project.sections.first { $0.id == id } } ?? project.selectedSection
     }
 }
 

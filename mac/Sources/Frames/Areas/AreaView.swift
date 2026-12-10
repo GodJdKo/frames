@@ -210,7 +210,10 @@ private struct AreaLeafView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous).strokeBorder(Theme.hairline))
-            .onHover { hovering = $0 }
+            .onHover { inside in
+                hovering = inside
+                areas.pointer(over: area.id, inside && area.kind == .board)
+            }
             .transition(.opacity)
     }
 

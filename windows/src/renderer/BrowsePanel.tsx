@@ -2,7 +2,7 @@ import { tr } from '../shared/i18n'
 import { useEffect, useRef, useState } from 'react'
 import { videoTitle } from '../shared/youtube'
 import { ArenaBlock, arenaBlockID, arenaCredit, arenaMedia, arenaSlug, isPinPage, websiteFrom, sameAddress } from '../shared/web'
-import { Project, setInfo, boardInsert, moodboardOf, selectedSection, storyboardOf, uuid } from '../shared/model'
+import { Project, setInfo, boardInsert, moodboardOf, storyboardOf, uuid } from '../shared/model'
 import { openSpot, placement, rect } from '../shared/board'
 import { announce, edit, getState, setActivity, useProject, warn } from './store'
 import { Anchor, Icon, IconButton, Popover, anchorOf, setUI, useUI } from './ui'
@@ -11,6 +11,7 @@ import { Imported, importFiles, importWeb, rememberWebDrag, resolveArena, webPic
 import { youTubeID } from '../shared/youtube'
 import { measureText } from './fonts'
 import type { WebviewElement } from './webview.d'
+import { addTarget, useAreas } from './areaState'
 
 const builtIn: Record<string, { name: string; url: string }> = {
   arena: { name: 'Are.na', url: 'https://www.are.na' },
@@ -29,7 +30,7 @@ function target(projectID: string, sectionID: string) {
 function openTarget(): { project: string; section: string } | undefined {
   const lib = getState().lib
   const p = lib.projects.find(x => x.id === lib.selectedProjectID)
-  return p && { project: p.id, section: selectedSection(p).id }
+  return p && { project: p.id, section: addTarget(p).id }
 }
 
 /** Appends imported files to a section, in whichever way suits its type. */
@@ -188,7 +189,7 @@ function SiteView({ site, project, resizing }: { site: { id: string; name: strin
     } else load(`https://duckduckgo.com/?q=${encodeURIComponent(text)}&iax=images&ia=images`)
   }
 
-  const section = selectedSection(project)
+  const section = addTarget(project, useAreas())
   const canAdd = site.id === 'arena' ? arenaBlockID(nav.url) !== undefined : site.id === 'pinterest' && isPinPage(nav.url)
   const add = async () => {
     const el = view.current, to = openTarget()
@@ -197,18 +198,74 @@ function SiteView({ site, project, resizing }: { site: { id: string; name: strin
     try {
       const block = arenaBlockID(nav.url)
       if (site.id === 'arena' && block !== undefined) { await addBlock(await window.studio.arena(`blocks/${block}`)); return }
-      // The open pin's own picture, never one from the "more like this" grid under it.
-      const found = await el.executeJavaScript(`(() => {
-        const area = i => { const r = i.getBoundingClientRect(); return r.width * r.height }
-        const largest = list => list.filter(i => i.src.includes('pinimg.com') && area(i) > 0).sort((a, b) => area(b) - area(a))[0]
-        const id = (location.pathname.match(/\\/pin\\/([^/]+)/) || [])[1]
-        const otherPin = i => { const a = i.closest('a[href*="/pin/"]'); return a && !(id && a.getAttribute('href').includes('/pin/' + id)) }
-        const best = largest([...document.querySelectorAll('img[data-test-id="pin-closeup-image"], [data-test-id="pin-closeup-image"] img')])
-          || largest([...document.querySelectorAll('[data-test-id="CloseupMainPin"] img')].filter(i => !otherPin(i)))
-          || largest([...document.images].filter(i => !otherPin(i)))
-        return best ? [best.currentSrc || best.src, best.alt || ''] : null
-      })()`) as [string, string] | null
-      const pick = found && webPickFrom({ link: nav.url, image: found[0], title: found[1] }, 'pinterest', nav.url)
+      // What the open pin shows now: the slide on screen in a carousel, or the video, with its still as a fallback.
+      const found = await el.executeJavaScript(`
+        (() => {
+          const id = (location.pathname.split('/pin/')[1] || '').split('/')[0];
+          const otherPin = el => { const a = el.closest('a[href*="/pin/"]'); return !!a && !(id && a.getAttribute('href').includes('/pin/' + id)); };
+          // The part of an element really on screen: inside the window and inside every box that clips it.
+          const seen = el => {
+            const r = el.getBoundingClientRect();
+            let l = Math.max(r.left, 0), t = Math.max(r.top, 0), rt = Math.min(r.right, innerWidth), b = Math.min(r.bottom, innerHeight);
+            for (let n = el; n && n !== document.body; n = n.parentElement) {
+              const s = getComputedStyle(n);
+              if (s.visibility === 'hidden' || s.display === 'none' || Number(s.opacity) === 0) return 0;
+              if (n !== el && s.overflow !== 'visible') {
+                const c = n.getBoundingClientRect();
+                l = Math.max(l, c.left); t = Math.max(t, c.top); rt = Math.min(rt, c.right); b = Math.min(b, c.bottom);
+              }
+            }
+            return rt > l && b > t ? (rt - l) * (b - t) : 0;
+          };
+          const size = el => { const r = el.getBoundingClientRect(); return r.width * r.height; };
+          const isMedia = el => el.tagName === 'VIDEO' || (el.currentSrc || el.src || '').includes('pinimg.com');
+          // The open pin only, never the "more like this" grid under it.
+          const main = document.querySelector('[data-test-id="CloseupMainPin"]');
+          const all = [...(main || document).querySelectorAll('img, video')].filter(el => isMedia(el) && !otherPin(el));
+          // What is on screen now: the slide showing in a carousel, or the video playing.
+          const onScreen = all.map(el => ({ el, area: seen(el) })).filter(x => x.area > 4000).sort((a, b) => b.area - a.area);
+          let best = onScreen.length ? onScreen[0].el : null;
+          if (best && best.tagName === 'IMG') {
+            const video = onScreen.find(x => x.el.tagName === 'VIDEO' && x.area >= onScreen[0].area * 0.5);
+            if (video) best = video.el;
+          }
+          // Scrolled away from it: the pin's main picture.
+          if (!best) {
+            const closeup = [...document.querySelectorAll('img[data-test-id="pin-closeup-image"], [data-test-id="pin-closeup-image"] img')];
+            best = closeup.concat(all).filter(el => isMedia(el) && size(el) > 0).sort((a, b) => size(b) - size(a))[0] || null;
+          }
+          if (!best) return null;
+          if (best.tagName !== 'VIDEO') return [best.currentSrc || best.src, best.alt || ''];
+
+          // A video. Its still: the poster, or the largest picture over it.
+          const still = best.poster || ((onScreen.find(x => x.el.tagName === 'IMG') || {}).el || {}).src || '';
+          const title = best.getAttribute('aria-label') || ((document.querySelector('h1') || {}).textContent || '');
+          // Pinterest streams it (HLS); the same file sits beside the stream as an MP4.
+          // Stream: https://v1.pinimg.com/videos/mc/hls/ab/cd/ef/<hash>.m3u8, still: .../videos/thumbnails/originals/ab/cd/ef/<hash>.0000000.jpg
+          const pathOf = (url, marker) => {
+            const after = url.split('?')[0].split(marker)[1];
+            if (!after) return '';
+            const parts = after.split('/');
+            parts[parts.length - 1] = parts[parts.length - 1].split('.')[0].split('_')[0];
+            return parts.join('/');
+          };
+          const streams = [best.currentSrc || best.src || '', ...[...best.querySelectorAll('source')].map(s => s.src)]
+            .concat(performance.getEntriesByType('resource').map(e => e.name).reverse())
+            .filter(u => u.includes('pinimg.com/videos/') && u.includes('.m3u8'));
+          const fromStill = pathOf(still, '/videos/thumbnails/originals/');
+          const stream = streams.find(u => fromStill && u.includes(fromStill)) || (streams[0] && streams[0].startsWith('http') && !fromStill ? streams[0] : '');
+          const path = stream ? pathOf(stream, '/hls/') : fromStill;
+          const heads = stream ? [stream.split('/hls/')[0]] : ['https://v1.pinimg.com/videos/mc', 'https://v1.pinimg.com/videos/iht'];
+          const videos = [];
+          if (path) for (const head of heads) {
+            videos.push(head + '/720p/' + path + '.mp4');
+            for (const n of [4, 3, 2, 1]) videos.push(head + '/expMp4/' + path + '_t' + n + '.mp4');
+          }
+          return [still, title].concat(videos);
+        })()
+      `) as string[] | null
+      const still = found && webPickFrom({ link: nav.url, image: found[0], title: found[1] }, 'pinterest', nav.url)
+      const pick = still && { ...still, urls: [...found!.slice(2), ...still.urls] }
       if (!pick) return warn(tr('No picture was found on this pin yet. Try again once it has loaded.'))
       place(await importWeb([pick]), to)
     } catch (e) { warn(message(e)) } finally { setActivity(undefined) }
@@ -383,7 +440,7 @@ function Pages<T extends { id: number }>({ path, query, children }: { path: stri
 function BlockTile({ block, project }: { block: ArenaBlock; project: Project }) {
   const [adding, setAdding] = useState(false)
   const media = arenaMedia(block)
-  const section = selectedSection(project)
+  const section = addTarget(project, useAreas())
   // Text can only go on a moodboard.
   const usable = media && !(media.kind === 'text' && storyboardOf(section)) ? media : undefined
   const thumbnail = block.image?.small?.src ?? block.image?.src
