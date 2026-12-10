@@ -1,5 +1,5 @@
-# Draws the spinning logo, the mail icon and the screenshot slideshow in site/img.
-# The dark-theme pictures come from make_dark.py.
+# Draws the spinning app icon and the glitchy screenshot slideshow in site/img.
+# The other pictures come from make_gore.py and site/img/found.
 # Usage, from the repository root: python3 site/tools/make_gifs.py .
 # Needs Pillow and the DejaVu fonts (on a Mac: brew install font-dejavu, then fix the paths below).
 import math, sys, random
@@ -63,30 +63,27 @@ for i in range(N):
 frames = [frames[0]] * 10 + frames  # pause facing front
 save(frames, 'logo-spin.gif', 70, transparent=True)
 
-# --- mail envelope bouncing ---
-fr = []
-for i in range(8):
-    im = Image.new('RGB', (48, 40), KEY); d = D(im)
-    dy = int(3 * abs(math.sin(math.pi * i / 8)))
-    y = 8 - dy
-    d.rectangle((4, y, 43, y + 26), fill=WHITE, outline=BLACK, width=2)
-    d.line((4, y, 24, y + 15, 43, y), fill=BLACK, width=2)
-    if i in (2, 3, 4, 5):
-        d.ellipse((34, y - 6, 46, y + 6), fill=(255, 40, 40), outline=BLACK)
-        ctext(d, (34, y - 6, 46, y + 6), '1', F(8), WHITE)
-    fr.append(im)
-save(fr, 'mail.gif', 120, transparent=True)
-
 # --- tour slideshow of the screenshots ---
 shots = [('browse', 'BROWSE'), ('moodboard', 'MOODBOARD'), ('storyboard', 'STORYBOARD'), ('palette', 'PALETTE'), ('typography', 'TYPE')]
-fr = []
+import random
+random.seed(3)
+def glitch(im, amount=8, slices=10, split=6):
+    w, h = im.size; out = im.copy()
+    for _ in range(slices):
+        y = random.randrange(h); hh = random.randint(3, h // 6); dx = random.randint(-amount * 4, amount * 4)
+        out.paste(im.crop((0, y, w, min(h, y + hh))), (dx, y))
+    r, g, b = out.split()
+    r = r.transform(out.size, Image.AFFINE, (1, 0, -split, 0, 1, 0)); b = b.transform(out.size, Image.AFFINE, (1, 0, split, 0, 1, 0))
+    return Image.merge('RGB', (r, g, b))
+fr = []; ms = []
 for key, label in shots:
     s = Image.open(R + '/docs/images/%s.png' % key).convert('RGB').resize((480, 308), Image.LANCZOS)
+    fr.append(glitch(s)); ms.append(90)
+    fr.append(glitch(s, 3, 4, 3)); ms.append(90)
     for blink in range(2):
         im = s.copy(); d = D(im)
         d.rectangle((8, 8, 8 + 12 + len(label) * 9, 28), fill=BLACK)
         d.text((14, 10), label, font=F(13, MONO), fill=LIME if blink == 0 else WHITE)
-        fr.append(im)
-# hold each screenshot ~2.4 s: blink caption at 1.2 s intervals
-save(fr, 'tour.gif', 1200)
+        fr.append(im); ms.append(1100)
+save(fr, 'tour.gif', ms)
 print('ok')
