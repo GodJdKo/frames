@@ -2,6 +2,7 @@ import {
   AssetRef, CanvasItem, FontSpecimen, Moodboard, Point, Rect, Size, Storyboard, Stroke, UUID, Viewport,
   Library, aspectRatio, aspectValue, boardRemove, fontScaleRange, moodboardOf, parseHex, storyboardOf, textPoints, uuid, StoryboardFrame,
 } from './model'
+import { pruneMindMap } from './mindmap'
 
 // MARK: Rectangles
 
@@ -134,7 +135,7 @@ export function textHeight(text: string, points: number, width: number, measure?
 // MARK: Moodboard operations
 
 export const updateItem = (m: Moodboard, id: UUID, change: (i: CanvasItem) => void) => { const i = m.items.find(x => x.id === id); if (i) change(i) }
-export const removeItems = (m: Moodboard, ids: Set<UUID>) => { m.items = m.items.filter(i => !ids.has(i.id)) }
+export const removeItems = (m: Moodboard, ids: Set<UUID>) => { m.items = m.items.filter(i => !ids.has(i.id)); pruneMindMap(m) }
 export const bringToFront = (m: Moodboard, ids: Set<UUID>) => { m.items = [...m.items.filter(i => !ids.has(i.id)), ...m.items.filter(i => ids.has(i.id))] }
 export const sendToBack = (m: Moodboard, ids: Set<UUID>) => { m.items = [...m.items.filter(i => ids.has(i.id)), ...m.items.filter(i => !ids.has(i.id))] }
 export function expandGroups(m: Moodboard, ids: Set<UUID>): Set<UUID> {
@@ -149,6 +150,7 @@ export function group(m: Moodboard, ids: Set<UUID>) {
 export function ungroup(m: Moodboard, ids: Set<UUID>) {
   const all = expandGroups(m, ids)
   for (const i of m.items) if (all.has(i.id)) delete i.groupID
+  pruneMindMap(m)
 }
 export type Alignment = 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom'
 export function align(m: Moodboard, ids: Set<UUID>, edge: Alignment) {

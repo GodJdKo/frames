@@ -1,3 +1,4 @@
+import { tr } from './i18n'
 // The data model. Its JSON shape is exactly what the Mac app writes (library.json and
 // .framesproject files), so a library or a project file opens in either app. Swift encodes
 // an enum case as { "case": { "_0": value, "_1": value } }, a rectangle as [[x, y], [w, h]]
@@ -80,8 +81,28 @@ export interface CanvasItem {
   fontScale?: number
 }
 export interface Viewport { offset: Point; scale: number }
-export type MoodboardPurpose = 'typography'
-export interface Moodboard { items: CanvasItem[]; viewport: Viewport; purpose?: MoodboardPurpose; lineMode?: boolean }
+/** typography: font specimens. mindmap: ideas joined by branches around a central one. */
+export type MoodboardPurpose = 'typography' | 'mindmap'
+/** A branch of a mind map: `child` hangs from `parent`. */
+export interface MindLink { parent: UUID; child: UUID }
+/** How a group looks when it is drawn as a frame. `id` is the items' `groupID`. */
+export interface GroupStyle { id: UUID; name: string; color: string }
+export interface Moodboard {
+  items: CanvasItem[]; viewport: Viewport; purpose?: MoodboardPurpose; lineMode?: boolean
+  /** Mind map branches between items. */
+  links?: MindLink[]
+  /** Groups drawn as a named, coloured frame around their items. */
+  groupStyles?: GroupStyle[]
+  /** Mind map items whose branches are folded away. */
+  collapsed?: UUID[]
+  /** Mind map only: absent or true keeps branches spaced automatically. */
+  autoLayout?: boolean
+}
+
+// MARK: Notes
+
+/** A page of writing kept with a project. Markdown; its first line is its title. Dates are seconds since 2001-01-01, as Swift writes them. */
+export interface Note { id: UUID; text: string; created: number; modified: number; pinned?: boolean }
 
 // MARK: Palette
 
@@ -95,13 +116,13 @@ export type SectionContent =
   | { storyboard: { _0: Storyboard } }
   | { moodboard: { _0: Moodboard } }
   | { palette: { _0: ColourPalette } }
-export type SectionKind = 'moodboard' | 'storyboard' | 'palette' | 'typography'
+export type SectionKind = 'moodboard' | 'storyboard' | 'palette' | 'typography' | 'mindmap'
 export const kindTitle: Record<SectionKind, string> = {
-  moodboard: 'Moodboard', storyboard: 'Storyboard', palette: 'Colour Palette', typography: 'Typography',
+  moodboard: 'Moodboard', storyboard: 'Storyboard', palette: 'Colour Palette', typography: 'Typography', mindmap: 'Mind Map',
 }
 export interface BoardSection { id: UUID; name: string; content: SectionContent }
-/** `closedSectionIDs`: sections whose tab is closed. They stay in the project and the sidebar. */
-export interface Project { id: UUID; name: string; sections: BoardSection[]; selectedSectionID: UUID; color?: string; closedSectionIDs?: UUID[] }
+/** `closedSectionIDs`: sections whose tab is closed. They stay in the project and the sidebar. `notes`: writing kept with the project. */
+export interface Project { id: UUID; name: string; sections: BoardSection[]; selectedSectionID: UUID; color?: string; closedSectionIDs?: UUID[]; notes?: Note[] }
 export interface UserTemplate { id: UUID; name: string; project: Project }
 export interface Library {
   version: number; projects: Project[]; selectedProjectID?: UUID
@@ -114,10 +135,16 @@ export const paletteOf = (s: BoardSection): ColourPalette | undefined => ('palet
 export function kindOf(s: BoardSection): SectionKind {
   if ('storyboard' in s.content) return 'storyboard'
   if ('palette' in s.content) return 'palette'
-  return s.content.moodboard._0.purpose === 'typography' ? 'typography' : 'moodboard'
+  const purpose = s.content.moodboard._0.purpose
+  return purpose === 'typography' ? 'typography' : purpose === 'mindmap' ? 'mindmap' : 'moodboard'
 }
 
 export const emptyMoodboard = (): Moodboard => ({ items: [], viewport: { offset: [0, 0], scale: 1 } })
+/** An empty mind map with its central idea in the middle. */
+export const newMindMap = (): Moodboard => ({
+  ...emptyMoodboard(), purpose: 'mindmap',
+  items: [{ id: uuid(), content: { text: { _0: tr('Central idea'), _1: 'medium' } }, frame: [[-80, -20], [160, 40]], note: '', fontScale: 1.3 }],
+})
 export const emptyStoryboard = (): Storyboard => ({ frames: [], aspect: 'widescreen', frameSize: 'medium', showsNotes: true })
 export const starterPalette = (): ColourPalette => ({
   categories: [{ id: uuid(), name: 'Main colours', colors: [] }, { id: uuid(), name: 'Accents', colors: [] }],
@@ -128,6 +155,7 @@ export function contentFor(kind: SectionKind): SectionContent {
     case 'storyboard': return { storyboard: { _0: emptyStoryboard() } }
     case 'palette': return { palette: { _0: starterPalette() } }
     case 'typography': return { moodboard: { _0: { ...emptyMoodboard(), purpose: 'typography' } } }
+    case 'mindmap': return { moodboard: { _0: newMindMap() } }
     default: return { moodboard: { _0: emptyMoodboard() } }
   }
 }
@@ -275,25 +303,49 @@ export const builtInTemplates: Record<BuiltInTemplate, TemplateSection[]> = {
 export function renewIdentifiers(project: Project) {
   const selected = Math.max(project.sections.findIndex(s => s.id === project.selectedSectionID), 0)
   project.id = uuid()
+  // Old id to new, so links in notes follow.
+  const map = new Map<UUID, UUID>()
+  const renew = (old: UUID) => { const id = uuid(); map.set(old, id); return id }
   for (const s of project.sections) {
-    s.id = uuid()
+    s.id = renew(s.id)
     const board = storyboardOf(s)
-    if (board) for (const f of board.frames) f.id = uuid()
+    if (board) for (const f of board.frames) f.id = renew(f.id)
     const mood = moodboardOf(s)
-    if (mood) for (const i of mood.items) i.id = uuid()
+    if (mood) {
+      const own = new Map<UUID, UUID>()
+      for (const i of mood.items) { const id = renew(i.id); own.set(i.id, id); i.id = id }
+      if (mood.links) mood.links = mood.links.flatMap(l => (own.has(l.parent) && own.has(l.child) ? [{ parent: own.get(l.parent)!, child: own.get(l.child)! }] : []))
+      if (mood.collapsed) mood.collapsed = mood.collapsed.flatMap(c => (own.has(c) ? [own.get(c)!] : []))
+    }
     const palette = paletteOf(s)
-    if (palette) for (const c of palette.categories) { c.id = uuid(); for (const k of c.colors) k.id = uuid() }
+    if (palette) for (const c of palette.categories) { c.id = renew(c.id); for (const k of c.colors) k.id = renew(k.id) }
   }
   project.selectedSectionID = project.sections[selected].id
   delete project.closedSectionIDs
+  if (project.notes) {
+    for (const n of project.notes) n.id = renew(n.id)
+    for (const n of project.notes) n.text = renameIDs(n.text, map)
+  }
+}
+
+/** Writes ids in note links again after they changed, as when a project is copied. */
+export function renameIDs(text: string, ids: Map<UUID, UUID>): string {
+  if (!ids.size || !text.includes('frames://')) return text
+  let out = text
+  for (const [old, now] of ids) out = out.split(old).join(now)
+  return out
 }
 
 export function removeContent(project: Project) {
+  delete project.notes
   for (const s of project.sections) {
     const board = storyboardOf(s)
     if (board) { board.frames = []; delete board.soundtrack }
     const mood = moodboardOf(s)
-    if (mood) { mood.items = []; mood.viewport = { offset: [0, 0], scale: 1 } }
+    if (mood) {
+      const purpose = mood.purpose
+      s.content = { moodboard: { _0: { ...emptyMoodboard(), ...(purpose ? { purpose } : {}) } } }
+    }
     const palette = paletteOf(s)
     if (palette) for (const c of palette.categories) c.colors = []
   }

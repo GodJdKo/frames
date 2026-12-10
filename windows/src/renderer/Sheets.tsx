@@ -120,12 +120,6 @@ function SettingsSheet() {
         </div>
       </div>
 
-      <div className="group-title">{tr('Workspace')}</div>
-      <div className="group">
-        <div className="setting"><span>{tr('Show section tabs above the board')}</span><Toggle label={tr('Show section tabs above the board')} on={s.showTabs} onChange={showTabs => setSettings({ showTabs })} /></div>
-        <div className="setting"><span className="caption">{tr('Sections are always listed under the open project in the sidebar.')}</span></div>
-      </div>
-
       <div className="group-title">{tr('Updates')}</div>
       <div className="group">
         <div className="setting"><span>{tr('Check for updates automatically')}</span><Toggle label={tr('Check for updates automatically')} on={s.autoUpdate} onChange={autoUpdate => setSettings({ autoUpdate })} /></div>

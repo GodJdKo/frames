@@ -36,6 +36,8 @@ export interface FramesApi {
   onMenu(handler: (command: string) => void): void
   setLanguage(code: string): Promise<void>
   reload(): Promise<void>
+  setFloating(on: boolean): Promise<void>
+  setOpacity(value: number): Promise<void>
   appVersion(): Promise<string>
   checkForUpdates(): Promise<void>
   onUpdateAvailable(handler: (version: string | null) => void): void

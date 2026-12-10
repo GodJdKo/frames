@@ -1,5 +1,5 @@
 import { tr } from '../shared/i18n'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   BoardSection, CanvasItem, FontSpecimen, Moodboard, Point, Project, Rect, Size, Stroke, TextSize, UUID, Viewport, fontScaleRange, isVideo, moodboardOf, projectAddToPalette, textPoints, textSizeOf, uuid,
 } from '../shared/model'
@@ -10,12 +10,21 @@ import {
 } from '../shared/board'
 import { pinterestCandidates } from '../shared/web'
 import { announce, edit, endCoalescing, navigate, warn } from './store'
-import { BarSep, ColorRow, FloatingBar, Icon, IconButton, MenuButton, MenuItem, SWATCHES, copyText, divider, isTyping, modalOpen, setUI, useContextMenu, useUI } from './ui'
-import { Imported, chooseAndImport, importDrop, importFiles, importWeb } from './media'
+import { BarSep, ColorRow, FloatingBar, Icon, IconButton, MenuButton, MenuItem, SWATCHES, copyText, divider, getUI, isTyping, modalOpen, setUI, useContextMenu, useUI } from './ui'
+import { Imported, chooseAndImport, importDrop, importFiles, importWeb, youTubePick } from './media'
 import { MediaView } from './MediaView'
 import { DrawBar, eraserRadius, getTools } from './DrawBar'
 import { paintStrokes } from './strokes'
-import { measureText, useFont } from './fonts'
+import { measureText, nodeWidth, useFont } from './fonts'
+import {
+  addChild, addSibling, branchColor, branchColorNames, branchColors, branchPath, branchWidth, childrenOf, copyLinks, depthOf, descendants, frameGroup, groupFrameRect,
+  hasChildren, hiddenIDs, isMindMap, keepsLayout, layoutMindMap, link, nodeShape, parentOf, place, removeGroupFrame, resizeNode, setAllCollapsed, settle, sideOf,
+  toggleCollapsed, unlink, updateGroupStyle,
+} from '../shared/mindmap'
+import { AreaContext } from './Areas'
+import { isActiveArea } from './areas'
+import { noteDrops, noteLinkMenu } from './Notes'
+import type { NoteLink } from '../shared/notes'
 import { pickFromScreen } from './colours'
 import { exportSection } from './exporting'
 import { sendItems } from './transfer'
@@ -23,7 +32,8 @@ import { sendItems } from './transfer'
 type Gesture =
   | { kind: 'pan'; start: Point; offset: Point }
   | { kind: 'marquee'; start: Point; base: Set<UUID> }
-  | { kind: 'move'; start: Point; ids: UUID[]; frames: Map<UUID, Rect>; moved: boolean; toggle?: UUID }
+  | { kind: 'move'; start: Point; ids: UUID[]; frames: Map<UUID, Rect>; moved: boolean; toggle?: UUID; delta?: Point; target?: UUID; toNote?: boolean }
+  | { kind: 'branch'; from: UUID; start: Point; moved: boolean }
   | { kind: 'resize'; id: UUID; corner: Corner; start: Point; frame: Rect }
   | { kind: 'rotate'; id: UUID }
   | { kind: 'draw'; stroke: Stroke }
@@ -75,6 +85,19 @@ export function MoodboardView({ project, section, board }: { project: Project; s
   const pending = useRef<{ timer: number; value: Viewport } | undefined>(undefined)
   const menu = useContextMenu()
   const reveal = useUI(s => s.reveal)
+  const areaID = useContext(AreaContext)
+  const mind = isMindMap(board)
+  // Mind maps: where a drag would hang what it carries, where it would land, and the branch being pulled from the + handle.
+  const [dropTarget, setDropTarget] = useState<UUID>()
+  const [ghosts, setGhosts] = useState<Map<UUID, Rect>>(new Map())
+  const [lifted, setLifted] = useState(false)
+  const [toNote, setToNote] = useState(false)
+  const [pull, setPull] = useState<{ from: UUID; to: Point }>()
+  const [gliding, setGliding] = useState(false)
+  const glideTimer = useRef(0)
+  /** Lets items slide to where a change puts them, as the Mac's spring does. */
+  const glide = () => { window.clearTimeout(glideTimer.current); setGliding(true); glideTimer.current = window.setTimeout(() => setGliding(false), 480) }
+  const [groupEditing, setGroupEditing] = useState<UUID>()
 
   const mutate = useCallback((fn: (m: Moodboard) => void, coalesce?: string) =>
     edit(lib => { const m = findBoard(lib, project.id, section.id); if (m) fn(m) }, { coalesce }), [project.id, section.id])
@@ -157,6 +180,127 @@ export function MoodboardView({ project, section, board }: { project: Project; s
     setUI({ reveal: undefined })
   }, [reveal])
 
+  // What a note's link menu offers as "Selected on the Board".
+  useEffect(() => {
+    if (sel.size) setUI({ boardSelection: { project: project.id, section: section.id, ids: [...sel] } })
+    else if (getUI().boardSelection?.section === section.id) setUI({ boardSelection: undefined })
+  }, [sel, project.id, section.id])
+
+  // Folding a branch lets go of what it hides.
+  useEffect(() => {
+    const hidden = hiddenIDs(board)
+    if ([...sel].some(id => hidden.has(id))) setSel(new Set([...sel].filter(id => !hidden.has(id))))
+  }, [board.collapsed])
+
+  // MARK: Mind maps
+
+  /** A text idea sized for its writing. Central ideas are larger. */
+  const makeNode = (text = '', central = false): CanvasItem => {
+    const size: TextSize = central ? 'medium' : 'small', fontScale = central ? 1.3 : 1.2
+    const points = textPoints[size] * fontScale, width = nodeWidth(text, points)
+    return { id: uuid(), content: { text: { _0: text, _1: size } }, frame: rect(0, 0, width, measureText(text, points, width)), note: '', fontScale }
+  }
+  /** Brings an idea into view when it's off screen. */
+  const keepVisible = (id: UUID) => {
+    window.setTimeout(() => {
+      const item = latest.current.items.find(i => i.id === id)
+      if (!item) return
+      const v = latest.current.view, s = sizeNow(), r = toScreen(v, item.frame)
+      let dx = 0, dy = 0
+      if (rx(r) - 60 < 0) dx = 60 - rx(r); else if (rx(r) + rw(r) + 60 > s[0]) dx = s[0] - rx(r) - rw(r) - 60
+      if (ry(r) - 60 < 70) dy = 130 - ry(r); else if (ry(r) + rh(r) + 60 > s[1] - 60) dy = s[1] - 120 - ry(r) - rh(r)
+      if (dx || dy) commitView({ ...v, offset: [v.offset[0] + dx, v.offset[1] + dy] })
+    }, 30)
+  }
+  const addMindChild = (id: UUID) => {
+    finishEditing()
+    if (!latest.current.items.some(i => i.id === id)) return
+    const item = makeNode()
+    glide(); mutate(m => addChild(m, item, id), `text-${item.id}`)
+    setSel(new Set([item.id])); setEditing({ kind: 'text', id: item.id }); keepVisible(item.id)
+  }
+  const addMindSibling = (id: UUID) => {
+    finishEditing()
+    if (!latest.current.items.some(i => i.id === id)) return
+    const item = makeNode()
+    glide(); mutate(m => addSibling(m, item, id), `text-${item.id}`)
+    setSel(new Set([item.id])); setEditing({ kind: 'text', id: item.id }); keepVisible(item.id)
+  }
+  /** Adds a branch to the selection, or to the central idea when nothing is chosen. */
+  const addFromBar = (sibling: boolean) => {
+    if (sel.size === 1) { const id = [...sel][0]; return sibling ? addMindSibling(id) : addMindChild(id) }
+    const central = items.find(i => parentOf(board, i.id) === undefined && hasChildren(board, i.id)) ?? items.find(i => 'text' in i.content)
+    if (central) addMindChild(central.id); else addText(centre())
+  }
+  const frameSelection = (ids: Set<UUID>) => {
+    const used = new Set((board.groupStyles ?? []).map(g => g.color))
+    const color = branchColors.find(c => !used.has(c)) ?? branchColors[0]
+    let group: UUID | undefined
+    mutate(m => { group = frameGroup(m, ids, tr('New group'), color) })
+    if (group) { setSel(expandGroups(board, ids)); setGroupEditing(group) }
+  }
+  /** Hangs pictures dropped on an idea from it, as children. */
+  const hang = (list: Imported[], parent: UUID) => {
+    if (!list.length) return
+    const added: CanvasItem[] = list.map(it => {
+      const width = 160, ratio = Math.max(it.asset.pixelWidth / Math.max(it.asset.pixelHeight, 1), 0.1)
+      return { id: uuid(), content: { image: { _0: it.asset } }, frame: rect(0, 0, width, width / ratio), note: '' }
+    })
+    glide(); mutate(m => { for (const item of added) addChild(m, item, parent) })
+    setSel(new Set(added.map(i => i.id)))
+    keepVisible(added[added.length - 1].id)
+  }
+  /** Arrow keys walk the map: across to a parent or child, up and down between siblings. */
+  const neighbour = (id: UUID, dx: number, dy: number): UUID | undefined => {
+    const parent = parentOf(board, id), side = sideOf(board, id), folded = board.collapsed?.includes(id)
+    const mid = (x: UUID) => midY(byId.get(x)?.frame ?? [[0, 0], [0, 0]])
+    if (dx) {
+      const outward = dx > 0
+      if (parent === undefined) {
+        const kids = folded ? [] : childrenOf(board, id).filter(k => sideOf(board, k) > 0 === outward)
+        return kids.sort((a, b) => Math.abs(mid(a) - mid(id)) - Math.abs(mid(b) - mid(id)))[0]
+      }
+      if (outward === side > 0) return folded ? undefined : childrenOf(board, id)[0]
+      return parent
+    }
+    if (parent === undefined) return undefined
+    const siblings = childrenOf(board, parent).filter(k => sideOf(board, k) === side)
+    const i = siblings.indexOf(id)
+    return i < 0 ? undefined : siblings[i + (dy > 0 ? 1 : -1)]
+  }
+  /** The topmost shown idea under a canvas point. */
+  const nodeAt = (cp: Point, excluding: Set<UUID>): UUID | undefined => {
+    const hidden = hiddenIDs(board)
+    return [...items].reverse().find(i => !excluding.has(i.id) && !hidden.has(i.id)
+      && cp[0] >= rx(i.frame) - 6 && cp[0] <= rx(i.frame) + rw(i.frame) + 6 && cp[1] >= ry(i.frame) - 4 && cp[1] <= ry(i.frame) + rh(i.frame) + 4)?.id
+  }
+  /** What letting go would do: the dragged items moved, hung from the target, or nudged off others. Changes `m`. */
+  const land = (m: Moodboard, ids: UUID[], dx: number, dy: number, target?: UUID) => {
+    const moving = new Set(ids)
+    for (const i of m.items) if (moving.has(i.id)) i.frame = offsetRect(i.frame, dx, dy)
+    if (!isMindMap(m)) return
+    if (target) {
+      const tops = ids.filter(id => { const p = parentOf(m, id); return p === undefined || !moving.has(p) })
+      for (const id of tops) if (link(m, id, target)) place(m, id, target)
+    } else if (keepsLayout(m)) settle(m, moving)
+  }
+  /** What a note links to when these are dropped on it, and the words to write. */
+  const noteLinkFor = (ids: UUID[]): { link: NoteLink; title: string } | undefined => {
+    const chosen = items.filter(i => ids.includes(i.id))
+    const first = chosen[0]
+    if (!first) return undefined
+    const g = first.groupID
+    if (g && chosen.every(i => i.groupID === g) && items.filter(i => i.groupID === g).every(i => ids.includes(i.id))) {
+      const name = board.groupStyles?.find(x => x.id === g)?.name ?? ''
+      return { link: { kind: 'element', section: section.id, element: g }, title: name || tr('group') }
+    }
+    const c = first.content
+    const title = 'text' in c ? c.text._0 : 'swatch' in c ? c.swatch._0 : 'font' in c ? `${c.font._0.family} ${c.font._0.style}`.trim()
+      : 'image' in c ? first.note || (isVideo(c.image._0) ? tr('video') : tr('image')) : first.note || tr('sketch')
+    const words = title.split('\n')[0].slice(0, 60)
+    return { link: { kind: 'element', section: section.id, element: first.id }, title: words || tr('link') }
+  }
+
   // MARK: Adding and changing things
 
   const addImported = (list: Imported[], at: Point) => {
@@ -178,11 +322,19 @@ export function MoodboardView({ project, section, board }: { project: Project; s
         if (c && 'text' in c && !c.text._0.trim()) { removeItems(m, new Set([current.id])); empty = true }
       }, `text-${current.id}`)
       if (empty) setSel(new Set())
+      else if (keepsLayout(board)) { glide(); mutate(m => settle(m, new Set([current.id])), `text-${current.id}`) }
     }
     endCoalescing()
   }
   const addText = (at: Point) => {
     finishEditing()
+    if (mind) {
+      const item = makeNode('', true)
+      item.frame = rect(at[0] - rw(item.frame) / 2, at[1] - rh(item.frame) / 2, rw(item.frame), rh(item.frame))
+      mutate(m => { m.items.push(item) }, `text-${item.id}`)
+      setSel(new Set([item.id])); setEditing({ kind: 'text', id: item.id })
+      return
+    }
     const id = uuid(), width = 260, height = measureText('', textPoints.medium, width)
     // Shares the typing key, so one undo removes the new element and its text.
     mutate(m => { m.items.push({ id, content: { text: { _0: '', _1: 'medium' } }, frame: rect(at[0], at[1] - height / 2, width, height), note: '' }) }, `text-${id}`)
@@ -205,11 +357,16 @@ export function MoodboardView({ project, section, board }: { project: Project; s
     setSel(added)
     announce(tr('{0} copied and added to “{1}”', hex, palette))
   }
-  const remove = (ids: Set<UUID>) => { setEditing(undefined); mutate(m => removeItems(m, ids)); setSel(new Set()) }
+  const remove = (ids: Set<UUID>) => {
+    // On a mind map, the idea it hung from is chosen next, so deleting runs on smoothly.
+    const next = mind && ids.size === 1 ? parentOf(board, [...ids][0]) : undefined
+    setEditing(undefined); mutate(m => removeItems(m, ids)); setSel(new Set(next ? [next] : []))
+  }
   const duplicate = (ids: Set<UUID>) => {
     const groups = new Map<UUID, UUID>()
-    const copies = latest.current.items.filter(i => ids.has(i.id)).map(i => ({ ...duplicateItem(i, groups), frame: offsetRect(i.frame, 24, 24) }))
-    mutate(m => { m.items.push(...copies) })
+    const map = new Map<UUID, UUID>()
+    const copies = latest.current.items.filter(i => ids.has(i.id)).map(i => { const c = { ...duplicateItem(i, groups), frame: offsetRect(i.frame, 24, 24) }; map.set(i.id, c.id); return c })
+    mutate(m => { m.items.push(...copies); copyLinks(m, map) })
     setSel(new Set(copies.map(c => c.id)))
   }
   const replace = async (id: UUID) => {
@@ -243,29 +400,35 @@ export function MoodboardView({ project, section, board }: { project: Project; s
   // Paste and the keyboard. Registered again on each render so the handlers are never stale.
   useEffect(() => {
     const paste = async (e: ClipboardEvent) => {
-      if (isTyping(e.target) || modalOpen()) return
+      if (isTyping(e.target) || modalOpen() || !isActiveArea(areaID)) return
       const files = [...(e.clipboardData?.files ?? [])]
       const text = e.clipboardData?.getData('text/plain')?.trim()
       if (files.length) { e.preventDefault(); addImported(await importFiles(files), centre()) }
-      else if (text && /^https:\/\/\S+$/.test(text)) { e.preventDefault(); addImported(await importWeb([{ urls: pinterestCandidates(text), info: { source: text } }]), centre()) }
+      else if (text && /^https:\/\/\S+$/.test(text)) { e.preventDefault(); addImported(await importWeb([youTubePick(text) ?? { urls: pinterestCandidates(text), info: { source: text } }]), centre()) }
     }
     const key = (e: KeyboardEvent) => {
-      if (isTyping(e.target) || modalOpen()) return
+      if (isTyping(e.target) || modalOpen() || !isActiveArea(areaID)) return
       const { sel: s, items: all, drawing: sketching, view: v } = latest.current
       const mod = e.ctrlKey || e.metaKey
       const k = e.key.toLowerCase()
       if (k === 'escape') { if (sketching) setDrawing(false); else setSel(new Set()) }
       else if ((k === 'delete' || k === 'backspace') && s.size) remove(s)
-      else if (mod && k === 'a') setSel(new Set(all.map(i => i.id)))
+      else if (mod && k === 'a') { const hidden = hiddenIDs(board); setSel(new Set(all.filter(i => !hidden.has(i.id)).map(i => i.id))) }
+      else if (mind && !mod && k === 'tab' && s.size === 1) addMindChild([...s][0])
+      else if (mind && !mod && k === 'enter' && s.size === 1) addMindSibling([...s][0])
+      else if (mind && mod && !e.shiftKey && k === 'g' && s.size) frameSelection(s)
       else if (mod && k === 'g' && s.size) mutate(m => (e.shiftKey ? ungroup(m, s) : group(m, s)))
       else if (mod && k === 'd' && s.size) duplicate(s)
       else if (mod && (k === '=' || k === '+')) zoomTo(v.scale * 1.25)
       else if (mod && k === '-') zoomTo(v.scale / 1.25)
       else if (mod && k === '0') zoomTo(1)
-      else if (mod && k === '1') fit()
       else if (!mod && k === ']' && s.size) mutate(m => bringToFront(m, s))
       else if (!mod && k === '[' && s.size) mutate(m => sendToBack(m, s))
-      else if (k.startsWith('arrow') && s.size) {
+      else if (k.startsWith('arrow') && s.size === 1 && keepsLayout(board) && (parentOf(board, [...s][0]) !== undefined || hasChildren(board, [...s][0]))) {
+        const id = [...s][0]
+        const next = neighbour(id, k === 'arrowleft' ? -1 : k === 'arrowright' ? 1 : 0, k === 'arrowup' ? -1 : k === 'arrowdown' ? 1 : 0)
+        if (next) { setSel(new Set([next])); keepVisible(next) }
+      } else if (k.startsWith('arrow') && s.size) {
         const step = e.shiftKey ? 10 : 1
         const dx = k === 'arrowleft' ? -step : k === 'arrowright' ? step : 0, dy = k === 'arrowup' ? -step : k === 'arrowdown' ? step : 0
         mutate(m => { for (const id of s) updateItem(m, id, i => { i.frame = offsetRect(i.frame, dx, dy) }) }, `nudge-${[...s].join()}`)
@@ -303,13 +466,17 @@ export function MoodboardView({ project, section, board }: { project: Project; s
       gesture.current = handle === 'rotate' ? { kind: 'rotate', id } : { kind: 'resize', id, corner: handle as Corner, start: cp, frame: item.frame }
       return
     }
-    const id = target.closest<HTMLElement>('[data-item]')?.dataset.item
+    if (target.closest('[data-fold]')) return
+    const groupID = target.closest<HTMLElement>('[data-group]')?.dataset.group
+    const id = target.closest<HTMLElement>('[data-item]')?.dataset.item ?? (groupID ? items.find(i => i.groupID === groupID)?.id : undefined)
     const adding = e.shiftKey || e.ctrlKey || e.metaKey
     if (id) {
       const own = expandGroups(board, new Set([id]))
       const next = sel.has(id) ? sel : new Set([...(adding ? sel : []), ...own])
       setSel(next)
-      const ids = [...expandGroups(board, next)]
+      const grouped = expandGroups(board, next)
+      // An idea carries what hangs from it.
+      const ids = [...(mind ? new Set([...grouped, ...descendants(board, grouped)]) : grouped)]
       // Shift or Ctrl on a selected item takes it out again, but only if it wasn't dragged.
       gesture.current = { kind: 'move', start: cp, ids, frames: new Map(ids.map(i => [i, byId.get(i)!.frame])), moved: false, toggle: adding && sel.has(id) ? id : undefined }
       return
@@ -319,7 +486,9 @@ export function MoodboardView({ project, section, board }: { project: Project; s
     gesture.current = { kind: 'marquee', start: p, base: adding ? sel : new Set() }
   }
 
+  const lastPointer = useRef<Point>([0, 0])
   const onPointerMove = (e: React.PointerEvent) => {
+    lastPointer.current = [e.clientX, e.clientY]
     const g = gesture.current
     if (!g) return
     const p = local(e), cp = toCanvas(view, p)
@@ -340,6 +509,32 @@ export function MoodboardView({ project, section, board }: { project: Project; s
         dx += snap.dx; dy += snap.dy; setGuides({ v: snap.vertical, h: snap.horizontal })
       } else setGuides({})
       setOver(new Map(g.ids.map(id => [id, { frame: offsetRect(g.frames.get(id)!, dx, dy) }])))
+      g.delta = [dx, dy]
+      setLifted(true)
+      if (mind) {
+        const target = nodeAt(cp, new Set(g.ids))
+        g.target = target
+        setDropTarget(target)
+        const copy = structuredClone(board)
+        land(copy, g.ids, dx, dy, target)
+        const preview = new Map<UUID, Rect>()
+        for (const i of copy.items) {
+          const start = g.frames.get(i.id)
+          if (!start) continue
+          if (Math.abs(rx(start) + dx - rx(i.frame)) > 1 || Math.abs(ry(start) + dy - ry(i.frame)) > 1) preview.set(i.id, i.frame)
+        }
+        setGhosts(preview)
+      }
+      const link = noteLinkFor(g.ids)
+      g.toNote = noteDrops.hover(e.clientX, e.clientY, link)
+      setToNote(g.toNote)
+    } else if (g.kind === 'branch') {
+      if (!g.moved && Math.hypot(p[0] - g.start[0], p[1] - g.start[1]) <= 3) return
+      g.moved = true
+      setPull({ from: g.from, to: p })
+      const own = new Set<UUID>([g.from])
+      for (let up = parentOf(board, g.from), n = 0; up && n < 64; up = parentOf(board, up), n++) own.add(up)
+      setDropTarget(nodeAt(cp, own))
     } else if (g.kind === 'resize') {
       const item = byId.get(g.id)!
       const delta: [number, number] = [cp[0] - g.start[0], cp[1] - g.start[1]]
@@ -378,8 +573,33 @@ export function MoodboardView({ project, section, board }: { project: Project; s
     if (!g) return
     if (g.kind === 'move') {
       const o = overRef.current
-      if (g.moved) mutate(m => { for (const [id, v] of o) updateItem(m, id, i => { i.frame = v.frame }) })
+      const link = g.moved && g.toNote ? noteLinkFor(g.ids) : undefined
+      noteDrops.end()
+      setLifted(false); setToNote(false); setDropTarget(undefined); setGhosts(new Map())
+      // Dropped on a note: the note links to it, and it goes back where it was.
+      if (link && noteDrops.drop(lastPointer.current[0], lastPointer.current[1], link.link, link.title)) { glide() }
+      else if (g.moved && mind && g.delta) {
+        const [dx, dy] = g.delta, target = g.target
+        glide()
+        mutate(m => land(m, g.ids, dx, dy, target))
+        if (target) setSel(new Set(g.ids.filter(id => { const p = parentOf(board, id); return p === undefined || !g.ids.includes(p) })))
+      }
+      else if (g.moved) mutate(m => { for (const [id, v] of o) updateItem(m, id, i => { i.frame = v.frame }) })
       else if (g.toggle) { const next = new Set(sel); for (const id of expandGroups(board, new Set([g.toggle]))) next.delete(id); setSel(next) }
+    } else if (g.kind === 'branch') {
+      const target = dropTarget
+      setPull(undefined); setDropTarget(undefined)
+      if (!g.moved) addMindChild(g.from)
+      else if (target) { glide(); mutate(m => { link(m, target, g.from) }); setSel(new Set([target])) }
+      else {
+        // A new idea where the branch was let go; spacing tidies it if it is on.
+        finishEditing()
+        const item = makeNode(), at = toCanvas(view, pull?.to ?? g.start)
+        item.frame = rect(at[0] - rw(item.frame) / 2, at[1] - rh(item.frame) / 2, rw(item.frame), rh(item.frame))
+        glide()
+        mutate(m => { m.items.push(item); link(m, item.id, g.from); if (keepsLayout(m)) settle(m, new Set([item.id])) }, `text-${item.id}`)
+        setSel(new Set([item.id])); setEditing({ kind: 'text', id: item.id })
+      }
     } else if (g.kind === 'resize' || g.kind === 'rotate') {
       const o = overRef.current
       mutate(m => { for (const [id, v] of o) updateItem(m, id, i => {
@@ -402,6 +622,9 @@ export function MoodboardView({ project, section, board }: { project: Project; s
     if (drawing || !root.current!.contains(e.target as HTMLElement) || (e.target as HTMLElement).closest('textarea, input')) return
     // The pointer is captured on press, so ask what is really under it.
     const under = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null
+    const groupID = under?.closest<HTMLElement>('[data-group]')?.dataset.group
+    if (groupID) { setGroupEditing(groupID); return }
+    if (under?.closest('[data-fold], [data-branch]')) return
     const id = under?.closest<HTMLElement>('[data-item]')?.dataset.item
     const item = id ? byId.get(id) : undefined
     if (!item) addText(canvasPoint(e))
@@ -413,12 +636,24 @@ export function MoodboardView({ project, section, board }: { project: Project; s
   const onDrop = async (e: React.DragEvent) => {
     e.preventDefault(); setDropping(false)
     const at = canvasPoint(e)
-    addImported(await importDrop(e.dataTransfer), at)
+    const target = mind ? nodeAt(at, new Set()) : undefined
+    const list = await importDrop(e.dataTransfer)
+    if (target) hang(list, target); else addImported(list, at)
   }
 
   // MARK: Context menu
 
+  const groupMenu = (g: { id: UUID; name: string; color: string }): MenuItem[] => [
+    { label: tr('Rename'), onClick: () => setGroupEditing(g.id) },
+    { label: tr('Colour'), items: branchColors.map((hex, k) => ({ label: tr(branchColorNames[k]), checked: g.color === hex, onClick: () => mutate(m => updateGroupStyle(m, g.id, x => { x.color = hex })) })) },
+    divider,
+    { label: tr('Remove Group Frame'), onClick: () => mutate(m => removeGroupFrame(m, g.id)) },
+    { label: tr('Ungroup'), onClick: () => mutate(m => ungroup(m, new Set(m.items.filter(i => i.groupID === g.id).map(i => i.id)))) },
+  ]
   const onContextMenu = (e: React.MouseEvent) => {
+    const groupID = (e.target as HTMLElement).closest<HTMLElement>('[data-group]')?.dataset.group
+    const style = groupID ? board.groupStyles?.find(g => g.id === groupID) : undefined
+    if (style) { menu.open(e, groupMenu(style)); return }
     const id = (e.target as HTMLElement).closest<HTMLElement>('[data-item]')?.dataset.item
     const item = id ? byId.get(id) : undefined
     if (!item || drawing) { e.preventDefault(); return }
@@ -426,7 +661,15 @@ export function MoodboardView({ project, section, board }: { project: Project; s
     if (!sel.has(item.id)) setSel(targets)
     const c = item.content
     const asset = itemAsset(item)
+    const folded = board.collapsed?.includes(item.id)
     menu.open(e, [
+      ...(mind ? [
+        { label: tr('Add Branch'), onClick: () => addMindChild(item.id) },
+        { label: tr('Add Sibling'), onClick: () => addMindSibling(item.id) },
+        ...(hasChildren(board, item.id) ? [{ label: folded ? tr('Expand Branch') : tr('Collapse Branch'), onClick: () => { glide(); mutate(m => { toggleCollapsed(m, item.id); layoutMindMap(m) }) } }] : []),
+        ...(parentOf(board, item.id) !== undefined ? [{ label: tr('Detach from Branch'), onClick: () => mutate(m => unlink(m, targets)) }] : []),
+        divider,
+      ] : []),
       ...('text' in c ? [
         { label: tr('Edit Text'), onClick: () => { setSel(new Set([item.id])); setEditing({ kind: 'text' as const, id: item.id }) } },
         { label: tr('Text Size'), items: (['small', 'medium', 'large'] as TextSize[]).map(s => ({
@@ -453,6 +696,7 @@ export function MoodboardView({ project, section, board }: { project: Project; s
         { label: tr('90° Right'), onClick: () => turn(targets, 90) }, { label: tr('Straighten'), onClick: () => turn(targets) },
       ] },
       ...sendItems({ project: project.id, section: section.id }, targets),
+      noteLinkMenu(project.id, noteLinkFor([...targets])?.link ?? { kind: 'element', section: section.id, element: item.id }),
       divider,
       { label: tr('Bring to Front'), onClick: () => mutate(m => bringToFront(m, targets)) },
       { label: tr('Send to Back'), onClick: () => mutate(m => sendToBack(m, targets)) },
@@ -464,7 +708,8 @@ export function MoodboardView({ project, section, board }: { project: Project; s
 
   // MARK: Rendering
 
-  const selected = items.filter(i => sel.has(i.id)).map(shown)
+  const hidden = hiddenIDs(board)
+  const selected = items.filter(i => sel.has(i.id) && !hidden.has(i.id)).map(shown)
   const single = selected.length === 1 && !drawing && !editing ? selected[0] : undefined
   const colourable = selected.filter(i => 'text' in i.content || 'drawing' in i.content)
   const first = colourable[0]
@@ -473,25 +718,57 @@ export function MoodboardView({ project, section, board }: { project: Project; s
   while (step < 14) step *= 2
   const dot = Math.min(Math.max(view.scale, 0.6), 1.6) * 1.1
   const tidied = (selected.length > 1 ? selected : items).map(i => i.id)
+  const visible = items.filter(i => !hidden.has(i.id))
+  const shownById = new Map(visible.map(i => [i.id, shown(i)]))
+  const lineScale = Math.min(Math.max(view.scale, 0.4), 2)
+  const spacing = board.autoLayout !== false
+  const folds = !!board.collapsed?.length
+  const handleFor = single && mind && !pull && !gesture.current ? single : undefined
 
   return (
-    <div ref={root} className={`mood ${drawing ? 'drawing' : ''}`} tabIndex={-1}
+    <div ref={root} className={`mood ${drawing ? 'drawing' : ''} ${gliding ? 'gliding' : ''} ${mind ? 'mind' : ''}`} tabIndex={-1}
       style={{ backgroundImage: `radial-gradient(circle, var(--dot) ${dot}px, transparent ${dot + 0.5}px)`, backgroundSize: `${step}px ${step}px`, backgroundPosition: `${view.offset[0] - step / 2}px ${view.offset[1] - step / 2}px` }}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
       onDoubleClick={onDoubleClick} onContextMenu={onContextMenu}
       onDragOver={e => { e.preventDefault(); setDropping(true) }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropping(false) }} onDrop={onDrop}>
+      {(board.links?.length || pull) && <svg className="mood-branches" width={size[0]} height={size[1]}>
+        {(board.links ?? []).map(l => {
+          const a = shownById.get(l.parent), b = shownById.get(l.child)
+          if (!a || !b) return null
+          return <path key={`${l.parent}-${l.child}`} d={branchPath(toScreen(view, a.frame), toScreen(view, b.frame), view.scale)}
+            stroke={branchColor(board, l.child) ?? 'var(--text3)'} strokeWidth={branchWidth(depthOf(board, l.child)) * lineScale} fill="none" strokeLinecap="round" />
+        })}
+        {pull && shownById.get(pull.from) && (() => {
+          const from = toScreen(view, shownById.get(pull.from)!.frame)
+          const to = dropTarget && shownById.get(dropTarget) ? toScreen(view, shownById.get(dropTarget)!.frame) : rect(pull.to[0], pull.to[1], 0, 0)
+          return <path className="pulling" d={branchPath(from, to, view.scale)} stroke="var(--accent)" strokeWidth={2.5 * lineScale} fill="none" strokeLinecap="round" />
+        })()}
+      </svg>}
       <div className="mood-world" style={{ transform: `translate(${view.offset[0]}px, ${view.offset[1]}px) scale(${view.scale})` }}>
-        {items.map(raw => {
+        {visible.map(raw => {
           const item = shown(raw)
+          const moving = over.has(item.id) && lifted
+          const central = mind && parentOf(board, item.id) === undefined
+          const node = mind ? { color: branchColor(board, item.id), central } : undefined
+          const classes = ['mood-item', node ? 'node' : '', node && 'text' in item.content ? 'text-node' : '', central ? 'central' : '',
+            dropTarget === item.id ? 'drop-target' : '', moving ? 'lifted' : '', moving && toNote ? 'to-note' : ''].filter(Boolean).join(' ')
+          const style: React.CSSProperties & Record<string, string | number | undefined> = {
+            left: rx(item.frame), top: ry(item.frame), width: rw(item.frame), height: rh(item.frame), transform: item.rotation ? `rotate(${item.rotation}deg)` : undefined,
+            '--node': node ? node.color ?? 'var(--text)' : undefined,
+            '--node-radius': node ? `${nodeShape(item.frame).radius}px` : undefined,
+          }
           return (
-            <div key={item.id} className="mood-item" data-item={item.id}
-              style={{ left: rx(item.frame), top: ry(item.frame), width: rw(item.frame), height: rh(item.frame), transform: item.rotation ? `rotate(${item.rotation}deg)` : undefined }}>
+            <div key={item.id} className={classes} data-item={item.id} style={style}>
+              {node && 'text' in item.content && <i className="node-bg" />}
               <Content item={item} scale={view.scale} editing={editing?.kind === 'text' && editing.id === item.id} onDone={finishEditing}
-                onText={text => mutate(m => updateItem(m, item.id, i => {
-                  if (!('text' in i.content)) return
+                node={!!node} onTab={node ? () => addMindChild(item.id) : undefined}
+                onText={text => mutate(m => {
+                  const i = m.items.find(x => x.id === item.id)
+                  if (!i || !('text' in i.content)) return
                   i.content = { text: { _0: text, _1: i.content.text._1 } }
+                  if (isMindMap(m)) resizeNode(m, i.id, nodeWidth(text, textSizeOf(i)))
                   i.frame = rect(rx(i.frame), ry(i.frame), rw(i.frame), measureText(text, textSizeOf(i), rw(i.frame)))
-                }), `text-${item.id}`)} />
+                }, `text-${item.id}`)} />
             </div>
           )
         })}
@@ -524,19 +801,86 @@ export function MoodboardView({ project, section, board }: { project: Project; s
             </div>
           )
         })}
+        {(board.groupStyles ?? []).map(g => {
+          const members = visible.filter(i => i.groupID === g.id).map(shown)
+          if (!members.length) return null
+          const box = toScreen(view, groupFrameRect(members.map(i => i.frame)))
+          const picked = members.every(i => sel.has(i.id))
+          return (
+            <div key={g.id} className={`group-frame ${picked ? 'picked' : ''}`} style={{ left: rx(box), top: ry(box), width: rw(box), height: rh(box), '--group': g.color, borderRadius: 14 * view.scale } as React.CSSProperties}>
+              <span className="group-name" data-group={g.id} title={tr('Drag to move the group. Double-click to rename it.')}>
+                {groupEditing === g.id
+                  ? <input ref={el => { if (el && !el.dataset.ready) { el.dataset.ready = '1'; el.focus(); el.select() } }} placeholder={tr('Group name')} defaultValue={g.name} onPointerDown={e => e.stopPropagation()}
+                      onChange={e => { const v = e.target.value; mutate(m => updateGroupStyle(m, g.id, x => { x.name = v }), `group-${g.id}`) }}
+                      onBlur={() => { setGroupEditing(undefined); endCoalescing() }} onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur() }} />
+                  : g.name || ' '}
+              </span>
+            </div>
+          )
+        })}
+        {[...ghosts].map(([id, r]) => {
+          const look = nodeShape(toScreen(view, r), view.scale)
+          return <div key={id} className="land-ghost" style={{ left: rx(look.rect), top: ry(look.rect), width: rw(look.rect), height: rh(look.rect), borderRadius: look.radius }} />
+        })}
+        {mind && !drawing && visible.map(item => {
+          if (parentOf(board, item.id) === undefined || !hasChildren(board, item.id)) return null
+          const r = toScreen(view, shown(item).frame), side = sideOf(board, item.id)
+          const folded = board.collapsed?.includes(item.id)
+          const count = descendants(board, new Set([item.id])).size
+          return (
+            <button key={item.id} className="fold no-drag" data-fold title={folded ? tr('Show this branch') : tr('Fold this branch')}
+              style={{ left: side > 0 ? rx(r) + rw(r) + 6 * view.scale + 10 : rx(r) - 6 * view.scale - 10, top: ry(r) + rh(r) / 2, background: branchColor(board, item.id) ?? 'var(--text3)' }}
+              onPointerDown={e => e.stopPropagation()} onClick={() => { glide(); mutate(m => { toggleCollapsed(m, item.id); layoutMindMap(m) }) }}>
+              {folded ? count : '−'}
+            </button>
+          )
+        })}
+        {handleFor && (() => {
+          const r = toScreen(view, handleFor.frame)
+          const side = parentOf(board, handleFor.id) === undefined ? 1 : sideOf(board, handleFor.id)
+          const offset = hasChildren(board, handleFor.id) && parentOf(board, handleFor.id) !== undefined ? 34 : 18
+          return (
+            <button className="branch-handle no-drag" data-branch title={tr('Click to add a branch, or drag onto an idea to hang it here')}
+              style={{ left: side > 0 ? rx(r) + rw(r) + 6 * view.scale + offset : rx(r) - 6 * view.scale - offset, top: ry(r) + rh(r) / 2 }}
+              onPointerDown={e => {
+                e.stopPropagation(); e.preventDefault()
+                finishEditing()
+                try { root.current!.setPointerCapture(e.pointerId) } catch { /* not an active pointer */ }
+                gesture.current = { kind: 'branch', from: handleFor.id, start: local(e), moved: false }
+              }}><Icon name="plus" size={10} /></button>
+          )
+        })()}
         {marquee && <div className="marquee" style={{ left: rx(marquee), top: ry(marquee), width: rw(marquee), height: rh(marquee) }} />}
         <LiveStroke stroke={live} view={view} size={size} />
       </div>
 
-      {!items.length && !drawing && (
+      {!items.length && !drawing && mind && (
+        <div className="empty-hint">{tr('Double-click to add an idea')}<small>{tr('Tab adds a branch, Enter a sibling. Drag ideas onto each other to rearrange.')}</small></div>
+      )}
+      {!items.length && !drawing && !mind && (
         <div className="empty-hint">{typography ? tr('Add fonts to compare them') : tr('Drop images or videos anywhere')}
           <small>{typography ? tr('Use a folder, font files, or the fonts installed on this PC.') : tr('Double-click to write. Scroll to pan, pinch to zoom.')}</small></div>
       )}
       {dropping && <div className="drop-ring" />}
 
       {!drawing && typography && <TypographyBar project={project} section={section} board={board} mutate={mutate} fit={() => setFitWhenReady(true)} />}
+      {!drawing && mind && (
+        <FloatingBar className="top">
+          <IconButton name="branch" title={tr('Add a branch (Tab)')} onClick={() => addFromBar(false)} />
+          <IconButton name="sibling" title={tr('Add a sibling (Enter)')} onClick={() => addFromBar(true)} />
+          <BarSep />
+          <button className={`spacing ${spacing ? 'sel' : ''}`} aria-pressed={spacing} title={tr('New ideas find a free spot and ideas never sit on top of each other. Drop an idea on another to hang it there.')}
+            onClick={() => { glide(); mutate(m => { if (spacing) m.autoLayout = false; else { delete m.autoLayout; layoutMindMap(m) } }) }}>
+            <Icon name="spacing" size={13} /> {spacing ? tr('Auto spacing on') : tr('Auto spacing off')}
+          </button>
+          <IconButton name="wand" title={tr('Tidy every branch')} onClick={() => { glide(); mutate(m => layoutMindMap(m, true)) }} />
+          <IconButton name="dashedRect" title={tr('Frame the selection as a group (Ctrl+G)')} disabled={!sel.size} onClick={() => frameSelection(sel)} />
+          <IconButton name={folds ? 'expand' : 'shrink'} title={folds ? tr('Unfold every branch') : tr('Fold every branch')}
+            onClick={() => { glide(); mutate(m => { setAllCollapsed(m, !folds); layoutMindMap(m) }) }} />
+        </FloatingBar>
+      )}
       {!drawing && first && (
-        <FloatingBar className={`top ${typography ? 'second' : ''}`}>
+        <FloatingBar className={`top ${typography || mind ? 'second' : ''}`}>
           <span>{'text' in first.content ? tr('Text colour') : tr('Colour')}</span>
           <ColorRow selected={currentColour} onPick={hex => mutate(m => recolor(m, sel, hex), `colour-${[...sel].join()}`)} />
           {colourable.some(i => i.color) && <button onClick={() => mutate(m => { for (const i of m.items) if (sel.has(i.id)) delete i.color })}>{tr('Default')}</button>}
@@ -556,7 +900,7 @@ export function MoodboardView({ project, section, board }: { project: Project; s
           <IconButton name="tidy" title={tr('Tidy up (selection, or everything)')} disabled={tidied.length < 2} onClick={() => mutate(m => autoArrange(m, new Set(tidied)))} />
           {selected.length > 1 && <MenuButton className="icon-btn" title={tr('Align, distribute and group')} items={() => arrangeItems(sel)}><Icon name="align" size={16} /></MenuButton>}
           <MenuButton className="icon-btn" title={tr('Export')} items={[
-            { label: tr('Moodboard Image (PNG)…'), onClick: () => void exportSection() }, { label: tr('Pitch Deck…'), onClick: () => setUI({ deck: true }) },
+            { label: tr('Moodboard Image (PNG)…'), onClick: () => void exportSection(undefined, section.id) }, { label: tr('Pitch Deck…'), onClick: () => setUI({ deck: true }) },
           ]}><Icon name="share" size={16} /></MenuButton>
           <BarSep />
           <IconButton name="minus" title={tr('Zoom out')} onClick={() => zoomTo(view.scale / 1.25)} />
@@ -631,7 +975,13 @@ function LiveStroke({ stroke, view, size }: { stroke?: Stroke; view: Viewport; s
   return <canvas ref={ref} width={Math.round(size[0] * dpr)} height={Math.round(size[1] * dpr)} style={{ width: size[0], height: size[1] }} />
 }
 
-function Content({ item, scale, editing, onText, onDone }: { item: CanvasItem; scale: number; editing: boolean; onText: (t: string) => void; onDone: () => void }) {
+function Content({ item, scale, editing, onText, onDone, node, onTab }: {
+  item: CanvasItem; scale: number; editing: boolean; onText: (t: string) => void; onDone: () => void; node?: boolean; onTab?: () => void
+}) {
+  // Ends editing once, whether by a key or by focus moving away.
+  const ended = useRef(false)
+  useEffect(() => { if (editing) ended.current = false }, [editing])
+  const finish = () => { if (ended.current) return; ended.current = true; onDone() }
   const [w, h] = item.frame[1]
   const c = item.content
   if ('image' in c) {
@@ -652,8 +1002,13 @@ function Content({ item, scale, editing, onText, onDone }: { item: CanvasItem; s
   const text = c.text._0
   const style: React.CSSProperties = { fontSize: textSizeOf(item), color: item.color ?? 'var(--text)' }
   return editing
-    ? <textarea className="text-edit" autoFocus style={style} value={text} placeholder={tr('Write something')}
-        onFocus={e => e.target.setSelectionRange(text.length, text.length)} onChange={e => onText(e.target.value)} onBlur={onDone} onKeyDown={e => { if (e.key === 'Escape') e.currentTarget.blur() }} />
+    ? <textarea className="text-edit" autoFocus style={style} value={text} placeholder={node ? tr('Idea') : tr('Write something')}
+        onFocus={e => e.target.setSelectionRange(text.length, text.length)} onChange={e => onText(e.target.value)} onBlur={finish}
+        onKeyDown={e => {
+          // An idea is one line: Return ends it, Tab starts a branch from it.
+          if (e.key === 'Escape' || (node && e.key === 'Enter' && !e.shiftKey)) { e.preventDefault(); finish(); e.currentTarget.blur() }
+          else if (e.key === 'Tab' && onTab) { e.preventDefault(); onTab() }
+        }} />
     : <div className="text-item" style={style}>{text}</div>
 }
 

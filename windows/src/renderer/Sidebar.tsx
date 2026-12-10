@@ -10,8 +10,11 @@ import { LogoMark } from './LogoMark'
 import { setSettings, useSettings } from './settings'
 import { backUp } from './files'
 import { useAvailableUpdate } from './updates'
+import { WindowFloatControl } from './WindowFloat'
+import { newNote, noteLinkMenu } from './Notes'
+import { openInNewArea, reveal, showNotes, toggleNotes } from './areas'
 
-export const sectionKinds: SectionKind[] = ['moodboard', 'storyboard', 'palette', 'typography']
+export const sectionKinds: SectionKind[] = ['moodboard', 'mindmap', 'storyboard', 'palette', 'typography']
 
 /** A blank project, or one from a built-in or saved template. Returns its identifier. */
 export function createProject(from?: TemplateSection[] | UserTemplate, name = 'Untitled Project'): string {
@@ -44,6 +47,7 @@ export function Sidebar() {
         {/* Windows has no menu bar at the top of the screen, so the mark opens the menus. */}
         <button className="logo-wrap no-drag" title={tr('Menu (File, Edit, View)')} aria-label={tr('Menu')} onClick={() => void window.studio.popupMenu()}><LogoMark size={26} /></button>
         <div className="spacer" />
+        <WindowFloatControl sliderWidth={90} />
         <IconButton name="sidebar" title={tr('Hide the sidebar (Ctrl+Alt+S)')} onClick={() => setSettings({ sidebarHidden: true })} />
       </div>
       <button className="search-row no-drag" onClick={() => setUI({ search: true })} title={tr('Find in all projects')}>
@@ -85,8 +89,20 @@ export function Sidebar() {
                 {project.sections.map(section => (
                   <SectionRow key={section.id} project={project} section={section} renaming={renaming === section.id} setRenaming={setRenaming} menu={menu} />
                 ))}
+                <div className={`section-row notes-row`} title={tr('Notes')} onClick={() => { endTextEditing(); showNotes() }}
+                  onContextMenu={e => menu.open(e, [
+                    { label: tr('New Note'), onClick: () => newNote() },
+                    { label: tr('Show or Hide Notes'), onClick: toggleNotes },
+                  ])}>
+                  <Icon name="note" size={12} />
+                  <span className="ellipsis">{tr('Notes')}</span>
+                  {!!project.notes?.length && <span className="count">{project.notes.length}</span>}
+                </div>
                 <MenuButton className="add-section" title={tr('Add a section to this project')}
-                  items={sectionKinds.map(k => ({ label: tr(kindTitle[k]), icon: sectionIcon[k], onClick: () => { let id = ''; edit(l => { id = addSection(l.projects.find(p => p.id === project.id)!, k, tr(kindTitle[k])) }); setRenaming(id) } }))}>
+                  items={[
+                    ...sectionKinds.map(k => ({ label: tr(kindTitle[k]), icon: sectionIcon[k], onClick: () => { let id = ''; edit(l => { id = addSection(l.projects.find(p => p.id === project.id)!, k, tr(kindTitle[k])) }); reveal(id); setRenaming(id) } })),
+                    divider, { label: tr('Note'), icon: 'note', onClick: () => newNote() },
+                  ]}>
                   <Icon name="plus" size={10} /> {tr('Section')}
                 </MenuButton>
               </>}
@@ -128,12 +144,14 @@ function SectionRow({ project, section, renaming, setRenaming, menu }: {
   const mutate = (fn: (p: Project) => void) => edit(l => { const p = l.projects.find(x => x.id === project.id); if (p) fn(p) })
   return (
     <div className={`section-row ${selected ? 'selected sel' : ''}`} draggable={!renaming}
-      onClick={() => { endTextEditing(); endCoalescing(); navigate(l => { const p = l.projects.find(x => x.id === project.id); if (p) selectSection(p, section.id) }) }}
+      onClick={() => { endTextEditing(); endCoalescing(); navigate(l => { const p = l.projects.find(x => x.id === project.id); if (p) selectSection(p, section.id) }); reveal(section.id) }}
       onDoubleClick={() => setRenaming(section.id)}
       onDragStart={e => { e.stopPropagation(); e.dataTransfer.setData('text/plain', `section:${section.id}`) }}
       onDragOver={e => e.preventDefault()}
       onDrop={e => { const t = e.dataTransfer.getData('text/plain'); if (t.startsWith('section:')) { e.preventDefault(); mutate(p => moveSection(p, t.slice(8), p.sections.findIndex(s => s.id === section.id))) } }}
       onContextMenu={e => menu.open(e, [
+        { label: tr('Open in a New Area'), onClick: () => openInNewArea(section.id) },
+        noteLinkMenu(project.id, { kind: 'section', section: section.id }), divider,
         { label: tr('Rename'), onClick: () => setRenaming(section.id) },
         { label: tr('Delete Section'), danger: true, disabled: project.sections.length < 2, onClick: () => mutate(p => deleteSection(p, section.id)) },
       ])}>
