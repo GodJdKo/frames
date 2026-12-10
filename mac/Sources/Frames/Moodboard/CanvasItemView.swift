@@ -90,6 +90,8 @@ struct CanvasItemView: View {
         case .image(let asset):
             MediaView(asset: asset, size: screenSize, fill: true, crop: item.crop)
                 .contentShape(Rectangle())
+                // Mind map pictures sit in a rounded frame that draws its own edge.
+                .windowShadow(scale: scale, isShown: node == nil)
         case .drawing(let sketch):
             Canvas { context, size in
                 context.withCGContext { cg in

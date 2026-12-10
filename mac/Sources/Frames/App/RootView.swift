@@ -57,13 +57,13 @@ struct RootView: View {
             if let notice = store.notice {
                 Text(notice).font(.system(size: 12))
                     .padding(.horizontal, 14).frame(height: 32)
-                    .background(.regularMaterial, in: Capsule())
+                    .glassSurface(in: Capsule())
                     .padding(.top, 8)
                     .transition(.opacity)
             } else if let activity = store.activity {
                 HStack(spacing: 8) { ProgressView().controlSize(.small); Text(activity).font(.system(size: 12)) }
                     .padding(.horizontal, 14).frame(height: 32)
-                    .background(.regularMaterial, in: Capsule())
+                    .glassSurface(in: Capsule())
                     .padding(.top, 8)
             }
         }
