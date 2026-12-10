@@ -34,8 +34,14 @@ jobs:
       - name: Android SDK platform
         run: |
           echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" > /dev/null
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdk" --licenses > /dev/null || true
+          # The platform the project compiles against, whatever the SDK names it (android-37, android-37.0…).
+          want=$(sed -n 's/.*compileSdkVersion = \([0-9]*\).*/\1/p' native/variables.gradle)
+          pkg=$("$sdk" --list 2>/dev/null | grep -oE "platforms;android-${want}(\.[0-9]+)?\b" | sort -u | tail -1)
+          echo "Installing ${pkg:-nothing found for $want}"
+          ls "$ANDROID_HOME/platforms"
+          if [ -n "$pkg" ]; then "$sdk" "$pkg" > /dev/null; fi
       - name: Build the APK
         working-directory: android/native
         run: ./gradlew assembleDebug --no-daemon --stacktrace
