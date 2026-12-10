@@ -3,6 +3,8 @@
   --font: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
   --mono: 'Cascadia Mono', Consolas, ui-monospace, monospace;
   --radius-card: 14px;
+  /* Selected and active controls: filled with the accent, black or white text, no outline, in both themes. */
+  --sel-bg: var(--accent); --sel-ink: var(--accent-ink); --sel-ring: transparent;
   font-family: var(--font); font-size: 13px;
 }
 /* Colours follow the Mac app's Theme: canvas 0.105 / 0.985 white, hairlines 10% ink. */
@@ -10,9 +12,7 @@
   --canvas: #fbfbfb; --card: #ffffff; --raised: #ffffff; --bar: rgba(255,255,255,.86); --text: #1d1d1d; --ink: #000; --paper: #fff;
   --text2: rgba(0,0,0,.52); --text3: rgba(0,0,0,.30); --hair: rgba(0,0,0,.10); --soft: rgba(0,0,0,.05); --softer: rgba(0,0,0,.08);
   --menu: rgba(246,246,246,.97); --shadow: 0 10px 30px rgba(0,0,0,.18); --dot: rgba(0,0,0,.16); --placeholder: rgba(0,0,0,.05);
-  --accent-ink: #000;
-  /* Selected and active controls: filled with the accent, black or white text, no outline, in both themes. */
-  --sel-bg: var(--accent); --sel-ink: var(--accent-ink); --sel-ring: transparent; color-scheme: light;
+  --accent-ink: #000; color-scheme: light;
 }
 [data-scheme='dark'] {
   --canvas: #1b1b1b; --card: #1e1e1e; --raised: #282725; --bar: rgba(40,40,40,.86); --text: #dedede; --ink: #fff; --paper: #000;
@@ -20,6 +20,8 @@
   --menu: rgba(45,45,45,.96); --shadow: 0 10px 34px rgba(0,0,0,.55); --dot: rgba(255,255,255,.16); --placeholder: rgba(255,255,255,.05);
   color-scheme: dark;
 }
+/* The Black theme: dark, with the canvas and panels pure black, as on the Mac. */
+[data-scheme='dark'][data-black] { --canvas: #000; --card: #000; --bar: rgba(16,16,16,.88); --placeholder: rgba(255,255,255,.06); }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
 body { background: var(--canvas); color: var(--text); overflow: hidden; user-select: none; -webkit-font-smoothing: antialiased; }

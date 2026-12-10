@@ -9,7 +9,7 @@ export interface FramesApi {
   /** Android only: where a stored file can be loaded from. */
   assetUrl?(kind: 'asset' | 'background', fileName: string): string
   popupMenu(): Promise<void>
-  setTheme(theme: 'system' | 'light' | 'dark'): Promise<void>
+  setTheme(theme: 'system' | 'light' | 'dark' | 'black'): Promise<void>
   systemAccent(): Promise<string>
   loadLibrary(): Promise<{ library: Library | null; warning?: string; tree?: Tree }>
   saveLibrary(lib: Library, ops?: Op[]): Promise<void>

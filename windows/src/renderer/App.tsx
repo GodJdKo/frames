@@ -94,14 +94,16 @@ export function App() {
     return () => removeEventListener('focus', read)
   }, [])
   useEffect(() => { void window.studio.setTheme(settings.theme) }, [settings.theme])
-  const scheme = settings.theme === 'system' ? (system ? 'dark' : 'light') : settings.theme
+  const scheme = settings.theme === 'system' ? (system ? 'dark' : 'light') : settings.theme === 'black' ? 'dark' : settings.theme
+  const black = settings.theme === 'black'
   useEffect(() => {
     document.documentElement.dataset.scheme = scheme
+    if (black) document.documentElement.dataset.black = ''; else delete document.documentElement.dataset.black
     const accent = /^#[0-9a-f]{6}$/i.test(settings.accent) ? settings.accent : systemAccent
     document.documentElement.style.setProperty('--accent', accent)
     document.documentElement.style.setProperty('--accent-ink', inkOn(accent))
     void window.studio.setTitleBarColors(scheme === 'dark' ? '#ffffff' : '#000000')
-  }, [scheme, settings.accent, systemAccent])
+  }, [scheme, black, settings.accent, systemAccent])
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {

@@ -507,7 +507,7 @@ ipcMain.handle('window:opacity', (_e, value: number) => mainWindow?.setOpacity(M
 ipcMain.handle('app:version', () => app.getVersion())
 ipcMain.handle('update:check', () => checkForUpdates(mainWindow, true))
 ipcMain.handle('menu:popup', () => { if (mainWindow) Menu.getApplicationMenu()?.popup({ window: mainWindow }) })
-ipcMain.handle('theme:set', (_e, theme: string) => { if (theme === 'system' || theme === 'light' || theme === 'dark') nativeTheme.themeSource = theme })
+ipcMain.handle('theme:set', (_e, theme: string) => { if (theme === 'system' || theme === 'light' || theme === 'dark') nativeTheme.themeSource = theme; else if (theme === 'black') nativeTheme.themeSource = 'dark' })
 ipcMain.handle('system:accent', () => {
   // Linux and older systems may have no accent colour to give.
   try { const hex = systemPreferences.getAccentColor().slice(0, 6).toUpperCase(); return /^[0-9A-F]{6}$/.test(hex) ? '#' + hex : '#0A84FF' } catch { return '#0A84FF' }

@@ -102,7 +102,7 @@ function SettingsSheet() {
       <div className="settings-head">{tr('Frames Settings')}<IconButton name="x" size={12} title={tr('Close')} onClick={close} /></div>
       <div className="group">
         <div className="setting"><span>{tr('Theme')}</span>
-          <div className="seg">{(['system', 'light', 'dark'] as const).map(t => <button key={t} className={s.theme === t ? 'on' : ''} aria-pressed={s.theme === t} onClick={() => setSettings({ theme: t })}>{tr(t === 'system' ? 'System' : t === 'light' ? 'Light' : 'Dark')}</button>)}</div>
+          <div className="seg">{(['system', 'light', 'dark', 'black'] as const).map(t => <button key={t} className={s.theme === t ? 'on' : ''} aria-pressed={s.theme === t} onClick={() => setSettings({ theme: t })}>{tr(t === 'system' ? 'System' : t === 'light' ? 'Light' : t === 'dark' ? 'Dark' : 'Black')}</button>)}</div>
         </div>
         <div className="setting"><span>{tr('Accent')}</span>
           <div className="row" style={{ gap: 4 }}>
