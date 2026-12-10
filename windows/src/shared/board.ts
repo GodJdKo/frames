@@ -106,9 +106,10 @@ export function zoomed(v: Viewport, scale: number, anchor: Point): Viewport {
   const p = toCanvas(v, anchor)
   return { offset: [anchor[0] - p[0] * s, anchor[1] - p[1] * s], scale: s }
 }
-export function fitting(content: Rect, size: Size, padding = 60): Viewport {
+/** The view that shows `content` whole, never zoomed in past `most`. */
+export function fitting(content: Rect, size: Size, padding = 60, most = 1): Viewport {
   if (rw(content) <= 0 || rh(content) <= 0) return { offset: [0, 0], scale: 1 }
-  const s = Math.max(Math.min((size[0] - padding * 2) / rw(content), (size[1] - padding * 2) / rh(content), 1), scaleRange[0])
+  const s = Math.max(Math.min((size[0] - padding * 2) / rw(content), (size[1] - padding * 2) / rh(content), most, scaleRange[1]), scaleRange[0])
   return { offset: [size[0] / 2 - midX(content) * s, size[1] / 2 - midY(content) * s], scale: s }
 }
 

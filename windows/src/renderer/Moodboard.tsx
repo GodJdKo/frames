@@ -159,6 +159,12 @@ export function MoodboardView({ project, section, board }: { project: Project; s
     const s = sizeNow()
     commitView(all.length ? fitting(unionRects(all.map(itemBounds)), s) : { offset: [s[0] / 2, s[1] / 2], scale: 1 })
   }
+  /** Shift+2: the selection fills the view, zoomed in up to 4×. */
+  const fitSelection = () => {
+    const { items: all, sel: s } = latest.current
+    const chosen = all.filter(i => s.has(i.id))
+    if (chosen.length) commitView(fitting(unionRects(chosen.map(itemBounds)), sizeNow(), 60, 4))
+  }
   const zoomTo = (scale: number) => { const s = sizeNow(); commitView(zoomed(latest.current.view, scale, [s[0] / 2, s[1] / 2])) }
 
   // Scroll to pan; pinch, or Ctrl and scroll, to zoom.
@@ -487,6 +493,8 @@ export function MoodboardView({ project, section, board }: { project: Project; s
       else if (mod && (k === '=' || k === '+')) zoomTo(v.scale * 1.25)
       else if (mod && k === '-') zoomTo(v.scale / 1.25)
       else if (mod && k === '0') zoomTo(1)
+      else if (!mod && e.shiftKey && e.code === 'Digit1') fit()
+      else if (!mod && e.shiftKey && e.code === 'Digit2') fitSelection()
       else if (!mod && k === ']' && s.size) mutate(m => bringToFront(m, s))
       else if (!mod && k === '[' && s.size) mutate(m => sendToBack(m, s))
       else if (!mod && !e.altKey && ['+', '=', '-', '_'].includes(k) && s.size) moveLayer(s, k === '+' || k === '=', e.repeat)
