@@ -61,5 +61,13 @@ Checked in the running app under Linux (Xvfb, hidden window) with the test harne
 - [x] Black theme in Settings (dark on pure black); the dark theme now fills selected rows with the accent too, it showed none
 - [x] Browse tabs: + opens a site in a new tab, the site menu changes the current one, x or middle-click or right-click closes (checked under Linux; websites themselves blocked in the test machine)
 
+## Windows only for now (December 2026)
+Checked in the running app under Linux with the test harness.
+- [x] Ctrl+C, Ctrl+X, Ctrl+V copy board elements between any boards (frames become pictures and back, as with Copy To)
+- [x] Right-click a picture: Copy Image, Save a Copy…, Open Source Page (written for the Mac too, not built yet)
+- [x] Keyboard Shortcuts sheet: Help menu (Ctrl+/) and Settings
+- [x] Shift+1 shows the whole moodboard, Shift+2 zooms to the selection
+- [x] Right-click an empty spot on a moodboard: add pictures or text there, Select All, Show Everything, Actual Size
+
 ## Not possible on Windows
 - AirDrop (Back Up makes the same file to send another way)
