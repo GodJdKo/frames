@@ -672,3 +672,4 @@ Save as Markdown…|Enregistrer en Markdown…|Guardar como Markdown…|Als Mark
 Saved|Enregistré|Guardado|Gesichert|Salvato
 Copy All Colours|Copier toutes les couleurs|Copiar todos los colores|Alle Farben kopieren|Copia tutti i colori
 Copy as CSS|Copier en CSS|Copiar como CSS|Als CSS kopieren|Copia come CSS
+Open in Your Browser|Ouvrir dans votre navigateur|Abrir en tu navegador|In deinem Browser öffnen|Apri nel tuo browser

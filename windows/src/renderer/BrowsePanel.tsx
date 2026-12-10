@@ -370,6 +370,7 @@ function SiteView({ site, project, resizing }: { site: { id: string; name: strin
           onKeyDown={e => { if (e.key === 'Enter') { go(address); e.currentTarget.blur() } }} />
         {starrable && <IconButton name={starred ? 'starFill' : 'star'} size={13} title={starred ? tr('Remove from favourites') : tr('Add to favourites')}
           onClick={() => toggleFavourite(nav.url, nav.title ? nav.title.slice(0, 24) : host)} />}
+        {/^https?:\/\//.test(nav.url) && <IconButton name="external" size={13} title={tr('Open in Your Browser')} onClick={() => void window.studio.openExternal(nav.url)} />}
         {nav.loading && <span className="spinner" />}
       </div>
       <div className="webwrap">
