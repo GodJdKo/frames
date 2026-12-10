@@ -287,6 +287,8 @@ public struct Viewport: Codable, Equatable, Sendable {
 
 public enum MoodboardPurpose: String, Codable, Sendable {
     case typography
+    /// Ideas joined by branches, laid out around a central one.
+    case mindmap
 }
 
 public struct Moodboard: Codable, Equatable, Sendable {
@@ -296,6 +298,14 @@ public struct Moodboard: Codable, Equatable, Sendable {
     public var purpose: MoodboardPurpose?
     /// When on, typography specimens are kept in full-width lines.
     public var lineMode: Bool?
+    /// Mind map branches between items.
+    public var links: [MindLink]?
+    /// Groups drawn as a named, coloured frame around their items.
+    public var groupStyles: [GroupStyle]?
+    /// Mind map items whose branches are folded away.
+    public var collapsed: [UUID]?
+    /// Mind map only: nil or true keeps branches spaced automatically.
+    public var autoLayout: Bool?
 
     public init() {}
 
@@ -309,6 +319,7 @@ public struct Moodboard: Codable, Equatable, Sendable {
 
     public mutating func remove(_ ids: Set<UUID>) {
         items.removeAll { ids.contains($0.id) }
+        pruneMindMap()
     }
 
     public mutating func update(_ id: UUID, _ change: (inout CanvasItem) -> Void) {
@@ -327,7 +338,7 @@ public enum SectionContent: Codable, Equatable, Sendable {
 }
 
 public enum SectionKind: String, Codable, CaseIterable, Sendable {
-    case moodboard, storyboard, palette, typography
+    case moodboard, storyboard, palette, typography, mindmap
 
     public var title: String {
         switch self {
@@ -335,6 +346,7 @@ public enum SectionKind: String, Codable, CaseIterable, Sendable {
         case .storyboard: "Storyboard"
         case .palette: "Colour Palette"
         case .typography: "Typography"
+        case .mindmap: "Mind Map"
         }
     }
 
@@ -344,6 +356,7 @@ public enum SectionKind: String, Codable, CaseIterable, Sendable {
         case .storyboard: "film"
         case .palette: "swatchpalette"
         case .typography: "textformat"
+        case .mindmap: "point.3.connected.trianglepath.dotted"
         }
     }
 
@@ -354,6 +367,7 @@ public enum SectionKind: String, Codable, CaseIterable, Sendable {
         case .palette: .palette(ColourPalette.starter)
         case .typography:
             { var board = Moodboard(); board.purpose = .typography; return .moodboard(board) }()
+        case .mindmap: .moodboard(Moodboard.newMindMap())
         }
     }
 }
@@ -378,7 +392,12 @@ public struct BoardSection: Codable, Identifiable, Equatable, Sendable {
         switch content {
         case .storyboard: .storyboard
         case .palette: .palette
-        case .moodboard(let board): board.purpose == .typography ? .typography : .moodboard
+        case .moodboard(let board):
+            switch board.purpose {
+            case .typography: .typography
+            case .mindmap: .mindmap
+            case nil: .moodboard
+            }
         }
     }
 
@@ -428,7 +447,7 @@ public struct Project: Codable, Identifiable, Equatable, Sendable {
                 for j in board.frames.indices { board.frames[j].id = UUID() }
                 sections[i].content = .storyboard(board)
             case .moodboard(var board):
-                for j in board.items.indices { board.items[j].id = UUID() }
+                board.renewItemIdentifiers()
                 sections[i].content = .moodboard(board)
             case .palette(var palette):
                 palette.renewIdentifiers()

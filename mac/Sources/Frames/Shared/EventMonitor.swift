@@ -6,6 +6,8 @@ enum WorkspaceKey {
     case delete, escape, paste, selectAll, duplicate, space, group, ungroup
     case zoomIn, zoomOut, actualSize, fit
     case front, back
+    /// Tab and Return, used by mind maps to add branches.
+    case tab, enter
     case arrow(dx: CGFloat, dy: CGFloat)
 }
 
@@ -102,6 +104,8 @@ struct WorkspaceEvents: NSViewRepresentable {
             case 51, 117: return .delete
             case 53: return .escape
             case 49: return .space
+            case 48 where !command: return event.modifierFlags.contains(.shift) ? nil : .tab
+            case 36, 76: return command ? nil : .enter
             case 123: return .arrow(dx: -step, dy: 0)
             case 124: return .arrow(dx: step, dy: 0)
             case 125: return .arrow(dx: 0, dy: step)
