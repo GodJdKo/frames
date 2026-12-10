@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import UniformTypeIdentifiers
 import FramesCore
 
 /// Lets buttons outside the editor act on it: marks, blocks, the link menu.
@@ -167,6 +168,7 @@ struct NotesView: View {
         .contextMenu {
             Button(note.pinned == true ? "Unpin" : "Pin to Top") { togglePin(note.id) }
             Button("Copy as Markdown") { copy(note.text) }
+            Button("Save as Markdown…") { saveMarkdown(note) }
             Divider()
             Button("Delete Note", role: .destructive) { delete(note.id) }
         }
@@ -248,6 +250,7 @@ struct NotesView: View {
             }
             Menu {
                 Button("Copy as Markdown") { copy(note.text) }
+                Button("Save as Markdown…") { saveMarkdown(note) }
                 Divider()
                 Button("Delete Note", role: .destructive) { delete(note.id) }
             } label: { Image(systemName: "ellipsis").frame(width: 22, height: 22) }
@@ -357,6 +360,20 @@ struct NotesView: View {
         let next = project.sortedNotes.first { $0.id != id }?.id
         store.editNotes(in: project.id) { $0.deleteNote(id) }
         if selectedID == id { selectedID = next }
+    }
+
+    /// Writes a note to a .md file, named after its first line. Pictures in it stay as Frames links.
+    private func saveMarkdown(_ note: Note) {
+        let title = note.title.components(separatedBy: CharacterSet(charactersIn: "/\\:*?\"<>|\n\r\t")).joined(separator: " ")
+            .trimmingCharacters(in: .whitespaces)
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "\(title.isEmpty ? String(localized: "New Note") : String(title.prefix(80))).md"
+        if let type = UTType(filenameExtension: "md") { panel.allowedContentTypes = [type] }
+        guard panel.runModal() == .OK, let target = panel.url else { return }
+        do {
+            try Data(note.text.utf8).write(to: target, options: .atomic)
+            store.announce(String(localized: "Saved"))
+        } catch { store.warning = error.localizedDescription }
     }
 
     private func copy(_ text: String) {

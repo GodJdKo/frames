@@ -14,6 +14,7 @@ public final class LibraryStore {
     public var showsRecovery = false
     public var showsDeckExport = false
     public var showsTemplates = false
+    public var showsShortcuts = false
     /// A note to show in the notes view, asked for by a link or a board.
     public var openNote: UUID?
     /// What is selected on the board being looked at, so a note can link to it.

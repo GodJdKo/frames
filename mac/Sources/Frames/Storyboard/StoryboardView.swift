@@ -10,6 +10,8 @@ struct StoryboardView: View {
     let board: Storyboard
 
     @State private var selection: UUID?
+    /// Frames picked along with `selection` by Command- or Shift-clicking.
+    @State private var extra: Set<UUID> = []
     @State private var reorder: Reorder?
     @State private var drop: DropTarget?
     @State private var sheet: BoardSheet?
@@ -75,8 +77,8 @@ struct StoryboardView: View {
                                                  target: $drop, perform: receive))
                 .background(OverlayScrollers())
             }
-            .onChange(of: selection) { _, id in
-                store.boardSelection = BoardSelection(project: projectID, section: sectionID, ids: id.map { [$0] } ?? [])
+            .onChange(of: chosen) { _, ids in
+                store.boardSelection = BoardSelection(project: projectID, section: sectionID, ids: Array(ids))
             }
             .task(id: store.reveal) {
                 guard revealed != nil else { return }
@@ -107,10 +109,14 @@ struct StoryboardView: View {
         }
         return FrameCell(
             frame: frame, number: slot + 1, grid: grid, showsNote: board.showsNotes,
-            isSelected: selection == frame.id,
+            isSelected: selection == frame.id || extra.contains(frame.id),
             isReplaceTarget: drop == .replace(index),
             note: noteBinding(frame),
-            onSelect: { select(frame.id) },
+            onSelect: {
+                let flags = NSApp.currentEvent?.modifierFlags ?? []
+                if flags.contains(.command) || flags.contains(.shift) { pickMore(frame.id, range: flags.contains(.shift)) }
+                else { select(frame.id) }
+            },
             onReplace: { replace(frame.id) },
             onToggleFit: {
                 edit { b in
@@ -147,6 +153,16 @@ struct StoryboardView: View {
     private var address: SectionAddress { SectionAddress(project: projectID, section: sectionID) }
 
     @ViewBuilder private func extraMenu(_ frame: StoryboardFrame) -> some View {
+        let many = chosen
+        if many.count > 1 && many.contains(frame.id) {
+            // Several picked frames: what can be done to them together.
+            Button("Duplicate") { duplicate(many) }
+            SendMenu(store: store, from: address, ids: many)
+            Button(String(localized: "Remove \(String(many.count)) Frames"), role: .destructive) { removeAll(many) }
+            Divider()
+        } else {
+            Button("Duplicate") { duplicate([frame.id]) }
+        }
         Button("Sketch & Annotate…") { sheet = .sketch(frame: frame.id) }
         Button("Shot Details…") { sheet = .shot(frame: frame.id) }
         if frame.scene == nil {
@@ -386,10 +402,65 @@ struct StoryboardView: View {
         endTextEditing()
         store.endCoalescing()
         selection = id
+        extra = []
+    }
+
+    /// Every picked frame.
+    private var chosen: Set<UUID> {
+        var ids = extra
+        if let selection { ids.insert(selection) }
+        return ids
+    }
+
+    /// Command-click adds a frame to the selection or takes it out; Shift-click picks every frame from the last one.
+    private func pickMore(_ id: UUID, range: Bool) {
+        endTextEditing()
+        store.endCoalescing()
+        let ids = board.frames.map(\.id)
+        if range, let selection, let a = ids.firstIndex(of: selection), let b = ids.firstIndex(of: id) {
+            extra = Set(ids[min(a, b)...max(a, b)]).subtracting([id])
+            self.selection = id
+            return
+        }
+        var all = chosen
+        if all.contains(id) { all.remove(id) } else { all.insert(id) }
+        let rest = ids.filter { all.contains($0) && $0 != id }
+        let primary = all.contains(id) ? id : rest.last
+        selection = primary
+        extra = Set(rest).subtracting(primary.map { [$0] } ?? [])
+    }
+
+    private func removeAll(_ ids: Set<UUID>) {
+        withAnimation(.snappy) { edit { $0.remove(ids) } }
+        selection = nil
+        extra = []
+    }
+
+    /// Copies of the frames, placed right after the last of them, without scene headings; the copies are picked.
+    private func duplicate(_ ids: Set<UUID>) {
+        var added: [UUID] = []
+        withAnimation(.snappy) {
+            edit { b in
+                let picked = b.frames.enumerated().filter { ids.contains($0.element.id) }
+                guard let last = picked.last?.offset else { return }
+                let copies = picked.map { entry -> StoryboardFrame in
+                    var copy = entry.element
+                    copy.id = UUID()
+                    copy.scene = nil
+                    return copy
+                }
+                b.frames.insert(contentsOf: copies, at: last + 1)
+                added = copies.map(\.id)
+            }
+        }
+        guard let newest = added.last else { return }
+        selection = newest
+        extra = Set(added.dropLast())
     }
 
     private func remove(_ id: UUID) {
         withAnimation(.snappy) { edit { $0.remove([id]) } }
+        extra.remove(id)
         if selection == id { selection = nil }
     }
 
@@ -426,22 +497,38 @@ struct StoryboardView: View {
     private func handle(_ key: WorkspaceKey) -> Bool {
         switch key {
         case .delete:
-            guard let selection else { return false }
-            remove(selection)
+            guard selection != nil else { return false }
+            removeAll(chosen)
         case .escape:
             guard selection != nil else { return false }
-            selection = nil
+            select(nil)
+        case .duplicate:
+            guard selection != nil else { return false }
+            duplicate(chosen)
+        case .copy, .cut:
+            guard selection != nil, ElementClipboard.copy(chosen, from: address, store: store) else { return false }
+            if case .cut = key { removeAll(chosen) }
         case .space:
             guard !board.frames.isEmpty else { return false }
             present(from: selection)
         case .paste:
+            let after = board.frames.firstIndex { $0.id == selection }.map { $0 + 1 }
+            // Frames or pictures copied from a board go in after the selected frame, or at the end.
+            if let copied = ElementClipboard.copied {
+                var added: [UUID] = []
+                withAnimation(.snappy) {
+                    added = ElementClipboard.paste(copied, into: address, at: .index(after ?? board.frames.count), store: store)
+                }
+                if let first = added.first { select(first) }
+                else { store.warning = String(localized: "Text and colour chips can only go on moodboards, so they stayed here.") }
+                return true
+            }
             let sources = MediaImport.fromPasteboard()
             guard !sources.isEmpty else { return false }
-            let after = board.frames.firstIndex { $0.id == selection }.map { $0 + 1 }
             insert(sources, at: after)
         case .arrow(let dx, let dy):
             guard let i = board.frames.firstIndex(where: { $0.id == selection }), dy == 0 else { return false }
-            selection = board.frames[min(max(i + (dx > 0 ? 1 : -1), 0), board.frames.count - 1)].id
+            select(board.frames[min(max(i + (dx > 0 ? 1 : -1), 0), board.frames.count - 1)].id)
         default:
             return false
         }

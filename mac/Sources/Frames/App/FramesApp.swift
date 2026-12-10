@@ -82,6 +82,8 @@ struct FramesApp: App {
             SidebarCommands()
             CommandGroup(after: .help) {
                 Button("Show Tour") { Tour.shared.start() }
+                Button("Keyboard Shortcuts") { store.showsShortcuts = true }
+                    .keyboardShortcut("/")
             }
             CommandGroup(after: .sidebar) {
                 Button("Show or Hide Research") { withAnimation(.snappy) { AreaStore.shared.toggleBrowse() } }

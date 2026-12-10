@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 import FramesCore
 
 struct SettingsView: View {
+    @Environment(LibraryStore.self) private var store
     @AppStorage(Preference.theme) private var theme = AppTheme.system
     @AppStorage(Preference.accent) private var accent = ""
     @AppStorage(AppBackground.fileKey) private var background = ""
@@ -52,6 +53,12 @@ struct SettingsView: View {
             Section("Tour") {
                 LabeledContent("A walk through every part of the window") {
                     Button("Show Tour") { Tour.shared.start() }
+                }
+                LabeledContent("Keyboard Shortcuts") {
+                    Button("Show") {
+                        NSApp.keyWindow?.close()
+                        store.showsShortcuts = true
+                    }
                 }
             }
 

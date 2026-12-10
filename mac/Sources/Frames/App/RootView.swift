@@ -59,6 +59,9 @@ struct RootView: View {
         .sheet(isPresented: Binding(get: { store.showsRecovery }, set: { store.showsRecovery = $0 })) {
             RecoverySheet()
         }
+        .sheet(isPresented: Binding(get: { store.showsShortcuts }, set: { store.showsShortcuts = $0 })) {
+            ShortcutsSheet()
+        }
         .overlay(alignment: .top) {
             if let notice = store.notice {
                 Text(notice).font(.system(size: 12))

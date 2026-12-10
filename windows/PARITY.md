@@ -61,10 +61,12 @@ Checked in the running app under Linux (Xvfb, hidden window) with the test harne
 - [x] Black theme in Settings (dark on pure black); the dark theme now fills selected rows with the accent too, it showed none
 - [x] Browse tabs: + opens a site in a new tab, the site menu changes the current one, x or middle-click or right-click closes (checked under Linux; websites themselves blocked in the test machine)
 
-## Windows only for now (December 2026)
-Checked in the running app under Linux with the test harness.
+## Windows first, then the Mac (December 2026)
+Checked in the running app under Linux with the test harness. Brought to the Mac on 10 December (⌘ in place of Ctrl, ⌘-click in place of Ctrl-click, ⌘/ for the shortcuts).
 - [x] Ctrl+C, Ctrl+X, Ctrl+V copy board elements between any boards (frames become pictures and back, as with Copy To)
-- [x] Right-click a picture: Copy Image, Save a Copy…, Open Source Page (written for the Mac too, not built yet)
+- [x] Right-click a picture: Copy Image, Save a Copy…, Open Source Page
+- [x] Storyboard: Duplicate (Ctrl+D or right-click)
+- [x] Research: open the page shown in your own browser
 - [x] Keyboard Shortcuts sheet: Help menu (Ctrl+/) and Settings
 - [x] Shift+1 shows the whole moodboard, Shift+2 zooms to the selection
 - [x] Storyboard: Ctrl-click and Shift-click pick several frames, to delete, copy, Copy To or Move To together
