@@ -252,42 +252,32 @@ function SiteView({ site, project, resizing }: { site: { id: string; name: strin
             best = closeup.concat(all).filter(el => isMedia(el) && size(el) > 0).sort((a, b) => size(b) - size(a))[0] || null;
           }
           if (!best) return null;
-          if (best.tagName !== 'VIDEO') return [best.currentSrc || best.src, best.alt || '', String(best.naturalWidth || 0), String(best.naturalHeight || 0)];
-
-          // A video. Its still: the poster, or the largest picture over it.
-          const still = best.poster || ((onScreen.find(x => x.el.tagName === 'IMG') || {}).el || {}).src || '';
-          const title = best.getAttribute('aria-label') || ((document.querySelector('h1') || {}).textContent || '');
-          // Pinterest streams it (HLS); the same file sits beside the stream as an MP4.
-          // Stream: https://v1.pinimg.com/videos/mc/hls/ab/cd/ef/<hash>.m3u8, still: .../videos/thumbnails/originals/ab/cd/ef/<hash>.0000000.jpg
-          const pathOf = (url, marker) => {
-            const after = url.split('?')[0].split(marker)[1];
-            if (!after) return '';
-            const parts = after.split('/');
-            parts[parts.length - 1] = parts[parts.length - 1].split('.')[0].split('_')[0];
-            return parts.join('/');
-          };
           // The videos the page itself received for this pin (see the hook added at page start).
           const known = ((window.__framesPins || {})[id] || []).slice();
-          const streams = [best.currentSrc || best.src || '', ...[...best.querySelectorAll('source')].map(s => s.src)]
-            .concat(performance.getEntriesByType('resource').map(e => e.name).reverse())
-            .filter(u => u.includes('pinimg.com/videos/') && u.includes('.m3u8'));
-          const fromStill = pathOf(still, '/videos/thumbnails/originals/');
-          const stream = streams.find(u => fromStill && u.includes(fromStill)) || (streams[0] && streams[0].startsWith('http') && !fromStill ? streams[0] : '');
-          const path = stream ? pathOf(stream, '/hls/') : fromStill;
-          const heads = stream ? [stream.split('/hls/')[0]] : ['https://v1.pinimg.com/videos/mc', 'https://v1.pinimg.com/videos/iht'];
-          const hash = path.split('/').pop();
-          const videos = known.filter(u => hash && u.includes(hash));
-          const shown = [...(main || document).querySelectorAll('video')].filter(v => !otherPin(v)).indexOf(best);
+          const diag = 'known=' + known.length + ' pins=' + Object.keys(window.__framesPins || {}).length + ' tag=' + best.tagName;
+          // A picture over a video that isn't playing yet: still the video, when the pin has one and no other slides.
+          const slides = new Set(all.filter(el => el.tagName === 'IMG' && size(el) > 40000).map(el => el.currentSrc || el.src));
+          const isVideo = best.tagName === 'VIDEO' || (known.length > 0 && slides.size <= 1) || (best.currentSrc || best.src || '').includes('/videos/');
+          if (!isVideo) return [best.currentSrc || best.src, best.alt || '', String(best.naturalWidth || 0), String(best.naturalHeight || 0), 'image', diag];
+
+          // A video. Its still: the poster, or the largest picture over it.
+          const video = best.tagName === 'VIDEO' ? best : null;
+          const still = (video && video.poster) || ((onScreen.find(x => x.el.tagName === 'IMG') || {}).el || {}).src || (video ? '' : best.src);
+          const title = (video && video.getAttribute('aria-label')) || best.alt || ((document.querySelector('h1') || {}).textContent || '');
+          // Several videos (an idea pin): the one on screen, matched by name, else by place.
+          const name = (still.split('?')[0].split('/').pop() || '').split('.')[0];
+          const videos = known.filter(u => name && u.includes(name));
+          const shown = video ? [...(main || document).querySelectorAll('video')].filter(v => !otherPin(v)).indexOf(video) : 0;
           if (!videos.length && known.length) videos.push(known[Math.min(Math.max(shown, 0), known.length - 1)]);
-          if (path) for (const head of heads) {
-            videos.push(head + '/720p/' + path + '.mp4');
-            for (const n of [4, 3, 2, 1]) videos.push(head + '/expMp4/' + path + '_t' + n + '.mp4');
-          }
-          return [still, title, String(best.videoWidth || best.clientWidth || 0), String(best.videoHeight || best.clientHeight || 0)].concat(videos);
+          const own = video ? (video.currentSrc || video.src || '') : '';
+          if (own.startsWith('https://') && own.includes('.mp4')) videos.push(own);
+          const w = video ? (video.videoWidth || video.clientWidth) : (best.naturalWidth || 0);
+          const h = video ? (video.videoHeight || video.clientHeight) : (best.naturalHeight || 0);
+          return [still, title, String(w || 0), String(h || 0), 'video', diag].concat(videos);
         })()
       `) as string[] | null
       const still = found && webPickFrom({ link: nav.url, image: found[0], title: found[1] }, 'pinterest', nav.url)
-      const pick = still && { ...still, urls: [...found!.slice(4), ...still.urls] }
+      const pick = still && { ...still, urls: [...found!.slice(6), ...still.urls] }
       if (!pick) return warn(tr('No picture was found on this pin yet. Try again once it has loaded.'))
       await importShown(pick, to, [Number(found![2]) || 0, Number(found![3]) || 0])
     } catch (e) { warn(message(e)) } finally { setActivity(undefined) }

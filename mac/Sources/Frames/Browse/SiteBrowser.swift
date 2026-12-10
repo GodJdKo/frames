@@ -168,9 +168,10 @@ final class SiteBrowser: NSObject, WKUIDelegate, WKScriptMessageHandler {
         if (links.size > 1 || images.length > 1) break;
       }
       if (!link) { const any = node.closest('a[href]'); if (any) link = any; }
+      const video = node.tagName === 'VIDEO' || !!node.closest('video') || !!node.querySelector('video');
       window.webkit.messageHandlers.drag.postMessage({
         link: link ? link.href : '', image: image ? (image.currentSrc || image.src) : '',
-        title: image ? (image.alt || '') : ''
+        title: image ? (image.alt || '') : '', video: video ? '1' : ''
       });
     }, true);
     """
@@ -200,11 +201,12 @@ final class SiteBrowser: NSObject, WKUIDelegate, WKScriptMessageHandler {
         }
         guard let body = message.body as? [String: String] else { return }
         let forms = Self.forms(site: site, link: body["link"], image: body["image"], title: body["title"],
-                               page: webView.url)
+                               page: webView.url, video: body["video"] == "1")
         dragged = forms.isEmpty ? nil : (forms, Date())
     }
 
-    private static func forms(site: SiteRef, link: String?, image: String?, title: String?, page: URL?) -> [MediaSource] {
+    private static func forms(site: SiteRef, link: String?, image: String?, title: String?, page: URL?,
+                              video: Bool = false) -> [MediaSource] {
         func secure(_ text: String?) -> URL? {
             text.flatMap(URL.init(string:)).flatMap { $0.scheme == "https" ? $0 : nil }
         }
@@ -218,6 +220,13 @@ final class SiteBrowser: NSObject, WKUIDelegate, WKScriptMessageHandler {
             let pictures = YouTube.thumbnailCandidates(for: id) + [secure(image)].compactMap { $0 }
             let info = AssetInfo(source: YouTube.watchURL(for: id), title: name, video: YouTube.watchURL(for: id))
             return [.credited(.anyOf(pictures.map { .web($0) }), info)]
+        }
+        // A Pinterest video: Pinterest only streams it, so yt-dlp fetches it, with the still as a fallback.
+        if site.id == "pinterest", video || image?.contains("/videos/") == true || secure(image) == nil,
+           let pin = secure(link).flatMap({ Pinterest.isPin($0) ? $0 : nil }) ?? page.flatMap({ Pinterest.isPin($0) ? $0 : nil }) {
+            let info = AssetInfo(source: pin, title: name)
+            let stills = secure(image).map { Pinterest.imageCandidates(for: $0).map { MediaSource.web($0) } } ?? []
+            return [.credited(.anyOf([.onlineVideo(pin)] + stills), info)]
         }
         guard let picture = secure(image) else { return [] }
         if site.id == "pinterest" || Pinterest.isSite(picture) || picture.host()?.lowercased() == "i.pinimg.com" {
@@ -336,44 +345,41 @@ final class SiteBrowser: NSObject, WKUIDelegate, WKScriptMessageHandler {
             best = closeup.concat(all).filter(el => isMedia(el) && size(el) > 0).sort((a, b) => size(b) - size(a))[0] || null;
           }
           if (!best) return null;
-          if (best.tagName !== 'VIDEO') return [best.currentSrc || best.src, best.alt || '', String(best.naturalWidth || 0), String(best.naturalHeight || 0)];
-
-          // A video. Its still: the poster, or the largest picture over it.
-          const still = best.poster || ((onScreen.find(x => x.el.tagName === 'IMG') || {}).el || {}).src || '';
-          const title = best.getAttribute('aria-label') || ((document.querySelector('h1') || {}).textContent || '');
-          // Pinterest streams it (HLS); the same file sits beside the stream as an MP4.
-          // Stream: https://v1.pinimg.com/videos/mc/hls/ab/cd/ef/<hash>.m3u8, still: .../videos/thumbnails/originals/ab/cd/ef/<hash>.0000000.jpg
-          const pathOf = (url, marker) => {
-            const after = url.split('?')[0].split(marker)[1];
-            if (!after) return '';
-            const parts = after.split('/');
-            parts[parts.length - 1] = parts[parts.length - 1].split('.')[0].split('_')[0];
-            return parts.join('/');
-          };
           // The videos the page itself received for this pin (see the hook added at page start).
           const known = ((window.__framesPins || {})[id] || []).slice();
-          const streams = [best.currentSrc || best.src || '', ...[...best.querySelectorAll('source')].map(s => s.src)]
-            .concat(performance.getEntriesByType('resource').map(e => e.name).reverse())
-            .filter(u => u.includes('pinimg.com/videos/') && u.includes('.m3u8'));
-          const fromStill = pathOf(still, '/videos/thumbnails/originals/');
-          const stream = streams.find(u => fromStill && u.includes(fromStill)) || (streams[0] && streams[0].startsWith('http') && !fromStill ? streams[0] : '');
-          const path = stream ? pathOf(stream, '/hls/') : fromStill;
-          const heads = stream ? [stream.split('/hls/')[0]] : ['https://v1.pinimg.com/videos/mc', 'https://v1.pinimg.com/videos/iht'];
-          const hash = path.split('/').pop();
-          const videos = known.filter(u => hash && u.includes(hash));
-          const shown = [...(main || document).querySelectorAll('video')].filter(v => !otherPin(v)).indexOf(best);
+          const diag = 'known=' + known.length + ' pins=' + Object.keys(window.__framesPins || {}).length + ' tag=' + best.tagName;
+          // A picture over a video that isn't playing yet: still the video, when the pin has one and no other slides.
+          const slides = new Set(all.filter(el => el.tagName === 'IMG' && size(el) > 40000).map(el => el.currentSrc || el.src));
+          const isVideo = best.tagName === 'VIDEO' || (known.length > 0 && slides.size <= 1) || (best.currentSrc || best.src || '').includes('/videos/');
+          if (!isVideo) return [best.currentSrc || best.src, best.alt || '', String(best.naturalWidth || 0), String(best.naturalHeight || 0), 'image', diag];
+
+          // A video. Its still: the poster, or the largest picture over it.
+          const video = best.tagName === 'VIDEO' ? best : null;
+          const still = (video && video.poster) || ((onScreen.find(x => x.el.tagName === 'IMG') || {}).el || {}).src || (video ? '' : best.src);
+          const title = (video && video.getAttribute('aria-label')) || best.alt || ((document.querySelector('h1') || {}).textContent || '');
+          // Several videos (an idea pin): the one on screen, matched by name, else by place.
+          const name = (still.split('?')[0].split('/').pop() || '').split('.')[0];
+          const videos = known.filter(u => name && u.includes(name));
+          const shown = video ? [...(main || document).querySelectorAll('video')].filter(v => !otherPin(v)).indexOf(video) : 0;
           if (!videos.length && known.length) videos.push(known[Math.min(Math.max(shown, 0), known.length - 1)]);
-          if (path) for (const head of heads) {
-            videos.push(head + '/720p/' + path + '.mp4');
-            for (const n of [4, 3, 2, 1]) videos.push(head + '/expMp4/' + path + '_t' + n + '.mp4');
-          }
-          return [still, title, String(best.videoWidth || best.clientWidth || 0), String(best.videoHeight || best.clientHeight || 0)].concat(videos);
+          const own = video ? (video.currentSrc || video.src || '') : '';
+          if (own.startsWith('https://') && own.includes('.mp4')) videos.push(own);
+          const w = video ? (video.videoWidth || video.clientWidth) : (best.naturalWidth || 0);
+          const h = video ? (video.videoHeight || video.clientHeight) : (best.naturalHeight || 0);
+          return [still, title, String(w || 0), String(h || 0), 'video', diag].concat(videos);
         })()
         """
-        guard let found = try? await webView.evaluateJavaScript(script) as? [String], found.count >= 4 else { return ([], nil) }
+        guard let found = try? await webView.evaluateJavaScript(script) as? [String], found.count >= 6 else {
+            NSLog("[Frames pin] nothing found on %@", url?.absoluteString ?? "-")
+            return ([], nil)
+        }
+        NSLog("[Frames pin] %@ kind=%@ %@ videos=%@ still=%@", url?.absoluteString ?? "-", found[4], found[5],
+              found.dropFirst(6).joined(separator: " "), found[0])
         let stills = Self.forms(site: .pinterest, link: url?.absoluteString, image: found[0], title: found[1], page: url)
         let info = AssetInfo(source: url, title: found[1].isEmpty ? nil : found[1])
-        let videos: [MediaSource] = found.dropFirst(4).compactMap(URL.init(string:)).map { .credited(.web($0), info) }
+        var videos: [MediaSource] = found.dropFirst(6).compactMap(URL.init(string:)).map { .credited(.web($0), info) }
+        // The page didn't hand over the file: yt-dlp asks Pinterest for it.
+        if found[4] == "video", let url { videos.append(.credited(.onlineVideo(url), info)) }
         let size = CGSize(width: Double(found[2]) ?? 0, height: Double(found[3]) ?? 0)
         return (videos + stills, size.width > 0 && size.height > 0 ? size : nil)
     }

@@ -7,6 +7,8 @@ enum ImportStage: Equatable, Sendable {
     case waiting
     /// Bytes received and the total, -1 when the server doesn't say.
     case downloading(Int64, Int64)
+    /// A streamed video being fetched and saved whole (yt-dlp).
+    case fetchingVideo
     /// The size of what arrived, being stored.
     case storing(Int64, video: Bool, compressing: Bool)
     /// The size it is stored at.
@@ -43,6 +45,9 @@ final class ImportProgress {
         // A download reported out of order never goes back.
         if case .downloading = stage, case .storing = items[i].stage { return }
         if case .downloading = stage, case .stored = items[i].stage { return }
+        // Nor goes back to zero: a later try of the same file starts again silently.
+        if case .downloading(let got, let total) = stage, case .downloading(let before, let was) = items[i].stage,
+           total == was, got < before { return }
         items[i].stage = stage
     }
 
@@ -101,6 +106,8 @@ struct PendingImportView: View {
         switch stage {
         case .waiting:
             return String(localized: "Connecting…")
+        case .fetchingVideo:
+            return String(localized: "Downloading a copy of the video…")
         case .downloading(let got, let total):
             return total > 0 ? "\(Self.size(got)) / \(Self.size(total))" : Self.size(got)
         case .storing(let size, _, let compressing):

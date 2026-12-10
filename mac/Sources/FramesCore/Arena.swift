@@ -256,9 +256,10 @@ final class DownloadWatcher: NSObject, URLSessionTaskDelegate, @unchecked Sendab
     init(_ report: @escaping DownloadProgress) { self.report = report }
 
     func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {
-        report(0, -1)
         let observation = task.observe(\.countOfBytesReceived) { [weak self] task, _ in
-            guard let self else { return }
+            // Only a real file: an error page or a page that isn't media says nothing.
+            guard let self, let response = task.response as? HTTPURLResponse, response.statusCode == 200,
+                  let mime = response.mimeType, mime.hasPrefix("image/") || mime.hasPrefix("video/") else { return }
             let now = Date()
             let due = self.lock.withLock {
                 guard now.timeIntervalSince(self.last) > 0.08 else { return false }
