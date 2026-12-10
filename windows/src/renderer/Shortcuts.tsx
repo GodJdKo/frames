@@ -18,7 +18,7 @@ const groups: [string, [string, string][]][] = [
     ['Move around the board', 'Alt+drag'],
   ]],
   ['Mind Map', [['Add Branch', 'Tab'], ['Add Sibling', 'Enter'], ['Frame as Group', 'Ctrl+G'], ['Go to the next idea', '← ↑ → ↓']]],
-  ['Storyboard', [['Previous or next frame', '←  →'], ['Present from the selected frame', 'Space'], ['Delete', 'Delete']]],
+  ['Storyboard', [['Previous or next frame', '←  →'], ['Pick several frames', 'Ctrl+click  Shift+click'], ['Present from the selected frame', 'Space'], ['Delete', 'Delete']]],
   ['Notes', [['Link', 'Ctrl+K'], ['Blocks: headings, lists, quotes', '/'], ['Bold, italic', 'Ctrl+B  Ctrl+I'], ['Highlight', 'Ctrl+Shift+H'], ['To-do', 'Ctrl+Shift+L']]],
 ]
 

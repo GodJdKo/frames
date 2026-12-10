@@ -14,13 +14,13 @@ export async function runTestSteps(win: BrowserWindow) {
     if (s.eval) {
       try { console.log('TEST', JSON.stringify(await win.webContents.executeJavaScript(s.eval))) } catch (e) { console.log('TEST error', (e as Error).message) }
     }
-    // A real press and a real key, sent to the window the way a mouse and keyboard would.
+    // A real press and a real key (with `modifiers` held for either), sent to the window the way a mouse and keyboard would.
     if (s.click) {
       // Either a point, or a script that answers with one.
       const [x, y] = typeof s.click === 'string' ? await win.webContents.executeJavaScript(s.click) as [number, number] : s.click
       win.webContents.sendInputEvent({ type: 'mouseMove', x: Math.round(x), y: Math.round(y) })
       await new Promise(r => setTimeout(r, 150))
-      for (const type of ['mouseDown', 'mouseUp'] as const) win.webContents.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), button: s.button ?? 'left', clickCount: 1 })
+      for (const type of ['mouseDown', 'mouseUp'] as const) win.webContents.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), button: s.button ?? 'left', clickCount: 1, modifiers: s.modifiers as Electron.MouseInputEvent['modifiers'] })
     }
     // A press, a move in steps, and a release: the script answers with [fromX, fromY, toX, toY].
     if (s.drag) {
