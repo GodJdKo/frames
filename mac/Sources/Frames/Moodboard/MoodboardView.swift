@@ -149,12 +149,19 @@ struct MoodboardView: View {
         }
         .sheet(item: $sheet) { sheetView($0) }
         .task(id: "\(store.reveal?.uuidString ?? "")-\(size.width > 0)") {
-            guard size.width > 0, let target = board.items.first(where: { $0.id == store.reveal }) else { return }
-            selection = [target.id]
+            // An item, or a group (from a link in a note).
+            guard size.width > 0, let wanted = store.reveal else { return }
+            let targets = board.items.filter { $0.id == wanted || $0.groupID == wanted }
+            guard let first = targets.first else { return }
+            let box = targets.dropFirst().reduce(first.frame) { $0.union($1.frame) }
+            selection = Set(targets.map(\.id))
             withAnimation(.snappy) {
-                camera.offset = CGPoint(x: -target.frame.midX * camera.scale, y: -target.frame.midY * camera.scale)
+                camera.offset = CGPoint(x: -box.midX * camera.scale, y: -box.midY * camera.scale)
             }
             store.reveal = nil
+        }
+        .onChange(of: selection) { _, ids in
+            store.boardSelection = BoardSelection(project: projectID, section: sectionID, ids: Array(ids))
         }
         .task(id: camera) {
             try? await Task.sleep(for: .milliseconds(250))
@@ -163,6 +170,7 @@ struct MoodboardView: View {
         .onDisappear {
             finishEditing()
             saveCamera()
+            if store.boardSelection?.section == sectionID { store.boardSelection = nil }
         }
     }
 
@@ -464,6 +472,7 @@ struct MoodboardView: View {
             Button("Straighten") { edit { b in for id in targets { b.update(id) { $0.rotation = nil } } } }
         }
         SendMenu(store: store, from: SectionAddress(project: projectID, section: sectionID), ids: targets)
+        NoteLinkMenu(projectID: projectID, link: .element(section: sectionID, element: linkTarget(item, targets)))
         Divider()
         Button("Bring to Front") { edit { $0.bringToFront(targets) } }
         Button("Send to Back") { edit { $0.sendToBack(targets) } }
@@ -591,6 +600,13 @@ struct MoodboardView: View {
     }
 
     // MARK: Editing
+
+    /// What a note links to from this item's menu: its group when the whole group is chosen.
+    private func linkTarget(_ item: CanvasItem, _ targets: Set<UUID>) -> UUID {
+        guard let group = item.groupID else { return item.id }
+        let members = Set(board.items.filter { $0.groupID == group }.map(\.id))
+        return targets == members && members.count > 1 ? group : item.id
+    }
 
     private func edit(coalescing key: String? = nil, _ change: (inout Moodboard) -> Void) {
         store.editMoodboard(sectionID, in: projectID, coalescing: key, change)

@@ -106,9 +106,8 @@ public enum NoteMarkup {
         var seen: Set<String> = []
         var result: [String] = []
         for match in tagPattern.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
-            // Skip anything inside code.
             let tag = ns.substring(with: match.range(at: 1)).trimmingCharacters(in: CharacterSet(charactersIn: "/-"))
-            guard !tag.isEmpty, seen.insert(tag.lowercased()).inserted else { continue }
+            guard !tag.isEmpty, !isColour(tag), seen.insert(tag.lowercased()).inserted else { continue }
             result.append(tag)
         }
         return result
@@ -116,7 +115,13 @@ public enum NoteMarkup {
 
     public static func tagRanges(in text: String) -> [NSRange] {
         let ns = text as NSString
-        return tagPattern.matches(in: text, range: NSRange(location: 0, length: ns.length)).map(\.range)
+        return tagPattern.matches(in: text, range: NSRange(location: 0, length: ns.length))
+            .filter { !isColour(ns.substring(with: $0.range(at: 1))) }.map(\.range)
+    }
+
+    /// "#FFAA00" is a colour, not a tag.
+    static func isColour(_ word: String) -> Bool {
+        (word.count == 3 || word.count == 6) && word.allSatisfy(\.isHexDigit)
     }
 
     /// A line without its block marks (heading, list, quote, checkbox) and inline marks.
