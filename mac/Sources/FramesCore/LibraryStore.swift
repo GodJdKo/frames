@@ -39,6 +39,9 @@ public final class LibraryStore {
     @ObservationIgnored public private(set) var syncDocument: SyncDocument?
     /// Pairing and syncing with the person's other devices. Nil until `startSync`, and in tests.
     public private(set) var sync: SyncService?
+    /// How many times each file arrived from another device, so that views showing it load it again.
+    public private(set) var arrivals: [String: Int] = [:]
+    @ObservationIgnored private var listingFiles = false
     /// The library as the document last received it.
     @ObservationIgnored private var syncedTree: Json = .object([:])
 
@@ -211,7 +214,10 @@ public final class LibraryStore {
             let shared = try saveSyncDocument()
             try repository.save(library)
             isDirty = false
-            if shared { sync?.localChange() }
+            if shared {
+                sync?.localChange()
+                listFiles()
+            }
         } catch {
             warning = String(localized: "Changes could not be saved: \(error.localizedDescription)")
         }
@@ -272,8 +278,41 @@ extension LibraryStore: SyncLibrary {
     public func startSync(deviceName: String) {
         guard sync == nil, syncDocument != nil else { return }
         let service = SyncService(folder: syncFiles.root.appendingPathComponent("Sync"), deviceName: deviceName, library: self)
+        service.files = SyncAssetFiles(assets: assets.directory, incoming: syncFiles.root.appendingPathComponent("Sync/incoming"),
+                                       tree: { [weak self] in (try? self?.syncDocument?.tree()) ?? .object([:]) },
+                                       selectedProject: { [weak self] in self?.library.selectedProjectID?.uuidString })
         sync = service
         service.start()
+        listFiles()
+        Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.listFiles()
+                self?.sync?.fetchFiles()
+            }
+        }
+    }
+
+    /// Adds this device's files to the document's file list, so that other devices can fetch them.
+    /// Hashing reads the files, so it runs off the main thread.
+    func listFiles() {
+        guard !listingFiles, let syncDocument, let tree = try? syncDocument.tree() else { return }
+        listingFiles = true
+        let directory = assets.directory
+        Task {
+            let ops = await Task.detached(priority: .utility) { SyncAssets.listOwnFiles(tree, assets: directory) }.value
+            listingFiles = false
+            guard !ops.isEmpty, let document = self.syncDocument else { return }
+            do {
+                try document.apply(ops)
+                try syncFiles.save(document)
+                syncedTree = SyncTree.apply(syncedTree, ops)
+                sync?.localChange()
+            } catch {}
+        }
+    }
+
+    public func fileArrived(_ name: String) {
+        arrivals[name, default: 0] += 1
     }
 
     /// Another device changed the document. Changes made here and not yet saved are replayed on top, so

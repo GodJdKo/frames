@@ -33,6 +33,8 @@ public protocol SyncLibrary: AnyObject {
     var syncDocument: SyncDocument? { get }
     /// Another device changed the document.
     func remoteChanged()
+    /// A file arrived whole from another device.
+    func fileArrived(_ name: String)
     /// This device joins another device's library, bringing its own projects.
     func join(_ theirs: SyncDocument)
 }
@@ -57,6 +59,7 @@ public final class SyncService {
     @ObservationIgnored private var seen: [String: (name: String, endpoint: NWEndpoint)] = [:]
     @ObservationIgnored private var links: [String: Link] = [:]
     @ObservationIgnored private var pending: [ObjectIdentifier: SyncChannel] = [:]
+    @ObservationIgnored public var files: SyncFileStore?
 
     private final class Link {
         let channel: SyncChannel
@@ -68,6 +71,9 @@ public final class SyncService {
         /// Waiting for the other device's whole library, after pairing from this side.
         var joining = false
         var timer: Timer?
+        /// The file being fetched from this device, and those it said it doesn't have.
+        var fetching: String?
+        var lacks: Set<String> = []
 
         init(channel: SyncChannel, trusted: Bool) {
             self.channel = channel
@@ -162,6 +168,19 @@ public final class SyncService {
         publish()
     }
 
+    /// Asks connected devices for the files this one lacks, one file per device at a time.
+    public func fetchFiles() {
+        guard let files else { return }
+        let busy = Set(links.values.compactMap(\.fetching))
+        var wanted = files.wanted().filter { !busy.contains($0) }
+        for link in links.values where link.trusted && !link.joining && link.fetching == nil {
+            guard let i = wanted.firstIndex(where: { !link.lacks.contains($0) }) else { continue }
+            let name = wanted.remove(at: i)
+            link.fetching = name
+            link.channel.control(["type": "want", "name": name, "offset": files.received(name)])
+        }
+    }
+
     /// This device changed the document: tell everyone connected.
     public func localChange() {
         for link in links.values where link.trusted && !link.joining { sendSync(link) }
@@ -201,6 +220,7 @@ public final class SyncService {
         if link.trusted {
             publish()
             sendSync(link)
+            fetchFiles()
         } else {
             // Someone this device doesn't know: they may only pair, and only with the person's say-so.
             link.outgoing = pairing
@@ -216,11 +236,22 @@ public final class SyncService {
         guard let document = library?.syncDocument else { return }
         switch kind {
         case .control:
-            let message = try JSONSerialization.jsonObject(with: body) as? [String: String] ?? [:]
-            if message["type"] == "paired", !link.trusted {
+            let message = try JSONSerialization.jsonObject(with: body) as? [String: Any] ?? [:]
+            let type = message["type"] as? String, name = message["name"] as? String ?? ""
+            if type == "want", link.trusted, let offset = message["offset"] as? Int {
+                if let part = files?.read(name, offset: offset, length: SyncAssets.part) {
+                    link.channel.send(.file, SyncChannel.filePart(name: name, offset: offset, total: part.total, data: part.data))
+                } else {
+                    link.channel.control(["type": "missing", "name": name])
+                }
+            } else if type == "missing", link.fetching == name {
+                link.lacks.insert(name)
+                link.fetching = nil
+                fetchFiles()
+            } else if type == "paired", !link.trusted {
                 link.confirmedThere = true
                 maybePaired(id, link)
-            } else if message["type"] == "send-document", link.trusted {
+            } else if type == "send-document", link.trusted {
                 link.state = SyncState()
                 link.channel.send(.document, document.save())
             }
@@ -231,6 +262,23 @@ public final class SyncService {
             link.state = SyncState()
             sendSync(link)
             localChange()
+            fetchFiles()
+        case .file:
+            guard link.trusted else { throw SyncChannel.Failure.badFrame }
+            let part = try SyncChannel.readFilePart(body)
+            guard let files, part.name == link.fetching else { return }
+            switch files.write(part.name, offset: part.offset, total: part.total, data: part.data) {
+            case .more:
+                link.channel.control(["type": "want", "name": part.name, "offset": part.offset + part.data.count])
+                return
+            case .done:
+                link.fetching = nil
+                library?.fileArrived(part.name)
+            case .bad:
+                link.fetching = nil
+                link.lacks.insert(part.name)
+            }
+            fetchFiles()
         case .sync:
             guard link.trusted else { throw SyncChannel.Failure.badFrame }
             guard !link.joining else { return }
@@ -239,6 +287,7 @@ public final class SyncService {
             let changed = document.document.heads() != before
             if changed { library?.remoteChanged() }
             sendSync(link)
+            if changed { fetchFiles() }
             if changed { for other in links.values where other !== link && other.trusted && !other.joining { sendSync(other) } }
         }
     }
@@ -260,6 +309,7 @@ public final class SyncService {
         savePeers()
         pairingEnded(id, paired: true)
         publish()
+        fetchFiles()
         // The device that asked joins the other's library; the other just starts syncing.
         if link.outgoing {
             link.joining = true
