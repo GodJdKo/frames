@@ -68,6 +68,8 @@ Checked in the running app under Linux with the test harness.
 - [x] Keyboard Shortcuts sheet: Help menu (Ctrl+/) and Settings
 - [x] Shift+1 shows the whole moodboard, Shift+2 zooms to the selection
 - [x] Storyboard: Ctrl-click and Shift-click pick several frames, to delete, copy, Copy To or Move To together
+- [x] Notes: Save as Markdown… in a note's right-click menu
+- [x] Palette: right-click a category for Copy All Colours and Copy as CSS
 - [x] Right-click an empty spot on a moodboard: add pictures or text there, Select All, Show Everything, Actual Size
 
 ## Not possible on Windows
