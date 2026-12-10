@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CanvasItem, Moodboard, Project, addSection, kindOf, moodboardOf, newProject, renewIdentifiers, uuid } from '../src/shared/model'
-import { rect, rx, ry, rw, rh, removeItems, intersects } from '../src/shared/board'
+import { rect, rx, ry, rw, rh, removeItems, intersects, bringForward, sendBackward } from '../src/shared/board'
 import {
   addChild, addSibling, branchColor, branchPath, childrenOf, copyLinks, depthOf, descendants, frameGroup, hiddenIDs, keepsLayout, layoutMindMap, link,
   parentOf, place, resizeNode, setAllCollapsed, settle, sideOf, toggleCollapsed, unlink,
@@ -198,5 +198,31 @@ describe('areas', () => {
   it('starts with board, research and writing layouts', () => {
     const presets = starterPresets({ board: 'Board', research: 'Research', writing: 'Writing' })
     expect(presets.map(p => leaves(p.root).map(a => a.kind))).toEqual([['board'], ['board', 'browse'], ['notes', 'board']])
+  })
+})
+
+describe('layers with + and -', () => {
+  const board = () => {
+    const a = text('a', 0, 0), b = text('b', 500, 0), c = text('c', 50, 10), d = text('d', 60, 5)
+    return { m: { items: [a, b, c, d], viewport: { offset: [0, 0], scale: 1 } } as Moodboard, a, b, c, d }
+  }
+  const order = (m: Moodboard) => m.items.map(i => (i.content as { text: { _0: string } }).text._0).join('')
+
+  it('moves up past the next overlapping item, skipping ones elsewhere', () => {
+    const { m, a } = board()
+    expect(bringForward(m, new Set([a.id]))).toBe(true)
+    expect(order(m)).toBe('bcad')
+    bringForward(m, new Set([a.id]))
+    expect(order(m)).toBe('bcda')
+    expect(bringForward(m, new Set([a.id]))).toBe(false)
+  })
+
+  it('moves down under the next overlapping item', () => {
+    const { m, d } = board()
+    sendBackward(m, new Set([d.id]))
+    expect(order(m)).toBe('abdc')
+    sendBackward(m, new Set([d.id]))
+    expect(order(m)).toBe('dabc')
+    expect(sendBackward(m, new Set([d.id]))).toBe(false)
   })
 })

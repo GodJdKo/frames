@@ -329,6 +329,37 @@ public struct Moodboard: Codable, Equatable, Sendable {
         items = items.filter { ids.contains($0.id) } + items.filter { !ids.contains($0.id) }
     }
 
+    /// Moves each of these up one layer: just above the next item over it that it
+    /// overlaps, so every press shows. Returns false when nothing could move.
+    @discardableResult
+    public mutating func bringForward(_ ids: Set<UUID>) -> Bool {
+        var moved = false
+        for i in items.indices.reversed() where ids.contains(items[i].id) {
+            let bounds = items[i].visibleBounds
+            guard let j = items.indices.first(where: { $0 > i && !ids.contains(items[$0].id)
+                && items[$0].visibleBounds.intersects(bounds) }) else { continue }
+            let item = items.remove(at: i)
+            items.insert(item, at: j)
+            moved = true
+        }
+        return moved
+    }
+
+    /// Moves each of these down one layer: just under the next item below it that it overlaps.
+    @discardableResult
+    public mutating func sendBackward(_ ids: Set<UUID>) -> Bool {
+        var moved = false
+        for i in items.indices where ids.contains(items[i].id) {
+            let bounds = items[i].visibleBounds
+            guard let j = items.indices.last(where: { $0 < i && !ids.contains(items[$0].id)
+                && items[$0].visibleBounds.intersects(bounds) }) else { continue }
+            let item = items.remove(at: i)
+            items.insert(item, at: j)
+            moved = true
+        }
+        return moved
+    }
+
     public mutating func remove(_ ids: Set<UUID>) {
         items.removeAll { ids.contains($0.id) }
         pruneMindMap()

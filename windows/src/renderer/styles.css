@@ -501,6 +501,16 @@ button.list-row:hover { background: var(--softer); }
 .mood.gliding .mood-branches path { transition: d .38s cubic-bezier(.3, 1.25, .5, 1); }
 .mood-item.lifted { transform: scale(1.04); filter: drop-shadow(0 6px 14px rgba(0,0,0,.25)); z-index: 3; transition: transform .15s, opacity .15s; }
 .mood-item.to-note { opacity: .45; }
+.mood-item.lifted.layered { z-index: auto; }
+/* + and -: a small pop toward you when an item comes up a layer, a small dip when it goes down. */
+.mood-item.layer-up-0 { animation: layer-up-0 .26s cubic-bezier(.3, 1.4, .5, 1); }
+.mood-item.layer-up-1 { animation: layer-up-1 .26s cubic-bezier(.3, 1.4, .5, 1); }
+.mood-item.layer-down-0 { animation: layer-down-0 .26s cubic-bezier(.3, 1.4, .5, 1); }
+.mood-item.layer-down-1 { animation: layer-down-1 .26s cubic-bezier(.3, 1.4, .5, 1); }
+@keyframes layer-up-0 { 40% { scale: 1.035; } }
+@keyframes layer-up-1 { 40% { scale: 1.035; } }
+@keyframes layer-down-0 { 40% { scale: .965; } }
+@keyframes layer-down-1 { 40% { scale: .965; } }
 .mood-item .node-bg { position: absolute; left: -6px; right: -6px; top: -3px; bottom: -3px; border-radius: var(--node-radius); pointer-events: none;
   background: color-mix(in srgb, var(--node) 9%, transparent); border: 1.2px solid color-mix(in srgb, var(--node) 55%, transparent); }
 .mood-item.central .node-bg { background: color-mix(in srgb, var(--node) 16%, transparent); border: 2px solid color-mix(in srgb, var(--node) 90%, transparent); }

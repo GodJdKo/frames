@@ -6,6 +6,8 @@ enum WorkspaceKey {
     case delete, escape, paste, selectAll, duplicate, space, group, ungroup
     case zoomIn, zoomOut, actualSize, fit
     case front, back
+    /// + and - without Command: one layer up or down; `held` while the key is held down.
+    case layerUp(held: Bool), layerDown(held: Bool)
     /// Tab and Return, used by mind maps to add branches.
     case tab, enter
     case arrow(dx: CGFloat, dy: CGFloat)
@@ -129,6 +131,8 @@ struct WorkspaceEvents: NSViewRepresentable {
             switch character {
             case "]": return .front
             case "[": return .back
+            case "+", "=": return .layerUp(held: event.isARepeat)
+            case "-", "_": return .layerDown(held: event.isARepeat)
             default: return nil
             }
         }
