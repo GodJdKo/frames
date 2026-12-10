@@ -98,7 +98,7 @@ Comparez des polices côte à côte avec votre propre texte d’exemple.
 
 | | |
 |---|---|
-| **Chercher des références** | Are.na et Pinterest intégrés, onglets de navigation <sub>Mac</sub>, et **Ajouter un site web…** garde tout autre site dans le même menu |
+| **Chercher des références** | Are.na et Pinterest intégrés, onglets de navigation, et **Ajouter un site web…** garde tout autre site dans le même menu |
 | **Moodboard** | Aligner, grouper, ranger, recadrer, faire pivoter, annoter et dessiner |
 | **Storyboard** | Réordonner par glisser-déposer, titres de scène, vignettes vierges à dessiner, bande-son, présentation |
 | **Carte mentale** | Faire partir des idées du centre, y accrocher des images, encadrer des groupes, replier des branches |
@@ -108,9 +108,7 @@ Comparez des polices côte à côte avec votre propre texte d’exemple.
 | **Exporter** | Moodboard en PNG, storyboard en PDF ou MP4, liste des plans en CSV, projet entier en dossier de présentation |
 | **Organiser** | Recherche dans tous les projets, mots-clés et sources, modèles, copie ou déplacement entre planches |
 | **Protéger votre travail** | Une sauvegarde automatique par jour, et des fichiers de projet à envoyer à quelqu’un d’autre |
-| **Personnaliser** | Clair ou sombre (et noir <sub>Mac</sub>), votre couleur d’accent, une image de fond, fenêtre toujours au premier plan ; en anglais, français, espagnol, allemand ou italien |
-
-<sub>Mac</sub> indique ce qui n’existe que sur l’application Mac pour l’instant.
+| **Personnaliser** | Clair, sombre ou noir, votre couleur d’accent, une image de fond, fenêtre toujours au premier plan ; en anglais, français, espagnol, allemand ou italien |
 
 ## Raccourcis
 

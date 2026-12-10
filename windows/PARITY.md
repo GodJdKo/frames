@@ -58,5 +58,8 @@ Checked in the running app under Linux (Xvfb, hidden window) with the test harne
 - [~] YouTube: "Add this video" and "Still frame" on a YouTube page in Research; the board plays the video in YouTube's embedded player (could not be tried here: YouTube is blocked in the test machine)
 - [x] Selected and active controls filled with the accent colour, black or white text
 
+- [x] Black theme in Settings (dark on pure black); the dark theme now fills selected rows with the accent too, it showed none
+- [x] Browse tabs: + opens a site in a new tab, the site menu changes the current one, x or middle-click or right-click closes (checked under Linux; websites themselves blocked in the test machine)
+
 ## Not possible on Windows
 - AirDrop (Back Up makes the same file to send another way)
