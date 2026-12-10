@@ -11,9 +11,11 @@ struct SiteRef: Hashable, Identifiable {
     static let arena = SiteRef(id: "arena", name: "Are.na", home: URL(string: "https://www.are.na")!)
     static let pinterest = SiteRef(id: "pinterest", name: "Pinterest", home: URL(string: "https://www.pinterest.com")!)
     static let youtube = SiteRef(id: "youtube", name: "YouTube", home: URL(string: "https://www.youtube.com")!)
+    /// The Internet Archive's search of GIFs saved from GeoCities pages.
+    static let gifcities = SiteRef(id: "gifcities", name: "GifCities", home: URL(string: "https://gifcities.org")!)
     static let web = SiteRef(id: "web", name: "Web", home: URL(string: "https://duckduckgo.com/?ia=images&iax=images")!)
 
-    var isBuiltIn: Bool { ["arena", "pinterest", "youtube", "web"].contains(id) }
+    var isBuiltIn: Bool { ["arena", "pinterest", "youtube", "gifcities", "web"].contains(id) }
 }
 
 struct Favourite: Codable, Identifiable, Hashable {
@@ -22,7 +24,7 @@ struct Favourite: Codable, Identifiable, Hashable {
     var url: URL
 }
 
-/// Starred sites. Are.na, Pinterest and YouTube are always among them.
+/// Starred sites. Are.na, Pinterest, YouTube and GifCities are always among them.
 @MainActor @Observable
 final class Favourites {
     static let shared = Favourites()
@@ -35,7 +37,7 @@ final class Favourites {
     }
 
     var all: [SiteRef] {
-        [.arena, .pinterest, .youtube] + added.filter { !sameAddress($0.url, SiteRef.youtube.home) }.map { SiteRef(id: $0.id, name: $0.name, home: $0.url) }
+        [.arena, .pinterest, .youtube, .gifcities] + added.filter { !sameAddress($0.url, SiteRef.youtube.home) && !sameAddress($0.url, SiteRef.gifcities.home) }.map { SiteRef(id: $0.id, name: $0.name, home: $0.url) }
     }
 
     func site(_ id: String) -> SiteRef { all.first { $0.id == id } ?? (id == "web" ? .web : .arena) }

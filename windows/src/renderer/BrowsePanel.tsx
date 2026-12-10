@@ -17,6 +17,7 @@ import { addTarget, useAreas } from './areaState'
 const builtIn: Record<string, { name: string; url: string }> = {
   arena: { name: 'Are.na', url: 'https://www.are.na' },
   pinterest: { name: 'Pinterest', url: 'https://www.pinterest.com' },
+  gifcities: { name: 'GifCities', url: 'https://gifcities.org' },
 }
 const web = { name: tr('Web'), url: 'https://duckduckgo.com/?ia=images&iax=images' }
 /** Where each site was left, so closing the panel or switching sites doesn't lose your place. */
@@ -314,7 +315,7 @@ function SiteView({ site, project, resizing }: { site: { id: string; name: strin
     } catch (e) { warn(message(e)) }
   }
 
-  const starrable = site.id !== 'arena' && site.id !== 'pinterest' && !!nav.url
+  const starrable = !(site.id in builtIn) && !!nav.url
   const starred = favourites.some(f => sameAddress(f.url, nav.url))
   let host = 'Site'
   try { host = new URL(nav.url).hostname } catch { /* no page yet */ }

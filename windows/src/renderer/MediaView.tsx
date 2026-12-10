@@ -17,7 +17,9 @@ export function MediaView({ asset, w, h, style, scale = 1 }: { asset: AssetRef; 
   const media: CSSProperties = { objectFit: 'cover', ...style }
   if (isVideo(asset)) return <VideoTile key={asset.fileName} asset={asset} w={w} h={h} scale={scale} media={media} badge={length(asset.duration ?? 0)} />
   if (youTube) return <VideoTile key={asset.fileName + youTube} asset={asset} w={w} h={h} scale={scale} media={media} badge="YouTube" youTube={youTube} />
-  return <div className="media"><img src={assetUrl(asset.fileName)} style={media} draggable={false} alt="" /></div>
+  // GIFs are pixel art more often than not: enlarged without smoothing.
+  const pixels: CSSProperties = /\.gif$/i.test(asset.fileName) ? { imageRendering: 'pixelated' } : {}
+  return <div className="media"><img src={assetUrl(asset.fileName)} style={{ ...media, ...pixels }} draggable={false} alt="" /></div>
 }
 
 /** What a tile asks of whatever plays its video. */
