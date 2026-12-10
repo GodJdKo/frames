@@ -45,6 +45,7 @@ Are.na refused access. Check your token in Settings.|Are.na a refusé l’accès
 Are.na returned an error ({0}).|Are.na a renvoyé une erreur ({0}).|Are.na ha devuelto un error ({0}).|Are.na hat einen Fehler gemeldet ({0}).|Are.na ha restituito un errore ({0}).
 Are.na’s request limit was reached. Wait a minute and try again.|La limite de requêtes d’Are.na est atteinte. Patientez une minute et réessayez.|Se alcanzó el límite de solicitudes de Are.na. Espera un minuto y vuelve a intentarlo.|Das Anfragelimit von Are.na ist erreicht. Warte eine Minute und versuche es erneut.|Limite di richieste di Are.na raggiunto. Attendi un minuto e riprova.
 Arrange|Disposer|Organizar|Anordnen|Disponi
+Arrives with the next sync on the same Wi-Fi|Arrivera à la prochaine synchro sur le même Wi-Fi|Llegará con la próxima sincronización en la misma red wifi|Kommt mit der nächsten Synchronisierung im selben WLAN|Arriverà con la prossima sincronizzazione sulla stessa rete Wi-Fi
 Arrow|Flèche|Flecha|Pfeil|Freccia
 Aspect ratio of every frame|Format de toutes les vignettes|Proporción de todos los fotogramas|Seitenverhältnis aller Bilder|Proporzioni di tutti i riquadri
 Audio|Audio|Audio|Audio|Audio
@@ -223,6 +224,7 @@ Nothing in that drop could be imported. Drop images or videos, or use the + on a
 OK|OK|Aceptar|OK|OK
 Open Frames on another device on the same Wi-Fi to pair it.|Ouvre Frames sur un autre appareil connecté au même Wi-Fi pour l’appairer.|Abre Frames en otro dispositivo de la misma red wifi para emparejarlo.|Öffne Frames auf einem anderen Gerät im selben WLAN, um es zu koppeln.|Apri Frames su un altro dispositivo sulla stessa rete Wi-Fi per abbinarlo.
 Open Project File…|Ouvrir un fichier de projet…|Abrir archivo de proyecto…|Projektdatei öffnen…|Apri file di progetto…
+Open source|Ouvrir la source|Abrir la fuente|Quelle öffnen|Apri la fonte
 Open source page|Ouvrir la page source|Abrir página de origen|Quellseite öffnen|Apri pagina di origine
 Opened “{0}”|« {0} » ouvert|«{0}» abierto|„{0}“ geöffnet|«{0}» aperto
 Or add a blank frame below and sketch it.|Ou ajoutez ci-dessous une vignette vierge et dessinez-la.|O añade abajo un fotograma en blanco y dibújalo.|Oder füge unten ein leeres Bild hinzu und zeichne es.|Oppure aggiungi qui sotto un riquadro vuoto e disegnalo.

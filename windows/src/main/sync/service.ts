@@ -4,7 +4,7 @@ import { Bonjour, Service } from 'bonjour-service'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Identity, identityFrom, newIdentity } from './channel'
-import { EngineEvents, Library, Peer, PairingRequest, SyncEngine } from './engine'
+import { EngineEvents, FileStore, Library, Peer, PairingRequest, SyncEngine } from './engine'
 
 export const SERVICE_TYPE = 'frames-sync'
 
@@ -21,6 +21,7 @@ export interface ServiceEvents {
   status(status: SyncStatus): void
   pairing(request: PairingRequest): void
   pairingEnded(id: string, paired: boolean): void
+  fileArrived(name: string): void
 }
 
 export class SyncService {
@@ -29,7 +30,8 @@ export class SyncService {
   private bonjour?: Bonjour
   private readonly seen = new Map<string, { name: string; host: string; port: number }>()
 
-  constructor(private readonly folder: string, deviceName: string, keychain: Keychain, library: Library, private readonly events: ServiceEvents) {
+  constructor(private readonly folder: string, deviceName: string, keychain: Keychain, library: Library, private readonly events: ServiceEvents,
+    files?: FileStore) {
     mkdirSync(folder, { recursive: true })
     this.identity = this.loadIdentity(deviceName, keychain)
     const engineEvents: EngineEvents = {
@@ -37,8 +39,9 @@ export class SyncService {
       pairingEnded: (id, paired) => { events.pairingEnded(id, paired); this.publishStatus() },
       connections: () => this.publishStatus(),
       peers: peers => { this.savePeers(peers); this.publishStatus() },
+      fileArrived: name => events.fileArrived(name),
     }
-    this.engine = new SyncEngine(this.identity, library, this.loadPeers(), engineEvents)
+    this.engine = new SyncEngine(this.identity, library, this.loadPeers(), engineEvents, files)
   }
 
   get id() { return this.identity.id }
@@ -78,6 +81,7 @@ export class SyncService {
   confirm(id: string, yes: boolean) { this.engine.confirm(id, yes) }
   forget(id: string) { this.engine.forget(id) }
   localChange() { this.engine.localChange() }
+  fetchFiles() { this.engine.fetchFiles() }
 
   status(): SyncStatus {
     const connected = new Set(this.engine.connected)

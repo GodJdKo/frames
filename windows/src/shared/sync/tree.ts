@@ -31,6 +31,9 @@ export interface DeviceState {
 }
 export const emptyDevice = (): DeviceState => ({ sections: {}, viewports: {} })
 
+/** Parts of the document the library itself doesn't hold. They are carried over untouched. */
+export const DOCUMENT_ONLY = ['assets']
+
 const isObject = (v: unknown): v is { [key: string]: Json } => typeof v === 'object' && v !== null && !Array.isArray(v)
 const clone = <T>(v: T): T => (v === undefined ? v : JSON.parse(JSON.stringify(v)))
 
@@ -48,7 +51,9 @@ export function toTree(library: unknown, base?: Tree): Tree {
       if (isObject(board)) delete board.viewport
     }
   }
-  return keyLists(lib, base) as Tree
+  const tree = keyLists(lib, base) as Tree
+  for (const key of DOCUMENT_ONLY) if (base && base[key] !== undefined) tree[key] = clone(base[key])
+  return tree
 }
 
 function keyLists(value: Json, base: Json | undefined): Json {
@@ -83,6 +88,7 @@ function keyedMap(list: Json[], base: Json | undefined): Json {
 /** Back to the library's JSON, with this device's own view state put back in. */
 export function fromTree(tree: Tree, device: DeviceState = emptyDevice()): any {
   const lib = unkeyLists(clone(tree)) as any
+  for (const key of DOCUMENT_ONLY) delete lib[key]
   const projects: any[] = lib.projects ?? []
   for (const p of projects) {
     const sections: any[] = p.sections ?? []

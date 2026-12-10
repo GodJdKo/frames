@@ -262,6 +262,8 @@ button.list-row:hover { background: var(--softer); }
 .media .play { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; }
 .media .mute { position: absolute; right: 6px; bottom: 6px; width: 24px; height: 24px; }
 .media .length { position: absolute; left: 6px; bottom: 6px; font-size: 10px; font-weight: 500; font-variant-numeric: tabular-nums; color: #fff; background: rgba(0,0,0,.55); border-radius: 8px; padding: 1px 5px; pointer-events: none; }
+.media.waiting { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: var(--placeholder, rgba(127,127,127,.12)); color: var(--secondary, #888); border-radius: inherit; }
+.media.waiting .link { font-size: 11px; }
 .media .over-playing { opacity: 0; } .media:hover .over-playing { opacity: 1; }
 
 /* Draw bar */

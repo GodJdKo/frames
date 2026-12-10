@@ -132,11 +132,13 @@ export class Sealer {
 }
 
 /** What a sealed frame carries: its first byte says what the rest is. */
-export const enum Kind { Sync = 1, Control = 2, Document = 3 }
+export const enum Kind { Sync = 1, Control = 2, Document = 3, File = 4 }
 
 export type Control =
   | { type: 'paired' } // the person confirmed the code on this side
   | { type: 'send-document' } // the other side joins this library and wants all of it
+  | { type: 'want'; name: string; offset: number } // the next part of a picture or video file
+  | { type: 'missing'; name: string } // this side doesn't have that file
 
 /**
  * A connection after the hello. `onMessage` gets each opened frame. Until `trusted` is set, the other
@@ -209,4 +211,18 @@ export function handshake(socket: Socket, identity: Identity): Promise<Channel> 
     socket.on('error', () => socket.destroy())
     socket.write(frame(Buffer.from(JSON.stringify(hello))))
   })
+}
+
+/** A piece of a file: a 2-byte length, a JSON header `{ name, offset, total }`, then the bytes. */
+export function filePart(name: string, offset: number, total: number, data: Buffer): Buffer {
+  const head = Buffer.from(JSON.stringify({ name, offset, total }))
+  const size = Buffer.alloc(2)
+  size.writeUInt16BE(head.length)
+  return Buffer.concat([size, head, data])
+}
+export function readFilePart(body: Buffer): { name: string; offset: number; total: number; data: Buffer } {
+  const size = body.readUInt16BE(0)
+  const head = JSON.parse(body.subarray(2, 2 + size).toString('utf8'))
+  if (typeof head.name !== 'string' || !Number.isSafeInteger(head.offset) || !Number.isSafeInteger(head.total)) throw new Error('bad file part')
+  return { name: head.name, offset: head.offset, total: head.total, data: body.subarray(2 + size) }
 }

@@ -12,6 +12,7 @@ import { roundedShape } from '../shared/shape'
 import { Op, deviceState, fromTree } from '../shared/sync/tree'
 import { SyncDoc, SyncFiles, absorb, applyOps, joinLibrary, newDoc, readTree } from './syncDoc'
 import { SyncService } from './sync/service'
+import { AssetFiles, listOwnFiles } from './sync/files'
 import { hostname } from 'node:os'
 
 // The test steps run scripts from a file, so installed copies never read them.
@@ -129,6 +130,7 @@ ipcMain.handle('library:save', (_e, library: unknown, ops?: Op[]) => {
     syncDoc = applyOps(syncDoc, ops)
     files.saveDoc(syncDoc)
     sync?.localChange()
+    void listFiles()
   }
   writeLibraryFile(fromTree(readTree(syncDoc), device))
 })
@@ -136,6 +138,21 @@ ipcMain.handle('library:save', (_e, library: unknown, ops?: Op[]) => {
 // MARK: Sync with other devices
 
 let sync: SyncService | undefined
+let listing = false
+
+/** Adds this device's files to the document's file list, so that other devices can fetch them. */
+async function listFiles() {
+  if (listing || !syncDoc) return
+  listing = true
+  try {
+    const ops = await listOwnFiles(readTree(syncDoc), assetsDir())
+    if (ops.length && syncDoc) {
+      syncDoc = applyOps(syncDoc, ops)
+      syncFiles().saveDoc(syncDoc)
+      sync?.localChange()
+    }
+  } finally { listing = false }
+}
 
 /** The document changed because of another device: keep it, write library.json and show it. */
 function remoteChange(doc: SyncDoc) {
@@ -145,6 +162,7 @@ function remoteChange(doc: SyncDoc) {
   const tree = readTree(doc)
   writeLibraryFile(fromTree(tree, files.loadDevice()))
   mainWindow?.webContents.send('library:changed', tree)
+  sync?.fetchFiles()
 }
 
 function startSync() {
@@ -161,14 +179,18 @@ function startSync() {
       status: status => mainWindow?.webContents.send('sync:status', status),
       pairing: request => mainWindow?.webContents.send('sync:pairing', request),
       pairingEnded: (id, paired) => mainWindow?.webContents.send('sync:pairingEnded', id, paired),
-    })
+      fileArrived: name => mainWindow?.webContents.send('asset:arrived', name),
+    }, new AssetFiles(assetsDir(), join(dir(), 'Sync', 'incoming'), () => readTree(syncDoc!), () => syncFiles().loadDevice().selectedProjectID))
     sync.start().catch(() => { sync?.stop(); sync = undefined })
+    void listFiles()
+    setInterval(() => { void listFiles(); sync?.fetchFiles() }, 30_000)
   } catch { sync = undefined }
 }
 ipcMain.handle('sync:status', () => sync?.status() ?? null)
 ipcMain.handle('sync:pair', (_e, id: string) => sync?.pair(id))
 ipcMain.handle('sync:confirm', (_e, id: string, yes: boolean) => sync?.confirm(id, yes))
 ipcMain.handle('sync:forget', (_e, id: string) => sync?.forget(id))
+ipcMain.handle('sync:hasFile', (_e, name: string) => existsSync(join(assetsDir(), name)) || !plainName(name))
 app.on('will-quit', () => sync?.stop())
 ipcMain.handle('library:snapshots', () => {
   if (!existsSync(snapshotsDir())) return []

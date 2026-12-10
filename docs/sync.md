@@ -4,7 +4,7 @@ Frames keeps the library in step between a person's own devices, without any ser
 near each other exchange changes directly. This file describes what both apps store and exchange, so the
 Mac, Windows and future phone apps stay compatible.
 
-Status: paired devices on the same network sync their library (phase 2). Pictures and videos don't travel yet: they arrive in phase 3.
+Status: paired devices on the same network sync their library and its files (phases 1 to 3). Bluetooth comes next.
 
 ## Files in the data folder
 
@@ -12,6 +12,7 @@ Status: paired devices on the same network sync their library (phase 2). Picture
 | --- | --- |
 | `library.json` | Unchanged. Still written after every change, so backups, export and older versions keep working. |
 | `Sync/library.automerge` | The synced library as an [Automerge](https://automerge.org) document. |
+| `Sync/incoming/` | Files still arriving from another device. Each moves to `Assets/` once whole and checked. |
 | `Sync/peers.json` | The paired devices: `[{ id, name, key }]`, `key` being the base64 public key. |
 | `Sync/device-key.bin` | This device's private key (Windows: encrypted with the system's user key). |
 | `device.json` | What only matters on this device: `{ selectedProjectID?, sections: { projectID: sectionID }, viewports: { sectionID: { offset, scale } } }`. Never synced. |
@@ -98,3 +99,21 @@ then on. This keeps one document history between devices that each had a library
 **Syncing.** Paired devices exchange Automerge sync messages until neither has anything to send, and
 again after every change on either side. A change that arrives is shown at once; changes typed here and
 not yet saved are replayed on top of it.
+
+## Files
+
+Pictures, videos, sounds and fonts are not in the document: only their list is. The document's root has
+`assets`, a map from file name to `{ sha256, bytes }` (hex SHA-256 of the file and its size). It is not
+part of the library: each app carries it over untouched when it turns the library into a tree. Each device
+adds the files it has and the list lacks, after saving and every 30 seconds.
+
+A device asks a paired device for a file it lacks, one file per device at a time, those of the open
+project first: the control message `{ "type": "want", name, offset }` asks for the piece starting at
+`offset`. The answer is a frame of kind `4`: a 2-byte big-endian length, the JSON `{ name, offset, total }`,
+then up to 512 KiB of the file; or `{ "type": "missing", name }` when that device doesn't have it either.
+Pieces go to `Sync/incoming/<name>`, so a transfer cut short resumes where it stopped. Once whole, the file
+is kept only if its size and hash match the list; otherwise it is thrown away and asked for elsewhere.
+
+Until a file arrives, the item keeps its place and size (the document has its dimensions). It shows the
+picture from its source when that source is a direct link to a picture online, and otherwise a box with a
+link to the source.
