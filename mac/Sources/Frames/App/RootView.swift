@@ -16,10 +16,9 @@ struct RootView: View {
             SidebarView(toggleSidebar: toggleSidebar)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 300)
         } detail: {
-            BrowseSplit(project: store.library.selectedProject) {
             ZStack {
                 if let project = store.library.selectedProject {
-                    WorkspaceView(project: project, sidebarHidden: visibility == .detailOnly, showSidebar: toggleSidebar)
+                    AreasView(project: project, sidebarHidden: visibility == .detailOnly, showSidebar: toggleSidebar)
                         .id(project.id)
                         .transition(.opacity)
                 } else {
@@ -32,7 +31,7 @@ struct RootView: View {
                 }
             }
             .animation(.easeInOut(duration: 0.18), value: store.library.selectedProjectID)
-            }
+            .toolbar(.hidden, for: .windowToolbar)
             .background { StripBackground().ignoresSafeArea() }
             .navigationTitle(store.library.selectedProject?.name ?? "Frames")
         }
