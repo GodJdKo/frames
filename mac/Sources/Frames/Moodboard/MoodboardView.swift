@@ -101,6 +101,14 @@ struct MoodboardView: View {
                         itemView(item)
                             .transition(.scale(scale: 0.6, anchor: .center).combined(with: .opacity))
                     }
+                    // Added from the browser and still arriving.
+                    ForEach(ImportProgress.shared.items(in: sectionID)) { pending in
+                        let rect = viewport.toScreen(pending.frame)
+                        PendingImportView(stage: pending.stage)
+                            .frame(width: rect.width, height: rect.height)
+                            .offset(x: rect.minX, y: rect.minY)
+                            .transition(.opacity)
+                    }
                     if board.isMindMap { mindHandles }
                 }
                 if let x = guides.vertical {

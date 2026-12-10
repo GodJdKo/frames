@@ -2,12 +2,13 @@ import { tr } from '../shared/i18n'
 import { useEffect, useRef, useState } from 'react'
 import { videoTitle } from '../shared/youtube'
 import { ArenaBlock, arenaBlockID, arenaCredit, arenaMedia, arenaSlug, isPinPage, websiteFrom, sameAddress } from '../shared/web'
-import { Project, setInfo, boardInsert, moodboardOf, storyboardOf, uuid } from '../shared/model'
+import { AssetRef, Point, Project, setInfo, boardInsert, moodboardOf, storyboardOf, uuid } from '../shared/model'
 import { openSpot, placement, rect } from '../shared/board'
 import { announce, edit, getState, setActivity, useProject, warn } from './store'
 import { Anchor, Icon, IconButton, Popover, anchorOf, setUI, useUI } from './ui'
 import { setSettings, toggleFavourite, useFavourites, useSettings } from './settings'
-import { Imported, importFiles, importWeb, rememberWebDrag, resolveArena, webPickFrom, youTubePick } from './media'
+import { Imported, WebPick, importFiles, importWeb, rememberWebDrag, resolveArena, webPickFrom, youTubePick } from './media'
+import { finishPending, startPending } from './pending'
 import { youTubeID } from '../shared/youtube'
 import { measureText } from './fonts'
 import type { WebviewElement } from './webview.d'
@@ -33,8 +34,24 @@ function openTarget(): { project: string; section: string } | undefined {
   return p && { project: p.id, section: addTarget(p).id }
 }
 
+/** Imports one pick into a section. On a moodboard a frame shows at once where it will go, with
+ *  the download and what follows, until it arrives. `size` is its expected size in pixels. */
+async function importShown(pick: WebPick, to: { project: string; section: string }, size?: [number, number]) {
+  const s = target(to.project, to.section), m = s && moodboardOf(s)
+  if (!m) return place(await importWeb([pick]), to)
+  const at = openSpot(m)
+  const shape: AssetRef = { fileName: '', pixelWidth: size?.[0] || 4, pixelHeight: size?.[1] || 3 }
+  const id = startPending(to.section, placement([shape], at)[0])
+  try {
+    const list = await importWeb([pick], id)
+    // Long enough to read the size it was stored at.
+    if (list.length) await new Promise(r => setTimeout(r, 700))
+    place(list, to, at)
+  } finally { finishPending(id) }
+}
+
 /** Appends imported files to a section, in whichever way suits its type. */
-function place(list: Imported[], to: { project: string; section: string }) {
+function place(list: Imported[], to: { project: string; section: string }, at?: Point) {
   if (!list.length) return
   const assets = list.map(i => i.asset)
   const name = target(to.project, to.section)?.name
@@ -44,7 +61,7 @@ function place(list: Imported[], to: { project: string; section: string }) {
     const m = moodboardOf(s), b = storyboardOf(s)
     if (b) boardInsert(b, assets)
     if (m) {
-      const frames = placement(assets, openSpot(m))
+      const frames = placement(assets, at ?? openSpot(m))
       assets.forEach((asset, k) => m.items.push({ id: uuid(), content: { image: { _0: asset } }, frame: frames[k], note: '' }))
     }
   })
@@ -62,7 +79,7 @@ async function addBlock(block: ArenaBlock) {
       const width = 300, height = measureText(media.text, 13, width), at = openSpot(m)
       m.items.push({ id: uuid(), content: { text: { _0: media.text, _1: 'small' } }, frame: rect(at[0] - width / 2, at[1] - height / 2, width, height), note: '' })
     })
-  } else place(await importWeb([{ urls: [media.url], info: arenaCredit(block) }]), to)
+  } else await importShown({ urls: [media.url], info: arenaCredit(block) }, to)
 }
 
 export function BrowsePanel({ areaMenu, areaButtons }: { areaMenu?: React.ReactNode; areaButtons?: React.ReactNode }) {
@@ -165,7 +182,7 @@ function SiteView({ site, project, resizing }: { site: { id: string; name: strin
       const to = openTarget(), pick = webPickFrom(args[0], site.id, el.getURL())
       if (!to || !pick) return warn(tr('That one can’t be added from here.'))
       setActivity(tr('Adding…'))
-      try { place(await importWeb([await resolveArena(pick)]), to) } finally { setActivity(undefined) }
+      try { await importShown(await resolveArena(pick), to) } finally { setActivity(undefined) }
     }
     const events = ['did-navigate', 'did-navigate-in-page', 'dom-ready', 'page-title-updated']
     events.forEach(n => el.addEventListener(n, sync))
@@ -235,7 +252,7 @@ function SiteView({ site, project, resizing }: { site: { id: string; name: strin
             best = closeup.concat(all).filter(el => isMedia(el) && size(el) > 0).sort((a, b) => size(b) - size(a))[0] || null;
           }
           if (!best) return null;
-          if (best.tagName !== 'VIDEO') return [best.currentSrc || best.src, best.alt || ''];
+          if (best.tagName !== 'VIDEO') return [best.currentSrc || best.src, best.alt || '', String(best.naturalWidth || 0), String(best.naturalHeight || 0)];
 
           // A video. Its still: the poster, or the largest picture over it.
           const still = best.poster || ((onScreen.find(x => x.el.tagName === 'IMG') || {}).el || {}).src || '';
@@ -249,6 +266,8 @@ function SiteView({ site, project, resizing }: { site: { id: string; name: strin
             parts[parts.length - 1] = parts[parts.length - 1].split('.')[0].split('_')[0];
             return parts.join('/');
           };
+          // The videos the page itself received for this pin (see the hook added at page start).
+          const known = ((window.__framesPins || {})[id] || []).slice();
           const streams = [best.currentSrc || best.src || '', ...[...best.querySelectorAll('source')].map(s => s.src)]
             .concat(performance.getEntriesByType('resource').map(e => e.name).reverse())
             .filter(u => u.includes('pinimg.com/videos/') && u.includes('.m3u8'));
@@ -256,18 +275,21 @@ function SiteView({ site, project, resizing }: { site: { id: string; name: strin
           const stream = streams.find(u => fromStill && u.includes(fromStill)) || (streams[0] && streams[0].startsWith('http') && !fromStill ? streams[0] : '');
           const path = stream ? pathOf(stream, '/hls/') : fromStill;
           const heads = stream ? [stream.split('/hls/')[0]] : ['https://v1.pinimg.com/videos/mc', 'https://v1.pinimg.com/videos/iht'];
-          const videos = [];
+          const hash = path.split('/').pop();
+          const videos = known.filter(u => hash && u.includes(hash));
+          const shown = [...(main || document).querySelectorAll('video')].filter(v => !otherPin(v)).indexOf(best);
+          if (!videos.length && known.length) videos.push(known[Math.min(Math.max(shown, 0), known.length - 1)]);
           if (path) for (const head of heads) {
             videos.push(head + '/720p/' + path + '.mp4');
             for (const n of [4, 3, 2, 1]) videos.push(head + '/expMp4/' + path + '_t' + n + '.mp4');
           }
-          return [still, title].concat(videos);
+          return [still, title, String(best.videoWidth || best.clientWidth || 0), String(best.videoHeight || best.clientHeight || 0)].concat(videos);
         })()
       `) as string[] | null
       const still = found && webPickFrom({ link: nav.url, image: found[0], title: found[1] }, 'pinterest', nav.url)
-      const pick = still && { ...still, urls: [...found!.slice(2), ...still.urls] }
+      const pick = still && { ...still, urls: [...found!.slice(4), ...still.urls] }
       if (!pick) return warn(tr('No picture was found on this pin yet. Try again once it has loaded.'))
-      place(await importWeb([pick]), to)
+      await importShown(pick, to, [Number(found![2]) || 0, Number(found![3]) || 0])
     } catch (e) { warn(message(e)) } finally { setActivity(undefined) }
   }
 
@@ -279,7 +301,7 @@ function SiteView({ site, project, resizing }: { site: { id: string; name: strin
     try {
       const seconds = await el.executeJavaScript(`(document.querySelector('video')?.currentTime) || 0`).catch(() => 0) as number
       const pick = youTubePick(nav.url, nav.title, seconds)
-      if (pick) place(await importWeb([pick]), to)
+      if (pick) await importShown(pick, to, [16, 9])
     } catch (e) { warn(message(e)) } finally { setActivity(undefined) }
   }
   /** The picture on screen now, as a still. */

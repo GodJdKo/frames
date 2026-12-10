@@ -217,7 +217,7 @@ ipcMain.handle('assets:storeBytes', (_e, bytes: ArrayBuffer, ext: string) => {
   return { fileName }
 })
 /** Downloads the first of several addresses that is a picture or a video. */
-ipcMain.handle('assets:fetchMedia', async (_e, urls: string[]) => {
+ipcMain.handle('assets:fetchMedia', async (e, urls: string[], _arenaToken?: boolean, ticket?: string) => {
   let last = 'That link isn’t an image or video.'
   for (const url of urls) {
     try {
@@ -227,11 +227,27 @@ ipcMain.handle('assets:fetchMedia', async (_e, urls: string[]) => {
       const mime = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
       const ext = extensionFor[mime]
       if (!ext || !/^(image|video)\//.test(mime)) { last = 'That link isn’t an image or video.'; continue }
-      const bytes = Buffer.from(await response.arrayBuffer())
+      // Read in pieces, telling the window how far it got when it asked (a ticket).
+      const total = Number(response.headers.get('content-length') ?? -1) || -1
+      const parts: Buffer[] = []
+      let got = 0, told = 0
+      const reader = response.body?.getReader()
+      if (reader) {
+        for (;;) {
+          const { done, value } = await reader.read()
+          if (done) break
+          parts.push(Buffer.from(value)); got += value.byteLength
+          if (got > 400 * 1024 * 1024) break
+          const now = Date.now()
+          if (ticket && now - told > 80) { told = now; e.sender.send('media:progress', ticket, got, total) }
+        }
+      }
+      if (ticket) e.sender.send('media:progress', ticket, got, total > 0 ? total : got)
+      const bytes = Buffer.concat(parts)
       if (bytes.length > 400 * 1024 * 1024) { last = 'That file is too large.'; continue }
       const fileName = `${randomUUID().toUpperCase()}.${ext}`
       writeFileSync(join(assetsDir(), fileName), bytes)
-      return { fileName, url, mime }
+      return { fileName, url, mime, size: bytes.length }
     } catch (error) { last = (error as Error).message }
   }
   throw new Error(last)
