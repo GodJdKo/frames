@@ -65,7 +65,8 @@ After changing the sync code, run `FRAMES_UPDATE_FIXTURES=1 npm test` in `window
 
 **Finding each other.** Each device announces a Bonjour service of type `_frames-sync._tcp`, named after
 its id, with TXT entries `id`, `name` and `v=1`. Of two paired devices that see each other, the one whose
-id sorts first opens the connection.
+id sorts first opens the connection. While it sees the other device and isn't connected to it, it tries
+again every 5 seconds: Bonjour doesn't always announce a device whose connection dropped and came back.
 
 **Identity.** Each device has an Ed25519 key pair. Its id is the first 16 bytes of the SHA-256 of the raw
 32-byte public key, in upper-case hex.

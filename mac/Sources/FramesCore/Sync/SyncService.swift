@@ -59,6 +59,9 @@ public final class SyncService {
     @ObservationIgnored private var seen: [String: (name: String, endpoint: NWEndpoint)] = [:]
     @ObservationIgnored private var links: [String: Link] = [:]
     @ObservationIgnored private var pending: [ObjectIdentifier: SyncChannel] = [:]
+    /// Paired devices this one is connecting to.
+    @ObservationIgnored private var dialing: Set<String> = []
+    @ObservationIgnored private var retry: Timer?
     @ObservationIgnored public var files: SyncFileStore?
 
     private final class Link {
@@ -111,13 +114,20 @@ public final class SyncService {
         }
         browser.start(queue: .main)
         self.browser = browser
+        // Bonjour doesn't always tell when a device's connection drops and it comes back: try again now and then.
+        retry = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.reconnect() }
+        }
     }
 
     public func stop() {
         listener?.cancel()
         browser?.cancel()
+        retry?.invalidate()
         listener = nil
         browser = nil
+        retry = nil
+        for channel in pending.values { channel.close() }
         for link in links.values { link.channel.close() }
         links = [:]
     }
@@ -127,10 +137,18 @@ public final class SyncService {
         for result in results {
             guard case .bonjour(let txt) = result.metadata, let id = txt["id"], id != identity.id else { continue }
             seen[id] = (txt["name"] ?? id, result.endpoint)
-            // Of two paired devices, the one with the smaller id makes the connection, so they never cross.
-            if isPaired(id), identity.id < id, links[id] == nil { open(NWConnection(to: result.endpoint, using: .tcp), pairing: false) }
         }
+        reconnect()
         publish()
+    }
+
+    /// Connects to paired devices in sight that aren't connected.
+    private func reconnect() {
+        // Of two paired devices, the one with the smaller id makes the connection, so they never cross.
+        for (id, device) in seen where isPaired(id) && identity.id < id && links[id] == nil && !dialing.contains(id) {
+            dialing.insert(id)
+            open(NWConnection(to: device.endpoint, using: .tcp), pairing: false, dialing: id)
+        }
     }
 
     private func isPaired(_ id: String) -> Bool { paired.contains { $0.id == id } }
@@ -188,14 +206,18 @@ public final class SyncService {
 
     // MARK: Connections
 
-    private func open(_ connection: NWConnection, pairing: Bool) {
+    private func open(_ connection: NWConnection, pairing: Bool, dialing id: String? = nil) {
         let channel = SyncChannel(connection: connection, identity: identity)
         let key = ObjectIdentifier(channel)
         pending[key] = channel
-        channel.onClose = { [weak self] in self?.pending[key] = nil }
+        channel.onClose = { [weak self] in
+            self?.pending[key] = nil
+            if let id { self?.dialing.remove(id) }
+        }
         channel.onReady = { [weak self, weak channel] in
             guard let self, let channel else { return }
             self.pending[key] = nil
+            if let id { self.dialing.remove(id) }
             self.accept(channel, pairing: pairing)
         }
         channel.start()

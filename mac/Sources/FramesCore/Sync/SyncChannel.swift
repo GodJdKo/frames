@@ -121,7 +121,7 @@ public final class SyncChannel {
             MainActor.assumeIsolated {
                 switch state {
                 case .ready: self?.sendHello()
-                case .failed, .cancelled: self?.close()
+                case .failed, .cancelled, .waiting: self?.close()
                 default: break
                 }
             }

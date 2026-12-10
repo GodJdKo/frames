@@ -29,6 +29,7 @@ export class SyncService {
   private readonly identity: Identity
   private bonjour?: Bonjour
   private readonly seen = new Map<string, { name: string; host: string; port: number }>()
+  private retry?: ReturnType<typeof setInterval>
 
   constructor(private readonly folder: string, deviceName: string, keychain: Keychain, library: Library, private readonly events: ServiceEvents,
     files?: FileStore) {
@@ -53,6 +54,9 @@ export class SyncService {
     const browser = this.bonjour.find({ type: SERVICE_TYPE })
     browser.on('up', (s: Service) => this.found(s))
     browser.on('down', (s: Service) => { const id = s.txt?.id; if (id) { this.seen.delete(id); this.publishStatus() } })
+    // Bonjour doesn't always tell when a device's connection drops and it comes back: try again now and then.
+    this.retry = setInterval(() => this.reconnect(), 5000)
+    this.retry.unref?.()
   }
 
   stop() {
@@ -60,6 +64,8 @@ export class SyncService {
     const bonjour = this.bonjour
     bonjour?.unpublishAll(() => bonjour.destroy())
     this.bonjour = undefined
+    clearInterval(this.retry)
+    this.retry = undefined
     this.engine.stop()
   }
 
@@ -68,9 +74,14 @@ export class SyncService {
     if (!id || id === this.identity.id) return
     const host = s.addresses?.find(a => a.includes('.')) ?? s.host
     this.seen.set(id, { name: String(s.txt?.name ?? s.name), host, port: s.port })
-    // Of two paired devices, the one with the smaller id makes the connection, so they never cross.
-    if (this.engine.isPaired(id) && this.identity.id < id) this.engine.connect(host, s.port, id)
+    this.reconnect()
     this.publishStatus()
+  }
+
+  /** Connects to paired devices in sight that aren't connected. */
+  private reconnect() {
+    // Of two paired devices, the one with the smaller id makes the connection, so they never cross.
+    for (const [id, s] of this.seen) if (this.engine.isPaired(id) && this.identity.id < id) this.engine.connect(s.host, s.port, id)
   }
 
   /** The person chose a device nearby to pair with. */

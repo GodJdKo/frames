@@ -66,6 +66,8 @@ interface Link {
 export class SyncEngine {
   private server?: Server
   private readonly links = new Map<string, Link>()
+  /** Devices this one is connecting to. */
+  private readonly dialing = new Set<string>()
   private peers: Peer[]
 
   constructor(private readonly identity: Identity, private readonly library: Library, peers: Peer[], private readonly events: EngineEvents,
@@ -110,11 +112,12 @@ export class SyncEngine {
 
   /** Connects to a device seen on the network. `pairing` asks to pair with it; otherwise it must be paired already. */
   connect(host: string, port: number, id: string, pairing = false) {
-    if (this.links.has(id)) return
+    if (this.links.has(id) || this.dialing.has(id)) return
     if (!pairing && !this.isPaired(id)) return
     const socket = connect({ host, port })
     socket.on('error', () => socket.destroy())
-    this.accept(socket, pairing)
+    this.dialing.add(id)
+    void this.accept(socket, pairing).finally(() => this.dialing.delete(id))
   }
 
   /** The person confirmed (or refused) the code shown for a pairing. */
