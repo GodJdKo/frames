@@ -12,7 +12,7 @@ import { backUp } from './files'
 import { useAvailableUpdate } from './updates'
 import { WindowFloatControl } from './WindowFloat'
 import { newNote, noteLinkMenu } from './Notes'
-import { openInNewArea, reveal, showNotes, toggleNotes } from './areas'
+import { openInNewArea, reveal, showNotes, toggleNotes } from './areaState'
 
 export const sectionKinds: SectionKind[] = ['moodboard', 'mindmap', 'storyboard', 'palette', 'typography']
 

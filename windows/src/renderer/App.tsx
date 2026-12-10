@@ -4,7 +4,7 @@ import { boot, edit, getState, redo, setActivity, undo, useApp, warn } from './s
 import { getSettings, setSettings, useSettings } from './settings'
 import { Sidebar, createProject } from './Sidebar'
 import { AreasView } from './Areas'
-import { addPreset, reveal, selectPresetAt, showNotes, toggleBrowse, toggleNotes } from './areas'
+import { addPreset, reveal, selectPresetAt, showNotes, toggleBrowse, toggleNotes } from './areaState'
 import { toggleFloating, useWindowFloat } from './WindowFloat'
 import { newNote } from './Notes'
 export { newNote }

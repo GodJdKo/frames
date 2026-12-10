@@ -22,7 +22,7 @@ import {
   toggleCollapsed, unlink, updateGroupStyle,
 } from '../shared/mindmap'
 import { AreaContext } from './Areas'
-import { isActiveArea } from './areas'
+import { isActiveArea } from './areaState'
 import { noteDrops, noteLinkMenu } from './Notes'
 import type { NoteLink } from '../shared/notes'
 import { pickFromScreen } from './colours'
