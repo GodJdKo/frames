@@ -5,8 +5,9 @@ import { thumbnailCandidates, watchURL, youTubeID, videoTitle, startSeconds } fr
 import { announce, edit, warn } from './store'
 import { setStage } from './pending'
 
-export const assetUrl = (fileName: string) => `frames-asset://asset/${encodeURIComponent(fileName)}`
-export const backgroundUrl = (fileName: string) => `frames-asset://background/${encodeURIComponent(fileName)}`
+// The Android app keeps files where its web view can't use frames-asset:, so it gives the addresses itself.
+export const assetUrl = (fileName: string) => window.studio.assetUrl?.('asset', fileName) ?? `frames-asset://asset/${encodeURIComponent(fileName)}`
+export const backgroundUrl = (fileName: string) => window.studio.assetUrl?.('background', fileName) ?? `frames-asset://background/${encodeURIComponent(fileName)}`
 export const extOf = (name: string) => name.split('.').pop()?.toLowerCase() ?? ''
 export const videoExts = new Set(['mp4', 'm4v', 'mov', 'webm'])
 export const isVideoName = (name: string) => videoExts.has(extOf(name))

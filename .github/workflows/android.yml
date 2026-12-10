@@ -1,0 +1,51 @@
+# Builds the Android app (android/): the Windows interface in a Capacitor shell, as an APK that installs
+# on a phone directly. Like build.yml, pushes to a fork don't build, so forks get no failure emails.
+# Run by hand from the Actions tab with "publish" ticked, it also replaces the APK on the
+# android-preview release, whose download link stays the same from one build to the next.
+name: Android
+on:
+  push:
+    branches: ['**']
+    paths: ['android/**', 'windows/src/renderer/**', 'windows/src/shared/**', '.github/workflows/android.yml']
+  pull_request:
+    paths: ['android/**', 'windows/src/renderer/**', 'windows/src/shared/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Put the APK on the android-preview release
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  apk:
+    if: github.event_name != 'push' || github.repository == 'fuckofflee/frames'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults: { run: { working-directory: android } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: android/package-lock.json }
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+      - name: Android SDK platform
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" > /dev/null
+      - name: Build the APK
+        working-directory: android/native
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+      - run: cp native/app/build/outputs/apk/debug/app-debug.apk Frames-Android.apk
+      - uses: actions/upload-artifact@v7
+        with: { name: Frames-Android, path: android/Frames-Android.apk, if-no-files-found: error }
+      - name: Publish to the android-preview release
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release view android-preview >/dev/null 2>&1 || gh release create android-preview --prerelease --target "$GITHUB_SHA" \
+            --title "Frames for Android (preview)" --notes "Test build of the Android app. Download Frames-Android.apk on the phone and open it to install."
+          gh release upload android-preview Frames-Android.apk --clobber

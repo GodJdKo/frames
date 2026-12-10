@@ -38,6 +38,7 @@ type Gesture =
   | { kind: 'resize'; id: UUID; corner: Corner; start: Point; frame: Rect }
   | { kind: 'rotate'; id: UUID }
   | { kind: 'draw'; stroke: Stroke }
+  | { kind: 'pinch'; mid: Point; distance: number; view: Viewport }
 type Override = { frame: Rect; rotation?: number; fontScale?: number }
 
 const sampleDefault = 'The quick brown fox jumps over the lazy dog'
@@ -467,10 +468,33 @@ export function MoodboardView({ project, section, board }: { project: Project; s
 
   // MARK: Pointer gestures
 
+  // Fingers on the board: one drags what it touches or moves the board, two pinch to zoom and move it.
+  const touches = useRef(new Map<number, Point>())
+  const pinchOf = (): { mid: Point; distance: number } => {
+    const [a, b] = [...touches.current.values()]
+    return { mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], distance: Math.max(Math.hypot(a[0] - b[0], a[1] - b[1]), 1) }
+  }
+  /** Lets go of whatever one finger had started, because a second one came down. */
+  const dropGesture = () => {
+    gesture.current = undefined
+    setOver(new Map()); setMarquee(undefined); setGuides({}); setLive(undefined); setLifted(false); setLayeredDrag(false)
+    setToNote(false); setDropTarget(undefined); setGhosts(new Map()); setPull(undefined); noteDrops.end()
+  }
+
   const onPointerDown = (e: React.PointerEvent) => {
     const target = e.target as HTMLElement
     // Presses in menus and popovers reach here through React although they are drawn elsewhere.
     if (!root.current!.contains(target) || target.closest('textarea, input')) return
+    const touch = e.pointerType === 'touch'
+    if (touch) {
+      touches.current.set(e.pointerId, local(e))
+      if (touches.current.size >= 2) {
+        try { root.current!.setPointerCapture(e.pointerId) } catch { /* not an active pointer */ }
+        dropGesture()
+        gesture.current = { kind: 'pinch', ...pinchOf(), view: latest.current.view }
+        return
+      }
+    }
     finishEditing()
     const p = local(e), cp = toCanvas(view, p)
     if (e.button === 2) return
@@ -509,14 +533,23 @@ export function MoodboardView({ project, section, board }: { project: Project; s
     }
     if (e.altKey) { gesture.current = { kind: 'pan', start: p, offset: view.offset }; return }
     if (!adding) setSel(new Set())
+    if (touch) { gesture.current = { kind: 'pan', start: p, offset: view.offset }; return }
     gesture.current = { kind: 'marquee', start: p, base: adding ? sel : new Set() }
   }
 
   const lastPointer = useRef<Point>([0, 0])
   const onPointerMove = (e: React.PointerEvent) => {
     lastPointer.current = [e.clientX, e.clientY]
+    if (e.pointerType === 'touch' && touches.current.has(e.pointerId)) touches.current.set(e.pointerId, local(e))
     const g = gesture.current
     if (!g) return
+    if (g.kind === 'pinch') {
+      if (touches.current.size < 2) return
+      const { mid, distance } = pinchOf()
+      const z = zoomed(g.view, g.view.scale * distance / g.distance, g.mid)
+      commitView({ ...z, offset: [z.offset[0] + mid[0] - g.mid[0], z.offset[1] + mid[1] - g.mid[1]] })
+      return
+    }
     const p = local(e), cp = toCanvas(view, p)
     if (g.kind === 'pan') commitView({ ...view, offset: [g.offset[0] + p[0] - g.start[0], g.offset[1] + p[1] - g.start[1]] })
     else if (g.kind === 'marquee') {
@@ -592,8 +625,10 @@ export function MoodboardView({ project, section, board }: { project: Project; s
     }
   }
 
-  const onPointerUp = () => {
+  const onPointerUp = (e?: React.PointerEvent) => {
+    if (e?.pointerType === 'touch') touches.current.delete(e.pointerId)
     const g = gesture.current
+    if (g?.kind === 'pinch') { if (touches.current.size < 2) gesture.current = undefined; return }
     gesture.current = undefined
     setMarquee(undefined); setGuides({})
     if (!g) return
