@@ -1,6 +1,6 @@
 # The Frames website
 
-A one-page site in the spirit of the old web: plain HTML and CSS, animated GIFs, no JavaScript, no web fonts, no cookies, no trackers. English at `index.html`, French at `fr.html`.
+A one-page site in the spirit of the old web, dark and loud: plain HTML and CSS, animated GIFs (skulls, dripping slime, flames, blood, critters), no JavaScript, no web fonts, no cookies, no trackers. English at `index.html`, French at `fr.html`.
 
 ## What's in here
 
@@ -12,16 +12,18 @@ site/
 ├── favicon.png         32×32 tab icon
 ├── .nojekyll           tells GitHub Pages to serve the files as they are
 ├── README.md           this file
-├── tools/make_gifs.py  draws the GIFs below (not needed to host the site)
+├── tools/              scripts that draw the pictures (not needed to host the site)
+│   ├── make_dark.py    skulls, logo, flames, drips, critters, textures, badges
+│   └── make_gifs.py    spinning app icon, mail icon, screenshot slideshow
 └── img/
-    ├── logo.png, apple-touch-icon.png      the app icon
-    ├── logo-spin.gif                       spinning logo at the top
-    ├── tour.gif                            slideshow of the five screenshots
-    ├── browse/moodboard/storyboard/palette/typography.jpg   screenshots (from docs/images)
-    ├── new.gif, sparkle.gif, mail.gif, download.gif, in-progress.gif   little animations
-    ├── divider.gif                         rainbow line between sections
-    ├── btn-*.gif                           88×31 badges in the footer
-    └── bg-tile.png                         page background
+    ├── logo-drip.gif, logo-spin.gif, apple-touch-icon.png   logos
+    ├── tour.gif                     slideshow of the screenshots
+    ├── moodboard/storyboard/palette/browse.jpg   screenshots (from docs/images)
+    ├── skull, eyeball, bat, spider, fly .gif      critters
+    ├── flames, drip-divider, lights .gif          bars and borders
+    ├── free, gratuit, new, hot, enter, mail .gif  flashing words and icons
+    ├── tex-*.png, tex-stars.gif     background textures of each band
+    └── btn-*.gif                    88×31 badges in the footer
 ```
 
 Every page section has an anchor, so you can link straight to it: `#download`, `#tour`, `#new`, `#faq`, `#guestbook`, `#tinker`.
@@ -50,5 +52,5 @@ The three guestbook buttons open the issue forms in `.github/ISSUE_TEMPLATE/` (`
 ## Changing things
 
 - Text: edit the two HTML files. Keep them in step.
-- Pictures: every GIF (logo, slideshow, badges, little animations) and the background are drawn by `tools/make_gifs.py`. After changing `docs/images/*.png`, run `python3 site/tools/make_gifs.py .` from the repository root, and re-export the JPEGs at 640×410.
+- Pictures: every GIF and texture is drawn by the two scripts in `tools/`. From the repository root: `python3 site/tools/make_dark.py .` and `python3 site/tools/make_gifs.py .` (Pillow and the DejaVu fonts needed). After changing `docs/images/*.png`, also re-export the JPEGs at 640×410.
 - No build step. Open `index.html` in a browser to preview.
