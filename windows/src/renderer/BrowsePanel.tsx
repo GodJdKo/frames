@@ -209,10 +209,15 @@ function SiteView({ site, project, resizing }: { site: { id: string; name: strin
     try {
       const block = arenaBlockID(nav.url)
       if (site.id === 'arena' && block !== undefined) { await addBlock(await window.studio.arena(`blocks/${block}`)); return }
-      // The main picture of the pin page.
+      // The open pin's own picture, never one from the "more like this" grid under it.
       const found = await el.executeJavaScript(`(() => {
-        const area = i => i.getBoundingClientRect().width * i.getBoundingClientRect().height
-        const best = [...document.images].filter(i => i.src.includes('pinimg.com')).sort((a, b) => area(b) - area(a))[0]
+        const area = i => { const r = i.getBoundingClientRect(); return r.width * r.height }
+        const largest = list => list.filter(i => i.src.includes('pinimg.com') && area(i) > 0).sort((a, b) => area(b) - area(a))[0]
+        const id = (location.pathname.match(/\\/pin\\/([^/]+)/) || [])[1]
+        const otherPin = i => { const a = i.closest('a[href*="/pin/"]'); return a && !(id && a.getAttribute('href').includes('/pin/' + id)) }
+        const best = largest([...document.querySelectorAll('img[data-test-id="pin-closeup-image"], [data-test-id="pin-closeup-image"] img')])
+          || largest([...document.querySelectorAll('[data-test-id="CloseupMainPin"] img')].filter(i => !otherPin(i)))
+          || largest([...document.images].filter(i => !otherPin(i)))
         return best ? [best.currentSrc || best.src, best.alt || ''] : null
       })()`) as [string, string] | null
       const pick = found && webPickFrom({ link: nav.url, image: found[0], title: found[1] }, 'pinterest', nav.url)

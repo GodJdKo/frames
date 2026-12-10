@@ -243,10 +243,15 @@ final class SiteBrowser: NSObject, WKUIDelegate, WKScriptMessageHandler {
     func currentPin() async -> [MediaSource] {
         let script = """
         (() => {
-          const best = [...document.images].filter(i => i.src.includes('pinimg.com'))
-            .map(i => ({ i, area: i.getBoundingClientRect().width * i.getBoundingClientRect().height }))
-            .sort((a, b) => b.area - a.area)[0];
-          return best ? [best.i.currentSrc || best.i.src, best.i.alt || ''] : null;
+          // The open pin's own picture, never one from the "more like this" grid under it.
+          const area = i => { const r = i.getBoundingClientRect(); return r.width * r.height; };
+          const largest = list => list.filter(i => i.src.includes('pinimg.com') && area(i) > 0).sort((a, b) => area(b) - area(a))[0];
+          const id = (location.pathname.match(/\/pin\/([^/]+)/) || [])[1];
+          const otherPin = i => { const a = i.closest('a[href*="/pin/"]'); return a && !(id && a.getAttribute('href').includes('/pin/' + id)); };
+          const best = largest([...document.querySelectorAll('img[data-test-id="pin-closeup-image"], [data-test-id="pin-closeup-image"] img')])
+            || largest([...document.querySelectorAll('[data-test-id="CloseupMainPin"] img')].filter(i => !otherPin(i)))
+            || largest([...document.images].filter(i => !otherPin(i)));
+          return best ? [best.currentSrc || best.src, best.alt || ''] : null;
         })()
         """
         guard let found = try? await webView.evaluateJavaScript(script) as? [String], found.count == 2 else { return [] }
