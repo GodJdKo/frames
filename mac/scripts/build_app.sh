@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 # ARCHS is empty for a quick build for this Mac; the GitHub build passes both processor types.
 # VERSION is the number the app reports and compares when it looks for updates; a release build sets it from the tag.
-VERSION="${VERSION:-1.0.1}"
+VERSION="${VERSION:-1.5}"
 [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]] || { echo "VERSION must look like 1.2.3, not '$VERSION'" >&2; exit 1; }
 swift build -c release ${ARCHS:-}
 APP=build/Frames.app
