@@ -1,0 +1,43 @@
+name: "🐛 Something's wrong"
+description: Frames crashed, did something odd, or didn't do what you expected.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time! Plain words are perfect, no need to be technical. You can write in English or French.
+        Merci ! Des mots simples suffisent, vous pouvez écrire en français.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What were you doing, and what went wrong?
+      placeholder: I dragged a picture from Pinterest onto my moodboard and…
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect instead?
+  - type: dropdown
+    id: computer
+    attributes:
+      label: Which computer?
+      options:
+        - Mac
+        - Windows
+        - Both
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Frames version (if you know it)
+      description: Shown in Settings.
+      placeholder: "1.5"
+  - type: textarea
+    id: pictures
+    attributes:
+      label: Screenshots or a short video
+      description: Drag them into this box. They help a lot.

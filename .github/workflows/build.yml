@@ -1,13 +1,13 @@
-# Builds both apps on every push, except one that only changes documentation, screenshots or the licence.
+# Builds both apps on every push, except one that only changes documentation, screenshots, the website or the licence.
 # Pushing a tag such as v1.0.0 always builds, and also publishes them as a download.
 name: Build
 on:
   push:
     branches: ['**']
     tags: ['v*']
-    paths-ignore: ['**.md', 'docs/images/**', 'LICENSE'] # not applied to tags
+    paths-ignore: ['**.md', 'docs/images/**', 'LICENSE', 'site/**', '.github/ISSUE_TEMPLATE/**', '.github/workflows/pages.yml'] # not applied to tags
   pull_request:
-    paths-ignore: ['**.md', 'docs/images/**', 'LICENSE']
+    paths-ignore: ['**.md', 'docs/images/**', 'LICENSE', 'site/**', '.github/ISSUE_TEMPLATE/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
