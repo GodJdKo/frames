@@ -4,9 +4,9 @@ import {
   BoardSection, CanvasItem, FontSpecimen, Moodboard, Point, Project, Rect, Size, Stroke, TextSize, UUID, Viewport, fontScaleRange, isVideo, moodboardOf, projectAddToPalette, textPoints, textSizeOf, uuid,
 } from '../shared/model'
 import {
-  Alignment, Corner, addSpecimens, addSwatches, align, arrangeLines, autoArrange, bringToFront, corners, distribute, drawStroke, duplicateItem, eraseAt, expandGroups,
+  Alignment, Corner, addSpecimens, addSwatches, align, arrangeLines, autoArrange, bringForward, bringToFront, corners, distribute, drawStroke, duplicateItem, eraseAt, expandGroups,
   clampScale, fitting, group, intersects, itemAsset, itemBounds, itemRotation, offsetRect, onScreen, openSpot, placement, recolor, rect, removeItems, resizeFromCorner, resizeTurned,
-  rh, rw, rx, ry, scaleItems, sendToBack, setFontScale, snapRect, specimenHeight, toCanvas, toScreen, toStored, ungroup, unionRects, updateItem, zoomed, midX, midY,
+  rh, rw, rx, ry, scaleItems, sendBackward, sendToBack, setFontScale, snapRect, specimenHeight, toCanvas, toScreen, toStored, ungroup, unionRects, updateItem, zoomed, midX, midY,
 } from '../shared/board'
 import { pinterestCandidates } from '../shared/web'
 import { announce, edit, endCoalescing, navigate, warn } from './store'
@@ -98,6 +98,12 @@ export function MoodboardView({ project, section, board }: { project: Project; s
   /** Lets items slide to where a change puts them, as the Mac's spring does. */
   const glide = () => { window.clearTimeout(glideTimer.current); setGliding(true); glideTimer.current = window.setTimeout(() => setGliding(false), 480) }
   const [groupEditing, setGroupEditing] = useState<UUID>()
+  /** Items just moved a layer, for a short pop up or dip down; `n` restarts the animation. */
+  const [layerNudge, setLayerNudge] = useState<{ ids: Set<UUID>; up: boolean; n: number }>()
+  /** One press of + or -, so holding it on to the very top or bottom undoes as one step. */
+  const layerPress = useRef({ key: '', held: false })
+  /** Set when + or - is pressed mid-drag: the held items then stack in their new layer, not above everything. */
+  const [layeredDrag, setLayeredDrag] = useState(false)
 
   const mutate = useCallback((fn: (m: Moodboard) => void, coalesce?: string) =>
     edit(lib => { const m = findBoard(lib, project.id, section.id); if (m) fn(m) }, { coalesce }), [project.id, section.id])
@@ -397,6 +403,23 @@ export function MoodboardView({ project, section, board }: { project: Project; s
     { label: tr('Ungroup'), disabled: !items.some(i => ids.has(i.id) && i.groupID), onClick: () => mutate(m => ungroup(m, ids)) },
   ]
 
+  /** + and -: one layer up or down per press; held down, the selection goes to the very top or bottom. */
+  const moveLayer = (ids: Set<UUID>, up: boolean, held: boolean) => {
+    const press = layerPress.current
+    if (held) { if (press.held) return; press.held = true }
+    else { press.held = false; press.key = `layer-${uuid()}` }
+    const apply = (m: Moodboard) => {
+      if (held) { if (up) bringToFront(m, ids); else sendToBack(m, ids) }
+      else if (up) bringForward(m, ids); else sendBackward(m, ids)
+    }
+    const trial = { ...board, items: [...board.items] }
+    apply(trial)
+    if (trial.items.every((i, n) => i.id === board.items[n].id)) return
+    mutate(apply, press.key)
+    setLayerNudge(n => ({ ids: new Set(ids), up, n: (n?.n ?? 0) + 1 }))
+    if (lifted) setLayeredDrag(true)
+  }
+
   // Paste and the keyboard. Registered again on each render so the handlers are never stale.
   useEffect(() => {
     const paste = async (e: ClipboardEvent) => {
@@ -424,6 +447,7 @@ export function MoodboardView({ project, section, board }: { project: Project; s
       else if (mod && k === '0') zoomTo(1)
       else if (!mod && k === ']' && s.size) mutate(m => bringToFront(m, s))
       else if (!mod && k === '[' && s.size) mutate(m => sendToBack(m, s))
+      else if (!mod && !e.altKey && ['+', '=', '-', '_'].includes(k) && s.size) moveLayer(s, k === '+' || k === '=', e.repeat)
       else if (k.startsWith('arrow') && s.size === 1 && keepsLayout(board) && (parentOf(board, [...s][0]) !== undefined || hasChildren(board, [...s][0]))) {
         const id = [...s][0]
         const next = neighbour(id, k === 'arrowleft' ? -1 : k === 'arrowright' ? 1 : 0, k === 'arrowup' ? -1 : k === 'arrowdown' ? 1 : 0)
@@ -575,7 +599,7 @@ export function MoodboardView({ project, section, board }: { project: Project; s
       const o = overRef.current
       const link = g.moved && g.toNote ? noteLinkFor(g.ids) : undefined
       noteDrops.end()
-      setLifted(false); setToNote(false); setDropTarget(undefined); setGhosts(new Map())
+      setLifted(false); setLayeredDrag(false); setToNote(false); setDropTarget(undefined); setGhosts(new Map())
       // Dropped on a note: the note links to it, and it goes back where it was.
       if (link && noteDrops.drop(lastPointer.current[0], lastPointer.current[1], link.link, link.title)) { glide() }
       else if (g.moved && mind && g.delta) {
@@ -751,7 +775,8 @@ export function MoodboardView({ project, section, board }: { project: Project; s
           const central = mind && parentOf(board, item.id) === undefined
           const node = mind ? { color: branchColor(board, item.id), central } : undefined
           const classes = ['mood-item', node ? 'node' : '', node && 'text' in item.content ? 'text-node' : '', central ? 'central' : '',
-            dropTarget === item.id ? 'drop-target' : '', moving ? 'lifted' : '', moving && toNote ? 'to-note' : ''].filter(Boolean).join(' ')
+            dropTarget === item.id ? 'drop-target' : '', moving ? 'lifted' : '', moving && layeredDrag ? 'layered' : '', moving && toNote ? 'to-note' : '',
+            layerNudge?.ids.has(item.id) ? `layer-${layerNudge.up ? 'up' : 'down'}-${layerNudge.n % 2}` : ''].filter(Boolean).join(' ')
           const style: React.CSSProperties & Record<string, string | number | undefined> = {
             left: rx(item.frame), top: ry(item.frame), width: rw(item.frame), height: rh(item.frame), transform: item.rotation ? `rotate(${item.rotation}deg)` : undefined,
             '--node': node ? node.color ?? 'var(--text)' : undefined,

@@ -138,6 +138,40 @@ export const updateItem = (m: Moodboard, id: UUID, change: (i: CanvasItem) => vo
 export const removeItems = (m: Moodboard, ids: Set<UUID>) => { m.items = m.items.filter(i => !ids.has(i.id)); pruneMindMap(m) }
 export const bringToFront = (m: Moodboard, ids: Set<UUID>) => { m.items = [...m.items.filter(i => !ids.has(i.id)), ...m.items.filter(i => ids.has(i.id))] }
 export const sendToBack = (m: Moodboard, ids: Set<UUID>) => { m.items = [...m.items.filter(i => ids.has(i.id)), ...m.items.filter(i => !ids.has(i.id))] }
+/** Moves each of these up one layer: just above the next item over it that it overlaps, so every press shows. */
+export function bringForward(m: Moodboard, ids: Set<UUID>): boolean {
+  const items = [...m.items]
+  let moved = false
+  for (let i = items.length - 1; i >= 0; i--) {
+    if (!ids.has(items[i].id)) continue
+    const b = itemBounds(items[i])
+    let j = i + 1
+    while (j < items.length && (ids.has(items[j].id) || !intersects(itemBounds(items[j]), b))) j++
+    if (j === items.length) continue
+    const [item] = items.splice(i, 1)
+    items.splice(j, 0, item)
+    moved = true
+  }
+  if (moved) m.items = items
+  return moved
+}
+/** Moves each of these down one layer: just under the next item below it that it overlaps. */
+export function sendBackward(m: Moodboard, ids: Set<UUID>): boolean {
+  const items = [...m.items]
+  let moved = false
+  for (let i = 0; i < items.length; i++) {
+    if (!ids.has(items[i].id)) continue
+    const b = itemBounds(items[i])
+    let j = i - 1
+    while (j >= 0 && (ids.has(items[j].id) || !intersects(itemBounds(items[j]), b))) j--
+    if (j < 0) continue
+    const [item] = items.splice(i, 1)
+    items.splice(j, 0, item)
+    moved = true
+  }
+  if (moved) m.items = items
+  return moved
+}
 export function expandGroups(m: Moodboard, ids: Set<UUID>): Set<UUID> {
   const groups = new Set(m.items.filter(i => ids.has(i.id) && i.groupID).map(i => i.groupID))
   return new Set([...ids, ...m.items.filter(i => i.groupID && groups.has(i.groupID)).map(i => i.id)])

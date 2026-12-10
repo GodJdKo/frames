@@ -39,6 +39,11 @@ struct MoodboardView: View {
     @State private var pendingFrames: [UUID: CGRect] = [:]
     /// The pointer is over a note in another area: letting go links the dragged element there.
     @State private var draggingToNote = false
+    /// Items just moved a layer with + or -, for a short pop up or dip down.
+    @State private var layerNudge: (ids: Set<UUID>, up: Bool)?
+    /// One press of + or -, so holding it on to the very top or bottom undoes as one step.
+    @State private var layerPress = ""
+    @State private var layerHeld = false
 
     private static let lift = Animation.spring(response: 0.28, dampingFraction: 0.72)
     private static let settleSpring = Animation.spring(response: 0.38, dampingFraction: 0.78)
@@ -272,6 +277,8 @@ struct MoodboardView: View {
         .rotationEffect(.degrees(displayedRotation(item)))
         // Picked up: a little larger, with a shadow, so it reads as held above the board.
         .scaleEffect(isLifted(item) ? 1.04 : 1)
+        // Moved a layer: a small pop toward you when it comes up, a small dip when it goes down.
+        .scaleEffect(layerNudge?.ids.contains(item.id) == true ? (layerNudge!.up ? 1.035 : 0.965) : 1)
         .shadow(color: .black.opacity(isLifted(item) ? 0.35 : 0), radius: isLifted(item) ? 10 : 0, y: isLifted(item) ? 6 : 0)
         .opacity(dragPreview[item.id] != nil ? 0.75 : 1)
         // Over a note in another area: the element shrinks back, it will be linked, not moved.
@@ -1396,6 +1403,11 @@ struct MoodboardView: View {
         case .front, .back:
             guard !selection.isEmpty else { return false }
             edit { if case .front = key { $0.bringToFront(selection) } else { $0.sendToBack(selection) } }
+        case .layerUp(let held), .layerDown(let held):
+            guard !selection.isEmpty else { return false }
+            var up = false
+            if case .layerUp = key { up = true }
+            moveLayer(up: up, held: held)
         case .arrow(let dx, let dy):
             guard !selection.isEmpty else { return false }
             if board.keepsLayout, selection.count == 1, let id = selection.first,
@@ -1409,6 +1421,34 @@ struct MoodboardView: View {
             }
         }
         return true
+    }
+}
+
+extension MoodboardView {
+    /// + and -: one layer up or down per press; held down, the selection goes to the very top or bottom.
+    fileprivate func moveLayer(up: Bool, held: Bool) {
+        if held {
+            guard !layerHeld else { return }
+            layerHeld = true
+        } else {
+            layerHeld = false
+            layerPress = "layer-\(UUID().uuidString)"
+        }
+        let ids = selection
+        var moved = false
+        edit(coalescing: layerPress) { b in
+            let before = b.items.map(\.id)
+            if held { if up { b.bringToFront(ids) } else { b.sendToBack(ids) } }
+            else { _ = up ? b.bringForward(ids) : b.sendBackward(ids) }
+            moved = b.items.map(\.id) != before
+        }
+        guard moved else { return }
+        withAnimation(.spring(response: 0.16, dampingFraction: 0.6)) { layerNudge = (ids, up) }
+        let nudge = layerNudge
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
+            guard layerNudge?.ids == nudge?.ids, layerNudge?.up == nudge?.up else { return }
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { layerNudge = nil }
+        }
     }
 }
 
