@@ -629,3 +629,5 @@ Show|Afficher|Mostrar|Anzeigen|Mostra
 Blocks: headings, lists, quotes|Blocs : titres, listes, citations|Bloques: títulos, listas, citas|Blöcke: Überschriften, Listen, Zitate|Blocchi: titoli, elenchi, citazioni
 Show everything|Tout afficher|Mostrar todo|Alles zeigen|Mostra tutto
 Zoom to the selection|Zoomer sur la sélection|Ampliar la selección|Auf Auswahl zoomen|Zoom sulla selezione
+Add Text|Ajouter du texte|Añadir texto|Text hinzufügen|Aggiungi testo
+Add Images or Videos…|Ajouter des images ou des vidéos…|Añadir imágenes o vídeos…|Bilder oder Videos hinzufügen…|Aggiungi immagini o video…

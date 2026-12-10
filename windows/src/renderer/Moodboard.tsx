@@ -779,6 +779,19 @@ export function MoodboardView({ project, section, board }: { project: Project; s
     if (style) { menu.open(e, groupMenu(style)); return }
     const id = (e.target as HTMLElement).closest<HTMLElement>('[data-item]')?.dataset.item
     const item = id ? byId.get(id) : undefined
+    if (!item && !drawing && !mind && !typography) {
+      // On an empty spot: what the bar offers, where the click was.
+      const at = canvasPoint(e)
+      menu.open(e, [
+        { label: tr('Add Images or Videos…'), onClick: () => void chooseAndImport('media').then(list => addImported(list, at)) },
+        { label: tr('Add Text'), onClick: () => addText(at) },
+        divider,
+        { label: tr('Select All'), disabled: !items.length, onClick: () => { const hidden = hiddenIDs(board); setSel(new Set(items.filter(i => !hidden.has(i.id)).map(i => i.id))) } },
+        { label: tr('Show everything'), disabled: !items.length, onClick: fit },
+        { label: tr('Actual size'), onClick: () => zoomTo(1) },
+      ])
+      return
+    }
     if (!item || drawing) { e.preventDefault(); return }
     const targets = sel.has(item.id) ? sel : expandGroups(board, new Set([item.id]))
     if (!sel.has(item.id)) setSel(targets)
