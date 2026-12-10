@@ -34,43 +34,59 @@ extension Library {
     @discardableResult
     public mutating func transfer(_ ids: Set<UUID>, from: SectionAddress, to: SectionAddress, move: Bool,
                                   at spot: TransferSpot? = nil) -> Int {
-        guard from != to, let source = section(at: from), let target = section(at: to) else { return 0 }
-        var taken: [(id: UUID, frame: StoryboardFrame?, item: CanvasItem?)] = []
-        switch source.content {
-        case .storyboard(let board):
-            for frame in board.frames where ids.contains(frame.id) { taken.append((frame.id, frame, nil)) }
-        case .moodboard(let board):
-            for item in board.items where ids.contains(item.id) { taken.append((item.id, nil, item)) }
-        case .palette:
-            return 0
+        guard from != to, let source = section(at: from), section(at: to) != nil else { return 0 }
+        let arrived = place(source.elements(ids), in: to, at: spot).arrived
+        if move {
+            updateSection(at: from) {
+                switch $0.content {
+                case .storyboard(var board):
+                    board.remove(arrived)
+                    $0.content = .storyboard(board)
+                case .moodboard(var board):
+                    board.remove(arrived)
+                    $0.content = .moodboard(board)
+                case .palette:
+                    break
+                }
+            }
         }
+        return arrived.count
+    }
+
+    /// Adds copies of elements to a section, converting between frames and canvas items.
+    /// `arrived`: the ids, among the elements, of those that went in; `added`: the ids of the copies.
+    @discardableResult
+    public mutating func place(_ elements: BoardElements, in to: SectionAddress,
+                               at spot: TransferSpot? = nil) -> (arrived: Set<UUID>, added: [UUID]) {
+        guard let target = section(at: to) else { return ([], []) }
         var arrived: Set<UUID> = []
+        var added: [UUID] = []
         switch target.content {
         case .storyboard(var board):
-            var added: [StoryboardFrame] = []
-            for entry in taken {
-                if let frame = entry.frame {
-                    var copy = frame
-                    copy.id = UUID()
-                    copy.scene = nil
-                    added.append(copy)
-                } else if let item = entry.item, let asset = item.asset {
-                    added.append(StoryboardFrame(asset: asset, note: item.note))
-                } else {
-                    continue
-                }
-                arrived.insert(entry.id)
+            var frames: [StoryboardFrame] = []
+            for frame in elements.frames {
+                var copy = frame
+                copy.id = UUID()
+                copy.scene = nil
+                frames.append(copy)
+                arrived.insert(frame.id)
+            }
+            for item in elements.items {
+                guard let asset = item.asset else { continue }
+                frames.append(StoryboardFrame(asset: asset, note: item.note))
+                arrived.insert(item.id)
             }
             if case .index(let i)? = spot {
-                board.frames.insert(contentsOf: added, at: min(max(i, 0), board.frames.count))
+                board.frames.insert(contentsOf: frames, at: min(max(i, 0), board.frames.count))
             } else {
-                board.frames.append(contentsOf: added)
+                board.frames.append(contentsOf: frames)
             }
+            added = frames.map(\.id)
             updateSection(at: to) { $0.content = .storyboard(board) }
         case .moodboard(var board):
             var groups: [UUID: UUID] = [:]
             let before = Set(board.items.map(\.id))
-            let incoming = taken.compactMap(\.frame)
+            let incoming = elements.frames
             var center = board.openSpot
             if case .point(let p, _)? = spot { center = p }
             let spots = CanvasGeometry.placement(for: incoming.map(\.asset), around: center)
@@ -86,7 +102,7 @@ extension Library {
                 }
                 arrived.insert(frame.id)
             }
-            let canvasItems = taken.compactMap(\.item)
+            let canvasItems = elements.items
             // Items keep their arrangement, centred where they are dropped.
             let box = canvasItems.dropFirst().reduce(canvasItems.first?.frame ?? .zero) { $0.union($1.frame) }
             let shift = spot == nil ? CGSize.zero : CGSize(width: center.x - box.midX, height: center.y - box.midY)
@@ -106,38 +122,46 @@ extension Library {
                 arrived.insert(item.id)
             }
             // Branches between items that came together stay, on a mind map.
-            if board.isMindMap, case .moodboard(let old) = source.content {
-                let kept = (old.links ?? []).compactMap { link -> MindLink? in
+            if board.isMindMap {
+                let kept = elements.links.compactMap { link -> MindLink? in
                     guard let p = renamed[link.parent], let c = renamed[link.child] else { return nil }
                     return MindLink(parent: p, child: c)
                 }
                 if !kept.isEmpty { board.links = (board.links ?? []) + kept }
             }
+            added = board.items.map(\.id).filter { !before.contains($0) }
             if board.isMindMap, case .point(_, let parent?)? = spot {
-                let newIDs = board.items.map(\.id).filter { !before.contains($0) }
-                let tops = newIDs.filter { board.parent(of: $0) == nil }
+                let tops = added.filter { board.parent(of: $0) == nil }
                 for id in tops where board.link(id, to: parent) { board.place(id, under: parent) }
                 board.layoutMindMap()
             }
             updateSection(at: to) { $0.content = .moodboard(board) }
         case .palette:
-            return 0
+            break
         }
-        if move {
-            updateSection(at: from) {
-                switch $0.content {
-                case .storyboard(var board):
-                    board.remove(arrived)
-                    $0.content = .storyboard(board)
-                case .moodboard(var board):
-                    board.remove(arrived)
-                    $0.content = .moodboard(board)
-                case .palette:
-                    break
-                }
-            }
+        return (arrived, added)
+    }
+}
+
+/// Frames or canvas items taken from a section, with the branches between them: what Copy To and ⌘C carry.
+public struct BoardElements: Codable, Sendable {
+    public var frames: [StoryboardFrame] = []
+    public var items: [CanvasItem] = []
+    public var links: [MindLink] = []
+    public var isEmpty: Bool { frames.isEmpty && items.isEmpty }
+}
+
+extension BoardSection {
+    public func elements(_ ids: Set<UUID>) -> BoardElements {
+        switch content {
+        case .storyboard(let board):
+            return BoardElements(frames: board.frames.filter { ids.contains($0.id) })
+        case .moodboard(let board):
+            return BoardElements(items: board.items.filter { ids.contains($0.id) },
+                                 links: (board.links ?? []).filter { ids.contains($0.parent) && ids.contains($0.child) })
+        case .palette:
+            return BoardElements()
         }
-        return arrived.count
     }
 }
 

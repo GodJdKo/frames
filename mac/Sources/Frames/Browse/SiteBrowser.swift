@@ -495,6 +495,9 @@ struct SiteView: View {
                         favourites.toggle(url, name: browser.title.isEmpty ? (url.host() ?? "Site") : String(browser.title.prefix(24)))
                     }
                 }
+                if let url = browser.url, url.scheme == "http" || url.scheme == "https" {
+                    BarButton(symbol: "arrow.up.right.square", help: "Open in Your Browser") { NSWorkspace.shared.open(url) }
+                }
                 if browser.loading { ProgressView().controlSize(.small) }
             }
             .buttonStyle(.plain)

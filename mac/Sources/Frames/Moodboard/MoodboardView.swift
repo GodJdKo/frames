@@ -13,6 +13,8 @@ struct MoodboardView: View {
     @State private var camera: Viewport
     @State private var size: CGSize = .zero
     @State private var selection: Set<UUID> = []
+    /// Where the last right-click landed, for the menu of an empty spot.
+    @State private var menuPoint: CGPoint?
     @State private var editing: Editing?
     @State private var interaction: Interaction?
     @State private var marquee: CGRect?
@@ -154,7 +156,9 @@ struct MoodboardView: View {
                     store.edit { $0.transfer(payload.ids, from: payload.from, to: address, move: false, at: .point(spot, parent: parent)) }
                 }
             }))
-            .background(WorkspaceEvents(onKey: handle, onScroll: scroll, onMagnify: magnify))
+            .contextMenu { emptySpotMenu }
+            .background(WorkspaceEvents(onKey: handle, onScroll: scroll, onMagnify: magnify,
+                                        onRightClick: { menuPoint = $0 }))
             .onAppear { size = geo.size }
             .onChange(of: geo.size) { _, new in size = new }
         }
@@ -627,6 +631,33 @@ struct MoodboardView: View {
     private func fit() {
         guard !board.items.isEmpty else { return withAnimation(.snappy) { camera = Viewport() } }
         withAnimation(.snappy) { show(.fitting(CanvasGeometry.union(board.items.map(\.visibleBounds)), in: size)) }
+    }
+
+    /// Right-click on an empty spot: what the bar offers, where the click was.
+    @ViewBuilder private var emptySpotMenu: some View {
+        if !board.isMindMap && board.purpose != .typography && !sketching {
+            let point = viewport.toCanvas(menuPoint ?? center)
+            Button("Add Images or Videos…") {
+                let chosen = MediaImport.chooseFiles()
+                if !chosen.isEmpty { MediaImport.add(chosen, store: store) { place($0, around: point) } }
+            }
+            Button("Add Text") { addText(at: point) }
+            Divider()
+            Button("Select All") { selection = Set(shownItems.map(\.id)) }
+                .disabled(board.items.isEmpty)
+            Button("Show Everything", action: fit)
+                .disabled(board.items.isEmpty)
+            Button("Actual size") { zoom(to: 1) }
+        }
+    }
+
+    /// ⇧2: the selection fills the view, zoomed in up to 4×.
+    private func fitSelection() {
+        let chosen = board.items.filter { selection.contains($0.id) }
+        guard !chosen.isEmpty else { return }
+        withAnimation(.snappy) {
+            show(.fitting(CanvasGeometry.union(chosen.map(\.visibleBounds)), in: size, maxScale: 4))
+        }
     }
 
     private func saveCamera() { store.setViewport(camera, section: sectionID, in: projectID) }
@@ -1411,7 +1442,24 @@ struct MoodboardView: View {
             if sketching { stopSketching(); return true }
             guard !selection.isEmpty else { return false }
             selection = []
+        case .copy, .cut:
+            guard !selection.isEmpty, ElementClipboard.copy(selection, from: address, store: store) else { return false }
+            if case .cut = key { delete(selection) }
         case .paste:
+            if let copied = ElementClipboard.copied {
+                // Pasted on the board it came from, it lands just beside the original; elsewhere, in the middle of the view.
+                var point = viewport.toCanvas(center)
+                if copied.section == sectionID, !copied.elements.items.isEmpty {
+                    let own = CanvasGeometry.union(copied.elements.items.map(\.frame))
+                    point = CGPoint(x: own.midX + 24, y: own.midY + 24)
+                }
+                var added: [UUID] = []
+                withAnimation(.snappy) {
+                    added = ElementClipboard.paste(copied, into: address, at: .point(point), store: store)
+                }
+                if !added.isEmpty { selection = Set(added) }
+                return true
+            }
             let sources = MediaImport.fromPasteboard()
             guard !sources.isEmpty else { return false }
             let point = viewport.toCanvas(center)
@@ -1442,6 +1490,9 @@ struct MoodboardView: View {
         case .zoomOut: zoom(to: camera.scale / 1.25)
         case .actualSize: zoom(to: 1)
         case .fit: fit()
+        case .fitSelection:
+            guard !selection.isEmpty else { return false }
+            fitSelection()
         case .front, .back:
             guard !selection.isEmpty else { return false }
             edit { if case .front = key { $0.bringToFront(selection) } else { $0.sendToBack(selection) } }
