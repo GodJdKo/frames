@@ -14,6 +14,10 @@ public final class LibraryStore {
     public var showsRecovery = false
     public var showsDeckExport = false
     public var showsTemplates = false
+    /// A note to show in the notes view, asked for by a link or a board.
+    public var openNote: UUID?
+    /// What is selected on the board being looked at, so a note can link to it.
+    public var boardSelection: BoardSelection?
     /// A passing message that needs no answer.
     public private(set) var notice: String?
 
@@ -310,7 +314,26 @@ public final class LibraryStore {
     }
 }
 
+/// The selection on a board, as notes see it.
+public struct BoardSelection: Equatable, Sendable {
+    public var project: UUID
+    public var section: UUID
+    /// Canvas items or storyboard frames.
+    public var ids: [UUID]
+
+    public init(project: UUID, section: UUID, ids: [UUID]) {
+        self.project = project
+        self.section = section
+        self.ids = ids
+    }
+}
+
 extension LibraryStore {
+    /// Changes a project's notes. Typing into one note is one undo step at a time.
+    public func editNotes(in projectID: UUID, coalescing key: String? = nil, _ change: (inout Project) -> Void) {
+        edit(coalescing: key) { $0.updateProject(projectID, change) }
+    }
+
     public func editPalette(_ sectionID: UUID, in projectID: UUID, coalescing key: String? = nil,
                             _ change: (inout ColourPalette) -> Void) {
         edit(coalescing: key) { library in

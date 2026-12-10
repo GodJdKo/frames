@@ -321,8 +321,9 @@ extension Moodboard {
         }
     }
 
-    /// New identities for every item, keeping branches and folds.
-    public mutating func renewItemIdentifiers() {
+    /// New identities for every item, keeping branches and folds. Returns each old id with its new one.
+    @discardableResult
+    public mutating func renewItemIdentifiers() -> [UUID: UUID] {
         var map: [UUID: UUID] = [:]
         for i in items.indices {
             let new = UUID()
@@ -334,6 +335,7 @@ extension Moodboard {
             return MindLink(parent: p, child: c)
         }
         collapsed = collapsed?.compactMap { map[$0] }
+        return map
     }
 
     /// Copies branches between items for their copies.

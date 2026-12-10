@@ -84,6 +84,7 @@ struct SectionBar: View {
             Button("Move Left") { update { $0.moveSection(section.id, to: place(tabs[index - 1].id)) } }.disabled(index == 0)
             Button("Move Right") { update { $0.moveSection(section.id, to: place(tabs[index + 1].id)) } }
                 .disabled(index == tabs.count - 1)
+            NoteLinkMenu(projectID: project.id, link: .section(section.id))
             Divider()
             Button("Close Section") { close(section.id) }.disabled(tabs.count < 2)
         }

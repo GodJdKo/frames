@@ -508,3 +508,50 @@ Restore Area|Rétablir la zone|Restaurar área|Bereich wiederherstellen|Ripristi
 Close Area|Fermer la zone|Cerrar área|Bereich schließen|Chiudi area
 Area: change what it shows, split or close it|Zone : changer ce qu'elle affiche, la scinder ou la fermer|Área: cambiar lo que muestra, dividirla o cerrarla|Bereich: Inhalt ändern, teilen oder schließen|Area: cambia cosa mostra, dividila o chiudila
 Notes will appear here.|Les notes apparaîtront ici.|Las notas aparecerán aquí.|Notizen erscheinen hier.|Le note appariranno qui.
+Start writing… Type / for blocks, ⌘K to link.|Écrivez… Tapez / pour les blocs, ⌘K pour lier.|Empieza a escribir… Escribe / para bloques, ⌘K para enlazar.|Schreib los… Tippe / für Blöcke, ⌘K zum Verlinken.|Inizia a scrivere… Digita / per i blocchi, ⌘K per collegare.
+Remove Link|Retirer le lien|Quitar enlace|Link entfernen|Rimuovi collegamento
+link|lien|enlace|Link|collegamento
+Heading 1|Titre 1|Título 1|Überschrift 1|Titolo 1
+Heading 2|Titre 2|Título 2|Überschrift 2|Titolo 2
+Heading 3|Titre 3|Título 3|Überschrift 3|Titolo 3
+Bulleted List|Liste à puces|Lista con viñetas|Aufzählung|Elenco puntato
+Numbered List|Liste numérotée|Lista numerada|Nummerierte Liste|Elenco numerato
+To-do List|Liste de tâches|Lista de tareas|To-do-Liste|Elenco di attività
+Quote|Citation|Cita|Zitat|Citazione
+Code Block|Bloc de code|Bloque de código|Codeblock|Blocco di codice
+Divider|Séparateur|Separador|Trennlinie|Separatore
+Link to the Board…|Lier au plan de travail…|Enlazar al tablero…|Mit der Arbeitsfläche verlinken…|Collega alla tavola…
+Open the note “{0}”|Ouvrir la note « {0} »|Abrir la nota «{0}»|Notiz „{0}“ öffnen|Apri la nota «{0}»
+Show notes tagged #{0}|Afficher les notes avec #{0}|Mostrar notas con #{0}|Notizen mit #{0} zeigen|Mostra le note con #{0}
+What this linked to is gone|Ce que ce lien visait n’existe plus|Lo que enlazaba ya no existe|Das verlinkte Element gibt es nicht mehr|Ciò che collegava non esiste più
+Image|Image|Imagen|Bild|Immagine
+Video|Vidéo|Vídeo|Video|Video
+Text|Texte|Texto|Text|Testo
+Sketch|Croquis|Boceto|Skizze|Schizzo
+Font|Police|Fuente|Schrift|Font
+Frame|Vignette|Fotograma|Bild|Riquadro
+Search notes|Rechercher dans les notes|Buscar en las notas|Notizen durchsuchen|Cerca nelle note
+New note|Nouvelle note|Nueva nota|Neue Notiz|Nuova nota
+New Note|Nouvelle note|Nueva nota|Neue Notiz|Nuova nota
+No notes yet|Pas encore de notes|Aún no hay notas|Noch keine Notizen|Ancora nessuna nota
+No matching notes|Aucune note ne correspond|Ninguna nota coincide|Keine passenden Notizen|Nessuna nota corrispondente
+Pin to Top|Épingler en haut|Fijar arriba|Oben anheften|Fissa in alto
+Unpin|Désépingler|Dejar de fijar|Loslösen|Rimuovi dall’alto
+Copy as Markdown|Copier en Markdown|Copiar como Markdown|Als Markdown kopieren|Copia come Markdown
+Delete Note|Supprimer la note|Eliminar nota|Notiz löschen|Elimina nota
+Bold (⌘B)|Gras (⌘B)|Negrita (⌘B)|Fett (⌘B)|Grassetto (⌘B)
+Italic (⌘I)|Italique (⌘I)|Cursiva (⌘I)|Kursiv (⌘I)|Corsivo (⌘I)
+Strikethrough (⇧⌘X)|Barré (⇧⌘X)|Tachado (⇧⌘X)|Durchgestrichen (⇧⌘X)|Barrato (⇧⌘X)
+Highlight (⇧⌘H)|Surligner (⇧⌘H)|Resaltar (⇧⌘H)|Hervorheben (⇧⌘H)|Evidenzia (⇧⌘H)
+To-do (⇧⌘L)|Tâche (⇧⌘L)|Tarea (⇧⌘L)|To-do (⇧⌘L)|Attività (⇧⌘L)
+Turn the line into a heading, a list or a quote (or type /)|Transformer la ligne en titre, liste ou citation (ou tapez /)|Convertir la línea en título, lista o cita (o escribe /)|Zeile in Überschrift, Liste oder Zitat umwandeln (oder / tippen)|Trasforma la riga in titolo, elenco o citazione (o digita /)
+Link|Lier|Enlazar|Verlinken|Collega
+Link the selected words to a picture, a group, anything on a board, or another note (⌘K)|Lier les mots sélectionnés à une image, un groupe, n’importe quel élément d’un plan de travail ou une autre note (⌘K)|Enlazar las palabras seleccionadas a una imagen, un grupo, cualquier cosa de un tablero u otra nota (⌘K)|Markierte Wörter mit einem Bild, einer Gruppe, irgendetwas auf einer Arbeitsfläche oder einer anderen Notiz verlinken (⌘K)|Collega le parole selezionate a un’immagine, un gruppo, qualsiasi elemento di una tavola o un’altra nota (⌘K)
+Linked|Liés|Enlazados|Verlinkt|Collegati
+Selected on the Board|Sélection du plan de travail|Seleccionado en el tablero|Auswahl auf der Arbeitsfläche|Selezione sulla tavola
+Sections|Sections|Secciones|Abschnitte|Sezioni
+The Whole Section|Toute la section|Toda la sección|Ganzer Abschnitt|Tutta la sezione
+Another Note|Une autre note|Otra nota|Andere Notiz|Un’altra nota
+New Note About This|Nouvelle note à ce sujet|Nueva nota sobre esto|Neue Notiz dazu|Nuova nota su questo
+Copy Link for Notes|Copier le lien pour les notes|Copiar enlace para las notas|Link für Notizen kopieren|Copia collegamento per le note
+Link copied: select words in a note and paste|Lien copié : sélectionnez des mots dans une note et collez|Enlace copiado: selecciona palabras en una nota y pega|Link kopiert: Wörter in einer Notiz markieren und einfügen|Collegamento copiato: seleziona parole in una nota e incolla

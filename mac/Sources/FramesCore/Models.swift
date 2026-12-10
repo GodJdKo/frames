@@ -438,6 +438,8 @@ public struct Project: Codable, Identifiable, Equatable, Sendable {
     public var color: String?
     /// Sections whose tab is closed. They stay in the project and in the sidebar.
     public var closedSectionIDs: [UUID]?
+    /// Writing kept with the project, which can link to anything in its sections.
+    public var notes: [Note]?
 
     /// A new project starts with one moodboard. Everything else is added as needed.
     public init(id: UUID = UUID(), name: String) {
@@ -452,22 +454,31 @@ public struct Project: Codable, Identifiable, Equatable, Sendable {
     public mutating func renewIdentifiers() {
         id = UUID()
         let selected = sections.firstIndex { $0.id == selectedSectionID } ?? 0
+        // Old id to new, so links in notes follow.
+        var map: [UUID: UUID] = [:]
         for i in sections.indices {
-            sections[i].id = UUID()
+            let newID = UUID()
+            map[sections[i].id] = newID
+            sections[i].id = newID
             switch sections[i].content {
             case .storyboard(var board):
-                for j in board.frames.indices { board.frames[j].id = UUID() }
+                for j in board.frames.indices {
+                    let new = UUID()
+                    map[board.frames[j].id] = new
+                    board.frames[j].id = new
+                }
                 sections[i].content = .storyboard(board)
             case .moodboard(var board):
-                board.renewItemIdentifiers()
+                map.merge(board.renewItemIdentifiers()) { a, _ in a }
                 sections[i].content = .moodboard(board)
             case .palette(var palette):
-                palette.renewIdentifiers()
+                map.merge(palette.renewIdentifiers()) { a, _ in a }
                 sections[i].content = .palette(palette)
             }
         }
         selectedSectionID = sections[selected].id
         closedSectionIDs = nil
+        renewNotes(map)
     }
 
     /// A project read from outside must have something to show.
@@ -593,6 +604,7 @@ public struct TemplateSection: Equatable, Sendable {
 extension Project {
     /// Keeps sections and board settings, drops everything placed on them.
     public mutating func removeContent() {
+        notes = nil
         for i in sections.indices {
             switch sections[i].content {
             case .storyboard(var board):

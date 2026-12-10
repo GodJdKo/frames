@@ -64,6 +64,9 @@ struct StoryboardView: View {
                                                  target: $drop, perform: receive))
                 .background(OverlayScrollers())
             }
+            .onChange(of: selection) { _, id in
+                store.boardSelection = BoardSelection(project: projectID, section: sectionID, ids: id.map { [$0] } ?? [])
+            }
             .task(id: store.reveal) {
                 guard revealed != nil else { return }
                 selection = store.reveal
@@ -131,6 +134,7 @@ struct StoryboardView: View {
         Button("Present from Here") { present(from: frame.id) }
         Button("Colour Palette…") { sheet = .palette(frame.asset, item: nil) }
         Button("Details & Tags…") { sheet = .info(frame.asset) }
+        NoteLinkMenu(projectID: projectID, link: .element(section: sectionID, element: frame.id))
         if OfflineCopies.canKeep(frame.asset, store: store) {
             Button("Keep a Copy on This Mac") { OfflineCopies.keep(frame.asset, store: store) }
         }
