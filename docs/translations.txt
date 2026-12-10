@@ -595,3 +595,21 @@ Save a Copy…|Enregistrer une copie…|Guardar una copia…|Kopie sichern…|Sa
 Picture|Image|Imagen|Bild|Immagine
 Picture copied|Image copiée|Imagen copiada|Bild kopiert|Immagine copiata
 Open Source Page|Ouvrir la page source|Abrir página de origen|Quellseite öffnen|Apri pagina di origine
+Keyboard Shortcuts|Raccourcis clavier|Atajos de teclado|Tastaturkurzbefehle|Scorciatoie da tastiera
+General|Général|General|Allgemein|Generale
+Boards|Tableaux|Tableros|Boards|Bacheche
+Switch layout preset|Changer de disposition|Cambiar de disposición|Layout wechseln|Cambia layout
+Copy, cut, paste|Copier, couper, coller|Copiar, cortar, pegar|Kopieren, ausschneiden, einsetzen|Copia, taglia, incolla
+Select All|Tout sélectionner|Seleccionar todo|Alles auswählen|Seleziona tutto
+Move by 1 point, or 10 with Shift|Déplacer de 1 point, ou 10 avec Maj|Mover 1 punto, o 10 con Mayús|Um 1 Punkt verschieben, mit Umschalt um 10|Sposta di 1 punto, o 10 con Maiusc
+One layer up or down; hold for the top or bottom|Monter ou descendre d’un plan ; maintenir pour aller tout en haut ou en bas|Subir o bajar una capa; mantén pulsado para ir arriba o abajo del todo|Eine Ebene nach oben oder unten; gedrückt halten für ganz oben oder unten|Su o giù di un livello; tieni premuto per andare in cima o in fondo
+Zoom in, out, actual size|Zoom avant, arrière, taille réelle|Acercar, alejar, tamaño real|Vergrößern, verkleinern, Originalgröße|Ingrandisci, riduci, dimensioni reali
+Move around the board|Se déplacer dans le tableau|Moverse por el tablero|Im Board bewegen|Muoversi nella bacheca
+Go to the next idea|Aller à l’idée voisine|Ir a la idea siguiente|Zur nächsten Idee|Vai all’idea successiva
+Previous or next frame|Vignette précédente ou suivante|Fotograma anterior o siguiente|Vorheriges oder nächstes Bild|Fotogramma precedente o successivo
+Present from the selected frame|Présenter depuis la vignette choisie|Presentar desde el fotograma seleccionado|Ab dem ausgewählten Bild präsentieren|Presenta dal fotogramma selezionato
+Bold, italic|Gras, italique|Negrita, cursiva|Fett, kursiv|Grassetto, corsivo
+Highlight|Surligner|Resaltar|Hervorheben|Evidenzia
+To-do|Case à cocher|Tarea|Aufgabe|Da fare
+Show|Afficher|Mostrar|Anzeigen|Mostra
+Blocks: headings, lists, quotes|Blocs : titres, listes, citations|Bloques: títulos, listas, citas|Blöcke: Überschriften, Listen, Zitate|Blocchi: titoli, elenchi, citazioni

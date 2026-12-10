@@ -1,5 +1,6 @@
 import { languages, tr } from '../shared/i18n'
 import { flush } from './store'
+import { ShortcutsSheet } from './Shortcuts'
 import { useEffect, useMemo, useState } from 'react'
 import {
   Library, Project, SectionKind, TemplateSection, UUID, deleteTemplate, kindOf, kindTitle, moveItem, renewIdentifiers, saveTemplate, search, sectionAssets, projectFiles,
@@ -20,6 +21,7 @@ export function Sheets() {
     <>
       {ui.search && <SearchSheet />}
       {ui.settings && <SettingsSheet />}
+      {ui.shortcuts && <ShortcutsSheet />}
       {ui.templates && <TemplatesSheet />}
       {ui.saveTemplate && <SaveTemplateSheet projectID={ui.saveTemplate} />}
       {ui.deck && <DeckSheet />}
@@ -118,6 +120,7 @@ function SettingsSheet() {
             {Object.entries(languages).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
           </select>
         </div>
+        <div className="setting"><span>{tr('Keyboard Shortcuts')}</span><button className="btn" onClick={() => setUI({ settings: false, shortcuts: true })}>{tr('Show')}</button></div>
       </div>
 
       <div className="group-title">{tr('Updates')}</div>

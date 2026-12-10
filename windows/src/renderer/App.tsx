@@ -50,6 +50,7 @@ function menuCommand(c: string) {
     case 'recover': setUI({ recovery: true }); break
     case 'templates': setUI({ templates: true }); break
     case 'settings': setUI({ settings: true }); break
+    case 'shortcuts': setUI({ shortcuts: true }); break
     case 'find': setUI({ search: true }); break
     case 'browser': toggleBrowse(); break
     case 'sidebar': setSettings({ sidebarHidden: !getSettings().sidebarHidden }); break

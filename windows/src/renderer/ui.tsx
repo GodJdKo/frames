@@ -13,6 +13,7 @@ export interface UIState {
   deck: boolean
   recovery: boolean
   settings: boolean
+  shortcuts?: boolean
   present?: { from: number; sectionID: UUID }
   sketch?: { sectionID: UUID; frameID: UUID }
   shot?: { sectionID: UUID; frameID: UUID }
