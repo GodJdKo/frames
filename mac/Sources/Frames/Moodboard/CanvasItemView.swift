@@ -62,10 +62,8 @@ struct CanvasItemView: View {
     }
 
     var body: some View {
-        let corners = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         content
             .frame(width: screenSize.width, height: screenSize.height, alignment: .topLeading)
-            .clipShape(corners)
             .background { nodeBackground }
             .overlay { pictureNodeBorder }
             .overlay {
@@ -90,6 +88,7 @@ struct CanvasItemView: View {
         case .image(let asset):
             MediaView(asset: asset, size: screenSize, fill: true, crop: item.crop)
                 .contentShape(Rectangle())
+                .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
                 // Mind map pictures sit in a rounded frame that draws its own edge.
                 .windowShadow(scale: scale, isShown: node == nil)
         case .drawing(let sketch):
