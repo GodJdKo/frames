@@ -613,3 +613,5 @@ Highlight|Surligner|Resaltar|Hervorheben|Evidenzia
 To-do|Case à cocher|Tarea|Aufgabe|Da fare
 Show|Afficher|Mostrar|Anzeigen|Mostra
 Blocks: headings, lists, quotes|Blocs : titres, listes, citations|Bloques: títulos, listas, citas|Blöcke: Überschriften, Listen, Zitate|Blocchi: titoli, elenchi, citazioni
+Show everything|Tout afficher|Mostrar todo|Alles zeigen|Mostra tutto
+Zoom to the selection|Zoomer sur la sélection|Ampliar la selección|Auf Auswahl zoomen|Zoom sulla selezione
