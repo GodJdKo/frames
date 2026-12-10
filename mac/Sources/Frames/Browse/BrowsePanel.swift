@@ -35,8 +35,8 @@ struct SiteMenu: View {
             .foregroundStyle(accent)
             .padding(.horizontal, 11)
             .frame(height: 26)
-            .background(Color.black, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(accent.opacity(0.35)))
+            .background(Color.black, in: Theme.rounded(Theme.Radius.small))
+            .overlay(Theme.rounded(Theme.Radius.small).strokeBorder(accent.opacity(0.35)))
             .contentShape(Rectangle())
             }
         }
@@ -156,10 +156,10 @@ struct BrowsePanel: View {
                 SiteView(site: favourites.site(siteID), project: project).id(siteID)
             }
         }
-        .background(Color(nsColor: .controlBackgroundColor))
+        .background(Theme.panel)
         .onChange(of: siteID) { if !exists(siteID) { siteID = SiteRef.arena.id } }
-        .clipShape(RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.hairline))
+        .clipShape(Theme.rounded(Theme.Radius.large))
+        .overlay(Theme.rounded(Theme.Radius.large).strokeBorder(Theme.hairline))
     }
 }
 

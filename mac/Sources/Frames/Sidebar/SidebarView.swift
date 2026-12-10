@@ -80,7 +80,7 @@ struct SidebarView: View {
             .foregroundStyle(.secondary)
             .padding(.horizontal, 10)
             .frame(height: 30)
-            .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .background(Color.primary.opacity(0.06), in: Theme.rounded(Theme.Radius.small))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
