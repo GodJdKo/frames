@@ -990,6 +990,23 @@ struct MoodboardView: View {
                           fontScale: scale)
     }
 
+    /// Glides the board just enough to bring an idea fully into view.
+    private func keepVisible(_ id: UUID) {
+        // Read from the store: a just-added idea isn't in this view's copy of the board yet.
+        guard size.width > 0, let section = store.section(sectionID, in: projectID), case .moodboard(let now) = section.content,
+              let item = now.items.first(where: { $0.id == id }) else { return }
+        let rect = viewport.toScreen(item.frame).insetBy(dx: -60, dy: -60)
+        let visible = CGRect(origin: CGPoint(x: 0, y: 70), size: CGSize(width: size.width, height: size.height - 130))
+        var dx: CGFloat = 0, dy: CGFloat = 0
+        if rect.minX < visible.minX { dx = visible.minX - rect.minX } else if rect.maxX > visible.maxX { dx = visible.maxX - rect.maxX }
+        if rect.minY < visible.minY { dy = visible.minY - rect.minY } else if rect.maxY > visible.maxY { dy = visible.maxY - rect.maxY }
+        guard dx != 0 || dy != 0 else { return }
+        withAnimation(Self.settleSpring) {
+            camera.offset.x += dx
+            camera.offset.y += dy
+        }
+    }
+
     private func addMindChild(of id: UUID) {
         finishEditing()
         guard board.items.contains(where: { $0.id == id }) else { return }
@@ -997,6 +1014,7 @@ struct MoodboardView: View {
         withAnimation(Self.settleSpring) { edit(coalescing: "text-\(item.id)") { $0.addChild(item, to: id) } }
         selection = [item.id]
         editing = .text(item.id)
+        keepVisible(item.id)
     }
 
     private func addMindSibling(of id: UUID) {
@@ -1006,6 +1024,7 @@ struct MoodboardView: View {
         withAnimation(Self.settleSpring) { edit(coalescing: "text-\(item.id)") { $0.addSibling(item, after: id) } }
         selection = [item.id]
         editing = .text(item.id)
+        keepVisible(item.id)
     }
 
     /// Adds a branch to the selection, or to the central idea when nothing is chosen.
@@ -1254,7 +1273,10 @@ struct MoodboardView: View {
         switch key {
         case .delete:
             guard !selection.isEmpty else { return false }
+            // On a mind map, the idea it hung from is chosen next, so deleting runs on smoothly.
+            let next = selection.count == 1 ? selection.first.flatMap { board.parent(of: $0) } : nil
             delete(selection)
+            if board.isMindMap, let next { selection = [next] }
         case .escape:
             if sketching { stopSketching(); return true }
             guard !selection.isEmpty else { return false }
@@ -1297,7 +1319,7 @@ struct MoodboardView: View {
             guard !selection.isEmpty else { return false }
             if board.keepsLayout, selection.count == 1, let id = selection.first,
                board.parent(of: id) != nil || board.hasChildren(id) {
-                if let next = neighbour(of: id, dx: dx, dy: dy) { selection = [next] }
+                if let next = neighbour(of: id, dx: dx, dy: dy) { selection = [next]; keepVisible(next) }
                 return true
             }
             let ids = selection
