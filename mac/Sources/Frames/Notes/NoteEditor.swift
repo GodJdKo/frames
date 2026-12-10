@@ -28,6 +28,8 @@ struct NoteEditor: NSViewRepresentable {
     /// What the link menu offers, built when it opens.
     let linkChoices: () -> [LinkChoice]
     var controller: NoteEditorController?
+    /// What a dragged string such as "section:<id>" links to, and the words to write for it.
+    var resolveDrop: ((String) -> (NoteLink, String)?)?
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -64,6 +66,7 @@ struct NoteEditor: NSViewRepresentable {
         scroll.documentView = textView
         context.coordinator.textView = textView
         textView.coordinator = context.coordinator
+        NoteDropTargets.shared.register(context.coordinator)
         return scroll
     }
 
@@ -196,9 +199,18 @@ struct NoteEditor: NSViewRepresentable {
                 applyLink(link.url, to: range)
             } else {
                 let words = title.isEmpty ? String(localized: "link") : title
-                let text = NSMutableAttributedString(string: words, attributes: NoteStyler.baseAttributes)
-                text.addAttribute(.link, value: link.url, range: NSRange(location: 0, length: text.length))
-                guard textView.shouldChangeText(in: range, replacementString: words) else { return }
+                // Kept apart from the words around it by a space, outside the link.
+                let string = textView.string as NSString
+                let isSpace = { (i: Int) -> Bool in
+                    guard i >= 0, i < string.length, let scalar = UnicodeScalar(string.character(at: i)) else { return true }
+                    return CharacterSet.whitespacesAndNewlines.contains(scalar)
+                }
+                let before = isSpace(range.location - 1) ? "" : " "
+                let after = isSpace(range.location) || (range.location < string.length
+                    && CharacterSet.punctuationCharacters.contains(UnicodeScalar(string.character(at: range.location)) ?? " ")) ? "" : " "
+                let text = NSMutableAttributedString(string: before + words + after, attributes: NoteStyler.baseAttributes)
+                text.addAttribute(.link, value: link.url, range: NSRange(location: (before as NSString).length, length: (words as NSString).length))
+                guard textView.shouldChangeText(in: range, replacementString: text.string) else { return }
                 textView.textStorage?.replaceCharacters(in: range, with: text)
                 textView.didChangeText()
                 textView.setSelectedRange(NSRange(location: range.location + text.length, length: 0))
@@ -288,6 +300,22 @@ final class ClosureItem: NSMenuItem {
 /// The text view: keyboard shortcuts for marks, lists that continue on Return, ticking boxes.
 final class NoteTextView: NSTextView {
     weak var coordinator: NoteEditor.Coordinator?
+
+    /// A section from the sidebar or a colour from a palette dropped here becomes a link: on the
+    /// selected words, or written out where it is dropped.
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        if let string = sender.draggingPasteboard.string(forType: .string),
+           let (link, title) = coordinator?.parent?.resolveDrop?(string) {
+            let selection = selectedRange()
+            let point = convert(sender.draggingLocation, from: nil)
+            let range = selection.length > 0 ? selection : NSRange(location: characterIndexForInsertion(at: point), length: 0)
+            coordinator?.insertLink(link, title: title, in: range)
+            window?.makeFirstResponder(self)
+            if range.length > 0 { showFindIndicator(for: range) }
+            return true
+        }
+        return super.performDragOperation(sender)
+    }
     /// Text keeps a readable width in a wide area.
     private static let readableWidth: CGFloat = 680
 

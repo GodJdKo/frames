@@ -184,7 +184,8 @@ struct NotesView: View {
                            onOpen: open,
                            describe: { project.target(of: $0) },
                            linkChoices: { linkChoices(excluding: note.id) },
-                           controller: controller)
+                           controller: controller,
+                           resolveDrop: { dropLink($0) })
                     .id(note.id)
                 let links = uniqueLinks(note)
                 if !links.isEmpty { linkStrip(links) }
@@ -287,6 +288,25 @@ struct NotesView: View {
                 .padding(.vertical, 7)
             }
         }
+    }
+
+    /// A section dragged from the sidebar, or a colour from a palette, as a link.
+    private func dropLink(_ string: String) -> (NoteLink, String)? {
+        if string.hasPrefix("section:"), let id = UUID(uuidString: String(string.dropFirst(8))),
+           let section = project.sections.first(where: { $0.id == id }) {
+            return (.section(id), section.name)
+        }
+        if string.hasPrefix("swatch:"), let id = UUID(uuidString: String(string.dropFirst(7))) {
+            for section in project.sections {
+                guard case .palette(let palette) = section.content else { continue }
+                for category in palette.categories {
+                    if let colour = category.colors.first(where: { $0.id == id }) {
+                        return (.element(section: section.id, element: id), colour.name ?? colour.hex)
+                    }
+                }
+            }
+        }
+        return nil
     }
 
     private func uniqueLinks(_ note: Note) -> [NoteLink] {

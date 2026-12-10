@@ -37,6 +37,8 @@ struct MoodboardView: View {
     /// Where just-dropped items are shown until the board catches up, so they never jump back
     /// for a frame and then glide again.
     @State private var pendingFrames: [UUID: CGRect] = [:]
+    /// The pointer is over a note in another area: letting go links the dragged element there.
+    @State private var draggingToNote = false
 
     private static let lift = Animation.spring(response: 0.28, dampingFraction: 0.72)
     private static let settleSpring = Animation.spring(response: 0.38, dampingFraction: 0.78)
@@ -272,6 +274,8 @@ struct MoodboardView: View {
         .scaleEffect(isLifted(item) ? 1.04 : 1)
         .shadow(color: .black.opacity(isLifted(item) ? 0.35 : 0), radius: isLifted(item) ? 10 : 0, y: isLifted(item) ? 6 : 0)
         .opacity(dragPreview[item.id] != nil ? 0.75 : 1)
+        // Over a note in another area: the element shrinks back, it will be linked, not moved.
+        .opacity(draggingToNote && movingIDs.contains(item.id) ? 0.45 : 1)
         .animation(Self.lift, value: isLifted(item))
         .offset(x: rect.minX, y: rect.minY)
     }
@@ -366,9 +370,15 @@ struct MoodboardView: View {
                     }
                 }
                 interaction = .move(delta)
+                let overNote = NoteDropTargets.shared.hover(at: NSEvent.mouseLocation)
+                if overNote != draggingToNote { withAnimation(Self.lift) { draggingToNote = overNote } }
             }
             .onEnded { _ in
-                if case .move(let d) = interaction, d != .zero {
+                if case .move = interaction, draggingToNote, let link = noteLink(for: movingIDs),
+                   NoteDropTargets.shared.drop(link.0, title: link.1, at: NSEvent.mouseLocation) {
+                    // Linked from a note: the element goes back where it was.
+                    withAnimation(Self.settleSpring) { interaction = nil }
+                } else if case .move(let d) = interaction, d != .zero {
                     // Stays where it was let go, unless dropped on another idea or on top of one:
                     // then it glides to the outline shown during the drag.
                     let landed = board.isMindMap ? landing(d, target: dropTarget) : nil
@@ -408,11 +418,34 @@ struct MoodboardView: View {
                 interaction = nil
                 guides = CanvasGeometry.Snap()
                 movingIDs = []
+                NoteDropTargets.shared.end()
                 withAnimation(Self.lift) {
                     dropTarget = nil
                     dragPreview = [:]
+                    draggingToNote = false
                 }
             }
+    }
+
+    /// What a note links to when these are dropped on it: their group when they make one up,
+    /// else the first of them; and the words to write when no words are selected.
+    private func noteLink(for ids: Set<UUID>) -> (NoteLink, String)? {
+        let items = board.items.filter { ids.contains($0.id) }
+        guard let first = items.first else { return nil }
+        if let group = first.groupID, items.allSatisfy({ $0.groupID == group }),
+           Set(board.items.filter { $0.groupID == group }.map(\.id)).isSubset(of: ids) {
+            let name = board.groupStyles?.first { $0.id == group }?.name ?? ""
+            return (.element(section: sectionID, element: group), name.isEmpty ? String(localized: "group") : name)
+        }
+        let title: String = switch first.content {
+        case .text(let s, _): s
+        case .swatch(let hex): hex
+        case .font(let f): f.title
+        case .image(let asset): first.note.isEmpty ? (asset.isVideo ? String(localized: "video") : String(localized: "image")) : first.note
+        case .drawing: first.note.isEmpty ? String(localized: "sketch") : first.note
+        }
+        let words = title.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
+        return (.element(section: sectionID, element: first.id), words.isEmpty ? String(localized: "link") : String(words.prefix(60)))
     }
 
     @ViewBuilder private func menu(for item: CanvasItem) -> some View {

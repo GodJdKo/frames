@@ -564,3 +564,7 @@ Delete Preset|Supprimer le preset|Eliminar preajuste|Voreinstellung löschen|Eli
 Follow the Sidebar|Suivre la barre latérale|Seguir la barra lateral|Der Seitenleiste folgen|Segui la barra laterale
 Choose the section this area shows|Choisir la section affichée dans cette zone|Elegir la sección que muestra esta zona|Abschnitt für diesen Bereich wählen|Scegli la sezione mostrata in quest’area
 Area type: what this area shows|Type de zone : ce que cette zone affiche|Tipo de zona: lo que muestra esta zona|Bereichstyp: was dieser Bereich zeigt|Tipo di area: cosa mostra quest’area
+image|image|imagen|Bild|immagine
+video|vidéo|vídeo|Video|video
+sketch|croquis|boceto|Skizze|schizzo
+group|groupe|grupo|Gruppe|gruppo

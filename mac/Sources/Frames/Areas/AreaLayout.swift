@@ -140,6 +140,7 @@ final class AreaStore {
         self.presets = presets
         let saved = defaults.string(forKey: Self.currentKey).flatMap(UUID.init(uuidString:))
         currentID = presets.first { $0.id == saved }?.id ?? presets[0].id
+        save()
     }
 
     /// The three presets a new window starts with.
