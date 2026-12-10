@@ -752,7 +752,7 @@ export function MoodboardView({ project, section, board }: { project: Project; s
         { label: tr('Add Text'), onClick: () => addText(at) },
         divider,
         { label: tr('Select All'), disabled: !items.length, onClick: () => { const hidden = hiddenIDs(board); setSel(new Set(items.filter(i => !hidden.has(i.id)).map(i => i.id))) } },
-        { label: tr('Show everything'), disabled: !items.length, onClick: fit },
+        { label: tr('Show Everything'), disabled: !items.length, onClick: fit },
         { label: tr('Actual size'), onClick: () => zoomTo(1) },
       ])
       return
