@@ -464,6 +464,15 @@ export function boardMove(b: Storyboard, id: UUID, to: number) {
   delete frame.scene
   b.frames.splice(Math.min(Math.max(to, 0), b.frames.length), 0, frame)
 }
+/** Copies of the frames, each placed right after the last of them, without scene headings. Returns the new ids. */
+export function boardDuplicate(b: Storyboard, ids: Set<UUID>): UUID[] {
+  const picked = b.frames.filter(f => ids.has(f.id))
+  if (!picked.length) return []
+  const copies = picked.map(f => { const c = { ...structuredClone(f), id: uuid() }; delete c.scene; return c })
+  const last = Math.max(...picked.map(f => b.frames.indexOf(f)))
+  b.frames.splice(last + 1, 0, ...copies)
+  return copies.map(c => c.id)
+}
 export function boardRemove(b: Storyboard, ids: Set<UUID>) {
   let heading: string | undefined
   const kept: StoryboardFrame[] = []
