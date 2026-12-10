@@ -113,8 +113,13 @@ public struct AssetStore: Sendable {
     public func url(for asset: AssetRef) -> URL { directory.appendingPathComponent(asset.fileName) }
 
     /// `previewOnly`: the picture can be downloaded again, so a smaller copy may be kept.
+    /// Whether a picture moves (an animated GIF, PNG or WebP). Those are kept as they are:
+    /// JPEG XL would keep only their first frame.
+    public static func isAnimated(_ source: CGImageSource) -> Bool { CGImageSourceGetCount(source) > 1 }
+
     public func importImage(at source: URL, previewOnly: Bool = false) throws -> AssetRef {
-        if compressesImages() {
+        let animated = CGImageSourceCreateWithURL(source as CFURL, nil).map(Self.isAnimated) ?? false
+        if compressesImages(), !animated {
             return try importImage(data: Data(contentsOf: source), previewOnly: previewOnly)
         }
         guard let image = CGImageSourceCreateWithURL(source as CFURL, nil) else { throw AssetError.notAnImage }
@@ -129,7 +134,7 @@ public struct AssetStore: Sendable {
         // The size recorded is always the full picture's, even when a preview is stored.
         var ref = try describe(image)
         var data = original
-        if compressesImages(),
+        if compressesImages(), !Self.isAnimated(image),
            let small = ImageCompressor.compress(original, maxSide: previewOnly && keepsPreviews() ? ImageCompressor.previewSide : nil) {
             data = small
             ref.fileName = (ref.fileName as NSString).deletingPathExtension + "." + ImageCompressor.fileExtension
@@ -154,6 +159,7 @@ public struct AssetStore: Sendable {
         let file = url(for: asset)
         guard max(asset.pixelWidth, asset.pixelHeight) > ImageCompressor.previewSide,
               let data = try? Data(contentsOf: file),
+              let source = CGImageSourceCreateWithData(data as CFData, nil), !Self.isAnimated(source),
               let small = ImageCompressor.compress(data, maxSide: ImageCompressor.previewSide),
               (try? small.write(to: file, options: .atomic)) != nil else { return nil }
         return data.count - small.count
