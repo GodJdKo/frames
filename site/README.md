@@ -15,13 +15,14 @@ site/
 ├── tools/              not needed to host the site
 │   ├── build_pages.py  the one template both pages come from
 │   ├── make_gore.py    glitch logo, fake error windows, progress bars, static, glitch bar, words, badges
-│   └── make_gifs.py    spinning app icon, glitchy screenshot slideshow
+│   ├── make_gifs.py    spinning app icon, glitchy screenshot slideshow
+│   └── make_metal.py   brushed-metal page background (img/bg-metal.gif)
 └── img/
     ├── logo-glitch.gif, logo-spin.gif, apple-touch-icon.png
     ├── tour.gif, *.jpg              screenshots (from docs/images)
     ├── err-*.gif, progress*.gif, press-key*.gif   fake dialogs (English and French)
     ├── glitch-bar.gif, free/gratuit/new/hot.gif, btn-*.gif
-    └── found/                       old-web GIFs found on GifCities, plus bg-metal.gif and bg-stone.gif
+    └── found/                       old-web GIFs found on GifCities, plus bg-stone.gif
                                      (GifCities textures, darkened)
 ```
 
@@ -53,5 +54,5 @@ The three guestbook buttons open the issue forms in `.github/ISSUE_TEMPLATE/` (`
 ## Changing things
 
 - Text: edit `tools/build_pages.py` (each sentence is there in English and French), then run `python3 site/tools/build_pages.py .` from the repository root.
-- Pictures: everything outside `img/found/` is drawn by the two scripts in `tools/`. From the repository root: `python3 site/tools/make_gore.py .` and `python3 site/tools/make_gifs.py .` (Pillow and the DejaVu fonts needed). After changing `docs/images/*.png`, also re-export the JPEGs at 640×410.
+- Pictures: everything outside `img/found/` is drawn by the scripts in `tools/`. From the repository root: `python3 site/tools/make_gore.py .`, `python3 site/tools/make_gifs.py .` and `python3 site/tools/make_metal.py` (Pillow and the DejaVu fonts needed). After changing `docs/images/*.png`, also re-export the JPEGs at 640×410.
 - No build step. Open `index.html` in a browser to preview.
