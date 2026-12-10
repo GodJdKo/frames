@@ -62,6 +62,7 @@ const paths: Record<string, string> = {
   tidy: rr(3, 6, 7, 5, 1) + rr(3, 14, 7, 4, 1) + rr(13, 6, 8, 12, 1),
   align: 'M4 4v16' + rr(7, 7, 13, 4, 1) + rr(7, 14, 8, 4, 1),
   share: 'M12 15V3.5M8.5 7L12 3.5 15.5 7M8 10H6v10.5h12V10h-2',
+  external: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
   zoomFit: circle(10.5, 10.5, 6.5) + 'M15.5 15.5L20 20M8.5 12.5l4-4M9.5 8.5h3v3M11.5 12.5h-3v-3',
   play: 'M8 5l11 7-11 7z', pause: 'M8.5 5v14M15.5 5v14', back: 'M18 6l-8 6 8 6zM6 6v12', forward: 'M6 6l8 6-8 6zM18 6v12',
   playRect: rr(3, 5, 18, 14, 2.5) + 'M10 9l5.5 3-5.5 3z', plusRect: rr(3, 5, 18, 14, 2.5) + 'M12 9v6M9 12h6',
