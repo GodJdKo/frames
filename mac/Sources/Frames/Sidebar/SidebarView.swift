@@ -247,6 +247,7 @@ struct SidebarView: View {
         .onTapGesture {
             endTextEditing()
             store.navigate { $0.updateProject(project.id) { $0.selectSection(section.id) } }
+            AreaStore.shared.reveal(section.id)
         }
         .simultaneousGesture(TapGesture(count: 2).onEnded { renamingSection = section.id })
         .draggable("section:\(section.id.uuidString)")

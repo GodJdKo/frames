@@ -291,7 +291,6 @@ Search tags, descriptions, text, sources…|Rechercher mots-clés, descriptions,
 Seconds on screen|Secondes à l’écran|Segundos en pantalla|Sekunden im Bild|Secondi a schermo
 Section|Section|Sección|Abschnitt|Sezione
 Section name|Nom de la section|Nombre de la sección|Name des Abschnitts|Nome della sezione
-Sections are always listed under the open project in the sidebar.|Les sections sont toujours listées sous le projet ouvert dans la barre latérale.|Las secciones siempre aparecen bajo el proyecto abierto en la barra lateral.|Abschnitte werden in der Seitenleiste immer unter dem geöffneten Projekt angezeigt.|Le sezioni sono sempre elencate sotto il progetto aperto nella barra laterale.
 Send to Back|Mettre à l’arrière-plan|Enviar al fondo|Ganz nach hinten|Porta in secondo piano
 Settings|Réglages|Ajustes|Einstellungen|Impostazioni
 Settings…|Réglages…|Ajustes…|Einstellungen…|Impostazioni…
@@ -303,7 +302,6 @@ Shot size|Valeur de plan|Tamaño de plano|Einstellungsgröße|Campo
 Show Whole Image|Afficher l’image entière|Mostrar imagen completa|Ganzes Bild zeigen|Mostra immagine intera
 Show descriptions|Afficher les descriptions|Mostrar descripciones|Beschreibungen einblenden|Mostra descrizioni
 Show or Hide Browser|Afficher ou masquer le navigateur|Mostrar u ocultar el navegador|Browser ein- oder ausblenden|Mostra o nascondi il browser
-Show section tabs above the board|Afficher les onglets de section au-dessus du tableau|Mostrar pestañas de sección sobre el tablero|Abschnitts-Tabs über dem Board zeigen|Mostra i pannelli delle sezioni sopra la tavola
 Show the sidebar (Ctrl+Alt+S)|Afficher la barre latérale (Ctrl+Alt+S)|Mostrar la barra lateral (Ctrl+Alt+S)|Seitenleiste einblenden (Strg+Alt+S)|Mostra la barra laterale (Ctrl+Alt+S)
 Shown behind the sidebar and around the workspace, never inside it.|Affichée derrière la barre latérale et autour de l’espace de travail, jamais à l’intérieur.|Se muestra tras la barra lateral y alrededor del área de trabajo, nunca dentro.|Wird hinter der Seitenleiste und um den Arbeitsbereich gezeigt, nie darin.|Mostrata dietro la barra laterale e attorno all’area di lavoro, mai al suo interno.
 Size of the sample text|Taille du texte d’exemple|Tamaño del texto de muestra|Größe des Beispieltexts|Dimensione del testo di esempio
@@ -555,3 +553,14 @@ Another Note|Une autre note|Otra nota|Andere Notiz|Un’altra nota
 New Note About This|Nouvelle note à ce sujet|Nueva nota sobre esto|Neue Notiz dazu|Nuova nota su questo
 Copy Link for Notes|Copier le lien pour les notes|Copiar enlace para las notas|Link für Notizen kopieren|Copia collegamento per le note
 Link copied: select words in a note and paste|Lien copié : sélectionnez des mots dans une note et collez|Enlace copiado: selecciona palabras en una nota y pega|Link kopiert: Wörter in einer Notiz markieren und einfügen|Collegamento copiato: seleziona parole in una nota e incolla
+Research|Recherche|Investigación|Recherche|Ricerca
+Writing|Écriture|Escritura|Schreiben|Scrittura
+Layout {0}|Disposition {0}|Diseño {0}|Layout {0}|Layout {0}
+{0} Copy|{0} copie|{0} copia|{0} Kopie|{0} copia
+New layout preset from the current one|Nouveau preset à partir de la disposition actuelle|Nuevo preajuste a partir del diseño actual|Neue Voreinstellung aus dem aktuellen Layout|Nuovo preset dal layout attuale
+Delete this preset|Supprimer ce preset|Eliminar este preajuste|Diese Voreinstellung löschen|Elimina questo preset
+Layout preset: double-click to rename, drag to reorder|Preset de disposition : double-clic pour renommer, glisser pour réordonner|Preajuste de diseño: doble clic para renombrar, arrastra para reordenar|Layout-Voreinstellung: Doppelklick zum Umbenennen, ziehen zum Sortieren|Preset di layout: doppio clic per rinominare, trascina per riordinare
+Delete Preset|Supprimer le preset|Eliminar preajuste|Voreinstellung löschen|Elimina preset
+Follow the Sidebar|Suivre la barre latérale|Seguir la barra lateral|Der Seitenleiste folgen|Segui la barra laterale
+Choose the section this area shows|Choisir la section affichée dans cette zone|Elegir la sección que muestra esta zona|Abschnitt für diesen Bereich wählen|Scegli la sezione mostrata in quest’area
+Area type: what this area shows|Type de zone : ce que cette zone affiche|Tipo de zona: lo que muestra esta zona|Bereichstyp: was dieser Bereich zeigt|Tipo di area: cosa mostra quest’area

@@ -12,7 +12,7 @@ enum AreaKind: String, Codable, CaseIterable {
     var title: LocalizedStringKey {
         switch self {
         case .board: "Board"
-        case .browse: "Browse"
+        case .browse: "Research"
         case .notes: "Notes"
         }
     }
@@ -95,32 +95,118 @@ indirect enum AreaNode: Codable, Equatable {
     }
 }
 
-/// The window's layout of areas, kept between launches.
+/// A named arrangement of areas. The tabs above the areas switch between them, and any change
+/// to the areas is kept in the preset showing.
+struct LayoutPreset: Codable, Equatable, Identifiable {
+    var id = UUID()
+    var name: String
+    var root: AreaNode
+}
+
+/// The window's layout presets, kept between launches.
 @MainActor @Observable
 final class AreaStore {
     static let shared = AreaStore()
-    private static let key = "areaLayout"
+    private static let key = "layoutPresets"
+    private static let currentKey = "layoutPreset"
+    private static let oldKey = "areaLayout"
 
-    var root: AreaNode { didSet { save() } }
+    var presets: [LayoutPreset] { didSet { save() } }
+    var currentID: UUID { didSet { UserDefaults.standard.set(currentID.uuidString, forKey: Self.currentKey) } }
     /// The area filling the whole window for now, if any.
     var maximized: UUID?
 
-    private init() {
-        let defaults = UserDefaults.standard
-        if let data = defaults.data(forKey: Self.key), let saved = try? JSONDecoder().decode(AreaNode.self, from: data) {
-            root = saved
-        } else {
-            // The layout before areas existed: the board, and the Browse panel if it was open.
-            let board = AreaNode.leaf(Area(kind: .board))
-            root = defaults.bool(forKey: "showsArena")
-                ? .split(id: UUID(), axis: .horizontal, fraction: 0.62, first: board, second: .leaf(Area(kind: .browse)))
-                : board
+    var current: LayoutPreset { presets.first { $0.id == currentID } ?? presets[0] }
+
+    /// The areas of the preset showing.
+    var root: AreaNode {
+        get { current.root }
+        set {
+            guard let index = presets.firstIndex(where: { $0.id == currentID }) ?? presets.indices.first else { return }
+            presets[index].root = newValue
         }
     }
 
-    private func save() {
-        if let data = try? JSONEncoder().encode(root) { UserDefaults.standard.set(data, forKey: Self.key) }
+    private init() {
+        let defaults = UserDefaults.standard
+        var presets = (defaults.data(forKey: Self.key)).flatMap { try? JSONDecoder().decode([LayoutPreset].self, from: $0) } ?? []
+        if presets.isEmpty {
+            presets = Self.starters
+            // The single layout from before presets becomes the first one.
+            if let data = defaults.data(forKey: Self.oldKey), let saved = try? JSONDecoder().decode(AreaNode.self, from: data) {
+                presets[0].root = saved
+            }
+        }
+        self.presets = presets
+        let saved = defaults.string(forKey: Self.currentKey).flatMap(UUID.init(uuidString:))
+        currentID = presets.first { $0.id == saved }?.id ?? presets[0].id
     }
+
+    /// The three presets a new window starts with.
+    static var starters: [LayoutPreset] {
+        let board = { AreaNode.leaf(Area(kind: .board)) }
+        return [
+            LayoutPreset(name: String(localized: "Board"), root: board()),
+            LayoutPreset(name: String(localized: "Research"),
+                         root: .split(id: UUID(), axis: .horizontal, fraction: 0.62, first: board(), second: .leaf(Area(kind: .browse)))),
+            LayoutPreset(name: String(localized: "Writing"),
+                         root: .split(id: UUID(), axis: .horizontal, fraction: 0.4, first: .leaf(Area(kind: .notes)), second: board())),
+        ]
+    }
+
+    private func save() {
+        if let data = try? JSONEncoder().encode(presets) { UserDefaults.standard.set(data, forKey: Self.key) }
+    }
+
+    // MARK: Presets
+
+    func select(_ id: UUID) {
+        guard id != currentID, presets.contains(where: { $0.id == id }) else { return }
+        maximized = nil
+        currentID = id
+    }
+
+    /// A new preset, starting as a copy of the one showing. Returns its id.
+    @discardableResult func addPreset() -> UUID {
+        let names = Set(presets.map(\.name))
+        var number = presets.count + 1
+        var name = String(localized: "Layout \(String(number))")
+        while names.contains(name) { number += 1; name = String(localized: "Layout \(String(number))") }
+        let preset = LayoutPreset(name: name, root: root.renewed())
+        presets.append(preset)
+        select(preset.id)
+        return preset.id
+    }
+
+    func duplicatePreset(_ id: UUID) {
+        guard let index = presets.firstIndex(where: { $0.id == id }) else { return }
+        let copy = LayoutPreset(name: String(localized: "\(presets[index].name) Copy"), root: presets[index].root.renewed())
+        presets.insert(copy, at: index + 1)
+        select(copy.id)
+    }
+
+    func renamePreset(_ id: UUID, to name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let index = presets.firstIndex(where: { $0.id == id }) else { return }
+        presets[index].name = trimmed
+    }
+
+    /// Removes a preset; the last one stays.
+    func deletePreset(_ id: UUID) {
+        guard presets.count > 1, let index = presets.firstIndex(where: { $0.id == id }) else { return }
+        let wasCurrent = id == currentID
+        presets.remove(at: index)
+        if wasCurrent { maximized = nil; currentID = presets[min(index, presets.count - 1)].id }
+    }
+
+    func movePreset(_ id: UUID, before target: UUID) {
+        guard id != target, let from = presets.firstIndex(where: { $0.id == id }) else { return }
+        let preset = presets.remove(at: from)
+        let to = presets.firstIndex { $0.id == target } ?? presets.count
+        presets.insert(preset, at: to)
+    }
+
+    // MARK: Areas
 
     var isSingle: Bool { root.leaves.count == 1 }
     var hasBrowse: Bool { root.leaves.contains { $0.kind == .browse } }
@@ -146,7 +232,7 @@ final class AreaStore {
     }
 
     func setSection(_ id: UUID, _ sectionID: UUID?) {
-        root = root.updating(id) { $0.sectionID = sectionID }
+        root = root.updating(id) { $0.kind = .board; $0.sectionID = sectionID }
     }
 
     func setFraction(_ splitID: UUID, _ fraction: Double) {
@@ -155,7 +241,7 @@ final class AreaStore {
 
     func toggleMaximized(_ id: UUID) { maximized = maximized == id ? nil : id }
 
-    /// The Browse button and ⇧⌘A: closes every Browse area, or opens one on the right.
+    /// ⇧⌘A: closes every Browse area, or opens one on the right.
     func toggleBrowse() {
         maximized = nil
         if hasBrowse {
@@ -164,6 +250,31 @@ final class AreaStore {
             }
         } else {
             root = .split(id: UUID(), axis: .horizontal, fraction: 0.62, first: root, second: .leaf(Area(kind: .browse)))
+        }
+    }
+
+    /// Makes sure a section picked in the sidebar is on screen: the areas following the sidebar
+    /// show it already; with none, the first board area switches to it.
+    func reveal(_ sectionID: UUID) {
+        let leaves = root.leaves
+        if leaves.contains(where: { $0.kind == .board && ($0.sectionID == nil || $0.sectionID == sectionID) }) {
+            if let maximized, let area = leaves.first(where: { $0.id == maximized }),
+               !(area.kind == .board && (area.sectionID == nil || area.sectionID == sectionID)) { self.maximized = nil }
+            return
+        }
+        let target = leaves.first { $0.kind == .board } ?? leaves.first { $0.kind != .browse } ?? leaves[0]
+        root = root.updating(target.id) { $0.kind = .board; $0.sectionID = nil }
+        maximized = nil
+    }
+}
+
+extension AreaNode {
+    /// The same layout with new ids, for a copy that changes on its own.
+    func renewed() -> AreaNode {
+        switch self {
+        case .leaf(var area): area.id = UUID(); return .leaf(area)
+        case .split(_, let axis, let fraction, let first, let second):
+            return .split(id: UUID(), axis: axis, fraction: fraction, first: first.renewed(), second: second.renewed())
         }
     }
 }

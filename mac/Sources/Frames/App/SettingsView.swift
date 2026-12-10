@@ -5,7 +5,6 @@ import FramesCore
 struct SettingsView: View {
     @AppStorage(Preference.theme) private var theme = AppTheme.system
     @AppStorage(Preference.accent) private var accent = ""
-    @AppStorage("showsTabs") private var showsTabs = true
     @AppStorage(AppBackground.fileKey) private var background = ""
     @AppStorage(AppBackground.dimKey) private var dim = 0.35
     @AppStorage("language") private var language = "system"
@@ -49,12 +48,6 @@ struct SettingsView: View {
             }
 
             ColorPicker("Custom accent", selection: custom, supportsOpacity: false)
-
-            Section("Workspace") {
-                Toggle("Show section tabs above the board", isOn: $showsTabs)
-                Text("Sections are always listed under the open project in the sidebar.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
 
             Section("Updates") {
                 Toggle("Check for updates automatically", isOn: $checksForUpdates)
