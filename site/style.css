@@ -11,3 +11,5 @@ body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-in
   background: repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0,0,0,.16) 2px 3px); }
 @media (prefers-reduced-motion: reduce) { .cursor { animation: none; } }
 @media (max-width: 820px) { table[width="800"] { width: 98%; } td { display: block; width: auto !important; } }
+/* A nod to the app: its windows and icon have round corners and a lime accent */
+table[bordercolor="#c4ff00"] { border-radius: 14px; }

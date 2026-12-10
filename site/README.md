@@ -1,6 +1,6 @@
 # The Frames website
 
-A one-page homepage the way people made them in 1999: tables, `<center>`, `<font>`, `<marquee>`, a visitor counter, a guestbook, and as many GIFs as fit, on a dark static background, with a few "software gore" touches (error boxes, stuck progress bars, a blue screen for the questions, a DOS prompt for developers). No JavaScript, no web fonts, no cookies, no trackers. English at `index.html`, French at `fr.html`.
+A one-page homepage the way people made them in 1999: tables, `<center>`, `<font>`, `<marquee>`, a visitor counter, a guestbook, and as many GIFs as fit, on a dark metal-plate background with stone panels and the app's lime accent, with a few "software gore" touches (error boxes, stuck progress bars, a blue screen for the questions, a DOS prompt for developers). No JavaScript, no web fonts, no cookies, no trackers. English at `index.html`, French at `fr.html`.
 
 ## What's in here
 
@@ -20,8 +20,9 @@ site/
     ├── logo-glitch.gif, logo-spin.gif, apple-touch-icon.png
     ├── tour.gif, *.jpg              screenshots (from docs/images)
     ├── err-*.gif, progress*.gif, press-key*.gif   fake dialogs (English and French)
-    ├── tex-static.gif, glitch-bar.gif, free/gratuit/new/hot.gif, btn-*.gif
-    └── found/                       old-web GIFs found on GifCities
+    ├── glitch-bar.gif, free/gratuit/new/hot.gif, btn-*.gif
+    └── found/                       old-web GIFs found on GifCities, plus bg-metal.gif and bg-stone.gif
+                                     (GifCities textures, darkened)
 ```
 
 `img/found/` holds GIFs found through [GifCities](https://gifcities.org), the Internet Archive's search of GeoCities GIFs: computers, floppies, hourglasses, loading bars, "sign my guestbook", "email me", "NEW!" and so on. Their authors are unknown and they were shared freely on 1990s homepages, which is how old-web sites always used them. If you'd rather not host them, delete the folder and the lines that use it in `tools/build_pages.py`.

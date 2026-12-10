@@ -16,7 +16,7 @@ def page(L):
     t = lambda en, f: f if fr else en  # noqa: E731
     F = 'img/found/'
     hr = '<img src="img/glitch-bar.gif" width="640" height="12" alt=""><br>'
-    rule = '<hr size="5" width="90%" color="#ff00c8" noshade>'
+    rule = '<hr size="5" width="90%" color="#c4ff00" noshade>'
     return f'''<!DOCTYPE html>
 <html lang="{L}">
 <head>
@@ -29,11 +29,11 @@ def page(L):
 <link rel="alternate" hreflang="{t("fr", "en")}" href="{t("fr.html", "index.html")}">
 <link rel="stylesheet" href="style.css">
 </head>
-<body bgcolor="#000000" background="img/tex-static.gif" text="#e0e0e0" link="#00ffff" vlink="#ff66ff" alink="#ffff00">
+<body bgcolor="#000000" background="img/found/bg-metal.gif" text="#e0e0e0" link="#c4ff00" vlink="#ff66ff" alink="#ffff00">
 
 <!-- {t("Hand-made HTML. View source all you want!", "HTML fait main. Regardez le code source autant que vous voulez !")} -->
 
-<marquee bgcolor="#ff00c8" scrollamount="8"><font face="Courier New" color="#000000"><b>{t(
+<marquee bgcolor="#c4ff00" scrollamount="8"><font face="Courier New" color="#000000"><b>{t(
  "*** WELCOME TO THE OFFICIAL FRAMES HOMEPAGE *** FREE APP FOR MAC AND WINDOWS *** NO ACCOUNT *** NO ADS *** NO TRACKING *** SIGN THE GUESTBOOK!!! ***",
  "*** BIENVENUE SUR LA PAGE OFFICIELLE DE FRAMES *** APP GRATUITE POUR MAC ET WINDOWS *** PAS DE COMPTE *** PAS DE PUB *** PAS DE PISTAGE *** SIGNEZ LE LIVRE D'OR !!! ***")}</b></font></marquee>
 
@@ -48,8 +48,11 @@ def page(L):
 
 <h1 class="logo"><img src="img/logo-glitch.gif" width="600" height="130" alt="FRAMES"></h1>
 
+<table border="3" bordercolor="#c4ff00" bgcolor="#000000" cellpadding="8"><tr><td align="center">
 <font face="Comic Sans MS, Chalkboard SE, cursive" size="5" color="#ffff00"><b>{t("The app for the visual side of your projects!!!", "L'app pour la partie visuelle de vos projets !!!")}</b></font><br>
-<font face="Times New Roman" size="4" color="#00ffff"><i>{t("Moodboards ~ Storyboards ~ Colours ~ Fonts ~ all in one place", "Moodboards ~ Storyboards ~ Couleurs ~ Polices ~ tout au même endroit")}</i></font><br>
+<font face="Times New Roman" size="4" color="#00ffff"><i>{t("Moodboards ~ Storyboards ~ Colours ~ Fonts ~ all in one place", "Moodboards ~ Storyboards ~ Couleurs ~ Polices ~ tout au même endroit")}</i></font>
+</td></tr></table>
+
 <img src="{F}new-big.gif" width="227" height="126" alt="{t("New", "Nouveau")}">
 <img src="{F}cool-web-site.gif" width="272" height="138" alt="">
 <img src="{F}new-boom.gif" width="100" height="100" alt=""><br>
@@ -57,19 +60,19 @@ def page(L):
 <font face="Arial" size="2" color="#c4ff00">[ <a href="{t("fr.html", "index.html")}">{t("VERSION FRANÇAISE", "ENGLISH VERSION")}</a> ]</font>
 <br><br>
 
-<table border="3" bordercolor="#c4ff00" cellpadding="6" cellspacing="3" bgcolor="#000080">
+<table border="3" bordercolor="#000000" cellpadding="7" cellspacing="4" bgcolor="#c4ff00">
 <tr>
-<td><a href="#download"><font face="Arial Black" color="#ffffff">{t("DOWNLOAD", "TÉLÉCHARGER")}</font></a></td>
-<td><a href="#tour"><font face="Arial Black" color="#ffffff">{t("TOUR", "VISITE")}</font></a></td>
-<td><a href="#new"><font face="Arial Black" color="#ffffff">{t("WHAT'S NEW", "NOUVEAUTÉS")}</font></a></td>
-<td><a href="#faq"><font face="Arial Black" color="#ffffff">FAQ</font></a></td>
-<td><a href="#guestbook"><font face="Arial Black" color="#ffff00">{t("GUESTBOOK", "LIVRE D'OR")}</font></a></td>
-<td><a href="#tinker"><font face="Arial Black" color="#ffffff">{t("MAKE IT YOURS", "LE MODIFIER")}</font></a></td>
+<td><a href="#download"><font face="Arial Black" color="#000000">{t("DOWNLOAD", "TÉLÉCHARGER")}</font></a></td>
+<td><a href="#tour"><font face="Arial Black" color="#000000">{t("TOUR", "VISITE")}</font></a></td>
+<td><a href="#new"><font face="Arial Black" color="#000000">{t("WHAT'S NEW", "NOUVEAUTÉS")}</font></a></td>
+<td><a href="#faq"><font face="Arial Black" color="#000000">FAQ</font></a></td>
+<td><a href="#guestbook"><font face="Arial Black" color="#000000">{t("GUESTBOOK", "LIVRE D'OR")}</font></a></td>
+<td><a href="#tinker"><font face="Arial Black" color="#000000">{t("MAKE IT YOURS", "LE MODIFIER")}</font></a></td>
 </tr>
 </table>
 <br>
-<font face="Courier New" size="2" color="#00ff00">{t("You are visitor number", "Vous êtes le visiteur numéro")}</font>
-<img src="{F}counter.gif" width="82" height="25" alt=""> <font face="Courier New" size="2" color="#00ff00">({t("approximately", "à peu près")})</font>
+<table bgcolor="#000000" cellpadding="4"><tr><td><font face="Courier New" size="2" color="#00ff00">{t("You are visitor number", "Vous êtes le visiteur numéro")}</font>
+<img src="{F}counter.gif" width="82" height="25" alt=""> <font face="Courier New" size="2" color="#00ff00">({t("approximately", "à peu près")})</font></td></tr></table>
 <br><br>
 {hr}
 <img src="img/press-key{t("", "-fr")}.gif" width="340" height="30" alt=""><br>
@@ -78,8 +81,8 @@ def page(L):
 <!-- ===================== DOWNLOAD ===================== -->
 <a name="download" id="download"></a>
 <br>
-<table width="800" border="5" bordercolor="#ff00c8" cellpadding="10" bgcolor="#111111">
-<tr><td colspan="3" bgcolor="#ff00c8" align="center"><font face="Impact, Arial Black" size="7" color="#000000">{t("DOWNLOAD", "TÉLÉCHARGER")}</font> <img src="img/{t("free", "gratuit")}.gif" width="{t("130", "170")}" height="40" alt="{t("Free", "Gratuit")}"></td></tr>
+<table width="800" border="5" bordercolor="#c4ff00" cellpadding="10" bgcolor="#111111" background="img/found/bg-stone.gif">
+<tr><td colspan="3" bgcolor="#c4ff00" align="center"><font face="Impact, Arial Black" size="7" color="#000000">{t("DOWNLOAD", "TÉLÉCHARGER")}</font> <img src="img/{t("free", "gratuit")}.gif" width="{t("130", "170")}" height="40" alt="{t("Free", "Gratuit")}"></td></tr>
 <tr>
 <td align="center" width="33%"><img src="{F}download-arrow.gif" width="145" height="106" alt=""><br>
 <a href="{MAC}"><font face="Arial Black" size="5">&gt;&gt; {t("FOR MAC", "POUR MAC")} &lt;&lt;</font></a><br>
@@ -112,10 +115,10 @@ def page(L):
 
 <!-- ===================== TOUR ===================== -->
 <a name="tour" id="tour"></a>
-<font face="Impact, Arial Black" size="7" color="#00ffff">{t("TAKE THE TOUR", "LA VISITE")}</font> <img src="{F}play-now.gif" width="156" height="117" alt=""><br>
-<table border="4" bordercolor="#00ffff" cellpadding="0" cellspacing="0"><tr><td><img src="img/tour.gif" width="480" height="308" alt="{t("A slideshow of Frames: the built-in browser, a moodboard, a storyboard, a colour palette and a typography board", "Un diaporama de Frames : le navigateur intégré, un moodboard, un storyboard, une palette de couleurs et une planche typographique")}"></td></tr></table>
+<font face="Impact, Arial Black" size="7" color="#c4ff00">{t("TAKE THE TOUR", "LA VISITE")}</font> <img src="{F}play-now.gif" width="156" height="117" alt=""><br>
+<table border="4" bordercolor="#c4ff00" cellpadding="0" cellspacing="0"><tr><td><img src="img/tour.gif" width="480" height="308" alt="{t("A slideshow of Frames: the built-in browser, a moodboard, a storyboard, a colour palette and a typography board", "Un diaporama de Frames : le navigateur intégré, un moodboard, un storyboard, une palette de couleurs et une planche typographique")}"></td></tr></table>
 <br>
-<table width="800" border="2" bordercolor="#888888" cellpadding="8" bgcolor="#000033">
+<table width="800" border="4" bordercolor="#c4ff00" cellpadding="10" bgcolor="#111111" background="img/found/bg-stone.gif">
 <tr><td>
 <font face="Times New Roman" size="4">
 <img src="{F}hand-cursor.gif" width="38" height="20" alt=""> <b><font color="#ffff00">{t("Hunt for references without leaving your board.", "Chassez les références sans quitter votre planche.")}</font></b> {t("Browse Are.na, Pinterest or any website inside Frames and drag what you like straight onto your board. No more messy downloads folder.", "Parcourez Are.na, Pinterest ou n'importe quel site dans Frames et glissez ce qui vous plaît direct sur votre planche. Fini le dossier Téléchargements en vrac.")}<br><br>
@@ -143,8 +146,8 @@ def page(L):
 
 <!-- ===================== WHAT'S NEW ===================== -->
 <a name="new" id="new"></a>
-<table width="800" border="6" bordercolor="#ffff00" cellpadding="10" bgcolor="#330033">
-<tr><td align="center" bgcolor="#ffff00"><img src="{F}new-star.gif" width="76" height="53" alt=""> <font face="Impact, Arial Black" size="7" color="#ff0000">{t("WHAT'S NEW", "NOUVEAUTÉS")}</font> <img src="{F}new-red.gif" width="62" height="40" alt=""><img src="{F}new-blue.gif" width="47" height="47" alt=""><img src="img/hot.gif" width="70" height="34" alt=""></td></tr>
+<table width="800" border="6" bordercolor="#c4ff00" cellpadding="10" bgcolor="#111111" background="img/found/bg-stone.gif">
+<tr><td align="center" bgcolor="#c4ff00"><img src="{F}new-star.gif" width="76" height="53" alt=""> <font face="Impact, Arial Black" size="7" color="#000000">{t("WHAT'S NEW", "NOUVEAUTÉS")}</font> <img src="{F}new-red.gif" width="62" height="40" alt=""><img src="{F}new-blue.gif" width="47" height="47" alt=""><img src="img/hot.gif" width="70" height="34" alt=""></td></tr>
 <tr><td><font face="Comic Sans MS, Chalkboard SE, cursive" size="4">
 <img src="img/new.gif" width="64" height="28" alt=""> <b>{t("Mind maps", "Cartes mentales")}</b> <font color="#ff66ff">({t("Mac for now", "Mac pour l'instant")})</font> {t("Branch ideas out from the middle, hang pictures off them, fold parts away.", "Faites partir des idées du centre, accrochez-y des images, repliez des branches.")}<br>
 <img src="img/new.gif" width="64" height="28" alt=""> <b>Notes</b> <font color="#ff66ff">({t("Mac for now", "Mac pour l'instant")})</font> {t("Write next to your boards, and link words to a picture, a section or another note.", "Écrivez à côté de vos planches, et reliez des mots à une image, une section ou une autre note.")}<br>
@@ -162,7 +165,7 @@ def page(L):
 
 <!-- ===================== FAQ (blue screen) ===================== -->
 <a name="faq" id="faq"></a>
-<table width="800" border="0" cellpadding="20" bgcolor="#0000aa"><tr><td>
+<table width="800" border="4" bordercolor="#c4ff00" cellpadding="20" bgcolor="#0000aa"><tr><td>
 <font face="Courier New, Courier, monospace" color="#ffffff" size="3">
 <center><font style="background:#aaaaaa" color="#0000aa"><b>&nbsp;FRAMES&nbsp;</b></font></center><br>
 <b>{t("A question has occurred at 0028:C0011E36 in VXD VISUAL(01). The answers are below.", "Une question s'est produite en 0028:C0011E36 dans VXD VISUEL(01). Les réponses sont ci-dessous.")}</b><br><br>
@@ -200,13 +203,13 @@ Mac : ~/Library/Application Support/Frames<br>Windows : %APPDATA%\\Frames<br><br
 <!-- ===================== GUESTBOOK ===================== -->
 <a name="guestbook" id="guestbook"></a>
 <img src="{F}sign-guestbook.gif" width="168" height="128" alt=""> <img src="{F}guestbook-cops.gif" width="192" height="123" alt="{t("View and sign my guestbook", "Voir et signer le livre d'or")}"> <img src="{F}guestbook-pencil.gif" width="90" height="108" alt=""><br>
-<table width="800" border="4" bordercolor="#00ff00" cellpadding="10" bgcolor="#002200">
-<tr><td colspan="3" align="center"><font face="Comic Sans MS, Chalkboard SE, cursive" size="5" color="#00ff00"><b>{t("Something broken? An idea? Just want to say hi?", "Un truc qui cloche ? Une idée ? Envie de dire bonjour ?")}</b></font><br>
+<table width="800" border="5" bordercolor="#c4ff00" cellpadding="10" bgcolor="#111111" background="img/found/bg-stone.gif">
+<tr><td colspan="3" align="center"><font face="Comic Sans MS, Chalkboard SE, cursive" size="5" color="#c4ff00"><b>{t("Something broken? An idea? Just want to say hi?", "Un truc qui cloche ? Une idée ? Envie de dire bonjour ?")}</b></font><br>
 <font face="Verdana">{t("Every message gets read, and a lot of Frames came from messages like yours!!", "Chaque message est lu, et une bonne partie de Frames vient de messages comme le vôtre !!")}</font></td></tr>
 <tr>
-<td align="center" bgcolor="#330000"><font size="6">🐛</font><br><a href="{GH}/issues/new?template=bug.yml"><font face="Arial Black" size="4">{t("SOMETHING'S WRONG", "ÇA NE MARCHE PAS")}</font></a><br><font size="2">{t("tell us what happened", "racontez ce qui s'est passé")}</font></td>
-<td align="center" bgcolor="#333300"><font size="6">💡</font><br><a href="{GH}/issues/new?template=idea.yml"><font face="Arial Black" size="4">{t("I HAVE AN IDEA", "J'AI UNE IDÉE")}</font></a><br><font size="2">{t("a feature, a change", "une fonction, un changement")}</font></td>
-<td align="center" bgcolor="#000033"><font size="6">👋</font><br><a href="{GH}/issues/new?template=hello.yml"><font face="Arial Black" size="4">{t("JUST SAYING HI", "JUSTE UN MOT")}</font></a><br><font size="2">{t("what you made, what you like", "ce que vous avez fait, ce que vous aimez")}</font></td>
+<td align="center" bgcolor="#c4ff00"><font size="6">🐛</font><br><a href="{GH}/issues/new?template=bug.yml"><font face="Arial Black" size="4" color="#000000">{t("SOMETHING'S WRONG", "ÇA NE MARCHE PAS")}</font></a><br><font size="2" color="#000000">{t("tell us what happened", "racontez ce qui s'est passé")}</font></td>
+<td align="center" bgcolor="#c4ff00"><font size="6">💡</font><br><a href="{GH}/issues/new?template=idea.yml"><font face="Arial Black" size="4" color="#000000">{t("I HAVE AN IDEA", "J'AI UNE IDÉE")}</font></a><br><font size="2" color="#000000">{t("a feature, a change", "une fonction, un changement")}</font></td>
+<td align="center" bgcolor="#c4ff00"><font size="6">👋</font><br><a href="{GH}/issues/new?template=hello.yml"><font face="Arial Black" size="4" color="#000000">{t("JUST SAYING HI", "JUSTE UN MOT")}</font></a><br><font size="2" color="#000000">{t("what you made, what you like", "ce que vous avez fait, ce que vous aimez")}</font></td>
 </tr>
 <tr><td colspan="3" align="center"><font size="2" color="#aaaaaa">{t("These open a short form on GitHub (a free account is needed).", "Ces liens ouvrent un petit formulaire sur GitHub (un compte gratuit est nécessaire). Vous pouvez écrire en français.")} <a href="{GH}/issues">{t("Read what others wrote", "Lire ce que les autres ont écrit")}</a>.</font></td></tr>
 <tr><td colspan="3" align="center" bgcolor="#000000">
@@ -225,8 +228,8 @@ Mac : ~/Library/Application Support/Frames<br>Windows : %APPDATA%\\Frames<br><br
 <!-- ===================== MAKE IT YOURS ===================== -->
 <a name="tinker" id="tinker"></a>
 <img src="{F}under-construction.gif" width="126" height="54" alt=""> <img src="{F}pc-black.gif" width="98" height="104" alt=""> <img src="{F}under-construction.gif" width="126" height="54" alt=""><br>
-<table width="800" border="3" bordercolor="#888888" cellpadding="14" bgcolor="#000000"><tr><td>
-<font face="Courier New, Courier, monospace" color="#00ff00" size="3">
+<table width="800" border="4" bordercolor="#c4ff00" cellpadding="14" bgcolor="#000000"><tr><td>
+<font face="Courier New, Courier, monospace" color="#c4ff00" size="3">
 <font color="#888888">C:\\FRAMES&gt;</font> type {t("README.TXT", "LISEZMOI.TXT")}<br><br>
 <font size="5"><b>{t("MAKE IT YOURS", "LE MODIFIER")}</b></font><br><br>
 {t("Frames' code is public: you can read it, change it and share your version for free, within its", "Le code de Frames est public : vous pouvez le lire, le modifier et partager votre version gratuitement, dans le cadre de sa")} <a href="{GH}/blob/main/LICENSE">{t("licence", "licence")}</a>. {t("If you know a bit of Swift (Mac) or JavaScript (Windows), or want to learn:", "Si vous connaissez un peu Swift (Mac) ou JavaScript (Windows), ou si vous voulez apprendre :")}<br><br>
@@ -260,7 +263,7 @@ Mac : ~/Library/Application Support/Frames<br>Windows : %APPDATA%\\Frames<br><br
 <br><br>
 </center>
 
-<marquee bgcolor="#c4ff00" direction="right" scrollamount="6"><font face="Courier New" color="#000000"><b>{t("*** THANKS FOR VISITING!!! *** COME BACK SOON *** DON'T FORGET TO SIGN THE GUESTBOOK ***", "*** MERCI DE VOTRE VISITE !!! *** REVENEZ VITE *** N'OUBLIEZ PAS DE SIGNER LE LIVRE D'OR ***")}</b></font></marquee>
+<marquee bgcolor="#000000" direction="right" scrollamount="6"><font face="Courier New" color="#c4ff00"><b>{t("*** THANKS FOR VISITING!!! *** COME BACK SOON *** DON'T FORGET TO SIGN THE GUESTBOOK ***", "*** MERCI DE VOTRE VISITE !!! *** REVENEZ VITE *** N'OUBLIEZ PAS DE SIGNER LE LIVRE D'OR ***")}</b></font></marquee>
 
 </body>
 </html>
