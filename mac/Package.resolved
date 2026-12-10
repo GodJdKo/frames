@@ -5,8 +5,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/awxkee/jxl-coder-swift",
       "state" : {
-        "revision" : "d52bc0eef35eeb2af4e6dbb159996354d6f6e0c0",
-        "version" : "2.0.2"
+        "revision" : "664ea7c962f531ab1d7059d39b67f31e2b3c94f1",
+        "version" : "2.0.1"
       }
     }
   ],
