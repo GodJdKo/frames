@@ -4048,5 +4048,17 @@
   "Guardado",
   "Gesichert",
   "Salvato"
+ ],
+ "Copy All Colours": [
+  "Copier toutes les couleurs",
+  "Copiar todos los colores",
+  "Alle Farben kopieren",
+  "Copia tutti i colori"
+ ],
+ "Copy as CSS": [
+  "Copier en CSS",
+  "Copiar como CSS",
+  "Als CSS kopieren",
+  "Copia come CSS"
  ]
 }
