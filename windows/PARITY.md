@@ -67,6 +67,7 @@ Checked in the running app under Linux with the test harness.
 - [x] Right-click a picture: Copy Image, Save a Copy…, Open Source Page (written for the Mac too, not built yet)
 - [x] Keyboard Shortcuts sheet: Help menu (Ctrl+/) and Settings
 - [x] Shift+1 shows the whole moodboard, Shift+2 zooms to the selection
+- [x] Storyboard: Ctrl-click and Shift-click pick several frames, to delete, copy, Copy To or Move To together
 - [x] Right-click an empty spot on a moodboard: add pictures or text there, Select All, Show Everything, Actual Size
 
 ## Not possible on Windows

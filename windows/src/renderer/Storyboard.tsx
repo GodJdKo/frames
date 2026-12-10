@@ -44,7 +44,12 @@ export function StoryboardView({ project, section, board }: { project: Project; 
   const scroller = useRef<HTMLDivElement>(null)
   const gridRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(900)
-  const [selected, setSelected] = useState<UUID>()
+  const [selected, setPrimary] = useState<UUID>()
+  // Frames picked along with `selected` by Ctrl- or Shift-clicking.
+  const [extra, setExtra] = useState<ReadonlySet<UUID>>(new Set())
+  const setSelected = (id?: UUID) => { setPrimary(id); setExtra(new Set()) }
+  /** Every picked frame, in board order. */
+  const chosen = () => new Set(board.frames.filter(f => f.id === selected || extra.has(f.id)).map(f => f.id))
   const [reorder, setReorder] = useState<Reorder>()
   const reorderRef = useRef<Reorder | undefined>(undefined)
   const [drop, setDrop] = useState<DropTarget>()
@@ -96,6 +101,24 @@ export function StoryboardView({ project, section, board }: { project: Project; 
     if (total) setUI({ present: { from: Math.max(0, board.frames.findIndex(f => f.id === id)), sectionID: section.id } })
   }
   const remove = (id: UUID) => { mutate(b => boardRemove(b, new Set([id]))); if (selected === id) setSelected(undefined) }
+  const removeAll = (ids: Set<UUID>) => { mutate(b => boardRemove(b, ids)); setSelected(undefined) }
+  /** Ctrl-click adds a frame to the selection or takes it out; Shift-click picks every frame from the last one. */
+  const pickMore = (id: UUID, range: boolean) => {
+    endTextEditing(); endCoalescing()
+    const ids = board.frames.map(f => f.id)
+    if (range && selected) {
+      const [a, b] = [ids.indexOf(selected), ids.indexOf(id)].sort((x, y) => x - y)
+      setExtra(new Set(ids.slice(a, b + 1).filter(x => x !== id)))
+      setPrimary(id)
+      return
+    }
+    const all = chosen()
+    if (all.has(id)) all.delete(id); else all.add(id)
+    const rest = ids.filter(x => all.has(x) && x !== id)
+    const primary = all.has(id) ? id : rest[rest.length - 1]
+    setPrimary(primary)
+    setExtra(new Set(rest.filter(x => x !== primary)))
+  }
   const replace = async (id: UUID) => {
     const [first] = await chooseAndImport('media')
     if (first) frameEdit(id, f => { f.asset = first.asset })
@@ -106,7 +129,7 @@ export function StoryboardView({ project, section, board }: { project: Project; 
     const key = (e: KeyboardEvent) => {
       if (isTyping(e.target) || modalOpen() || e.ctrlKey || e.metaKey || !isActiveArea(areaID)) return
       const index = board.frames.findIndex(f => f.id === selected)
-      if ((e.key === 'Delete' || e.key === 'Backspace') && selected) remove(selected)
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selected) removeAll(chosen())
       else if (e.key === 'Escape') setSelected(undefined)
       else if (e.key === ' ' && total) present(selected)
       else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && index >= 0) setSelected(board.frames[Math.min(Math.max(index + (e.key === 'ArrowRight' ? 1 : -1), 0), total - 1)].id)
@@ -130,12 +153,13 @@ export function StoryboardView({ project, section, board }: { project: Project; 
       e.preventDefault()
       insert(await importFiles(files), index >= 0 ? index + 1 : undefined)
     }
-    // Ctrl+C and Ctrl+X: the selected frame, to paste on any board.
+    // Ctrl+C and Ctrl+X: the selected frames, to paste on any board.
     const copy = (cut: boolean) => (e: ClipboardEvent) => {
       if (isTyping(e.target) || modalOpen() || !isActiveArea(areaID) || !selected) return
       const current = getState().lib.projects.find(p => p.id === project.id)?.sections.find(x => x.id === section.id)
-      if (!current || !copyElements(e, current, new Set([selected]))) return
-      if (cut) remove(selected)
+      const ids = chosen()
+      if (!current || !copyElements(e, current, ids)) return
+      if (cut) removeAll(ids)
     }
     const onCopy = copy(false), onCut = copy(true)
     addEventListener('keydown', key); addEventListener('paste', paste); addEventListener('copy', onCopy); addEventListener('cut', onCut)
@@ -217,6 +241,7 @@ export function StoryboardView({ project, section, board }: { project: Project; 
       }
       noteDrops.end(); boardDrops.end()
       if (done) mutate(b => boardMove(b, done.id, done.target))
+      else if (e.ctrlKey || e.metaKey || e.shiftKey) pickMore(id, e.shiftKey)
       else select(id)
     }
     addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up)
@@ -246,6 +271,13 @@ export function StoryboardView({ project, section, board }: { project: Project; 
     ...sendItems({ project: project.id, section: section.id }, new Set([frame.id])),
     divider,
     { label: tr('Remove Frame'), danger: true, onClick: () => remove(frame.id) },
+  ])
+
+  /** The menu for several picked frames. */
+  const contextMany = (e: React.MouseEvent, ids: Set<UUID>) => menu.open(e, [
+    ...sendItems({ project: project.id, section: section.id }, ids),
+    divider,
+    { label: tr('Remove {0} Frames', String(ids.size)), danger: true, onClick: () => removeAll(ids) },
   ])
 
   const chooseSoundtrack = async () => {
@@ -279,9 +311,13 @@ export function StoryboardView({ project, section, board }: { project: Project; 
             const [x, y] = layout.origins[dragged ? reorder.start : slot]
             return (
               <Cell key={frame.id} frame={frame} number={slot + 1} grid={grid} showsNotes={board.showsNotes}
-                picked={selected === frame.id} replacing={!!drop && 'replace' in drop && drop.replace === index} dragged={dragged}
+                picked={selected === frame.id || extra.has(frame.id)} replacing={!!drop && 'replace' in drop && drop.replace === index} dragged={dragged}
                 transform={dragged ? `translate(${x + reorder.dx}px, ${y + reorder.dy}px) scale(${reorder.away ? 0.9 : 1.03})` : `translate(${x}px, ${y}px)`}
-                onPointerDown={e => startReorder(e, frame.id, index)} onContext={e => { select(frame.id); context(e, frame) }}
+                onPointerDown={e => startReorder(e, frame.id, index)} onContext={e => {
+                  const many = chosen()
+                  if (many.size > 1 && many.has(frame.id)) contextMany(e, many)
+                  else { select(frame.id); context(e, frame) }
+                }}
                 onNote={note => frameEdit(frame.id, f => { f.note = note }, `note-${frame.id}`)}
                 onShot={() => setUI({ shot: { sectionID: section.id, frameID: frame.id } })}
                 onSketch={() => { select(frame.id); setUI({ sketch: { sectionID: section.id, frameID: frame.id } }) }}

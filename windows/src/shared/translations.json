@@ -3940,5 +3940,17 @@
   "Vuelve a ver esta visita cuando quieras desde Ayuda ▸ Mostrar la visita, o desde Ajustes.",
   "Diesen Rundgang jederzeit wieder über Hilfe ▸ Tour anzeigen oder in den Einstellungen.",
   "Rivedi questo tour quando vuoi da Aiuto ▸ Mostra il tour, oppure dalle Impostazioni."
+ ],
+ "Pick several frames": [
+  "Choisir plusieurs vignettes",
+  "Elegir varios fotogramas",
+  "Mehrere Bilder auswählen",
+  "Scegli più fotogrammi"
+ ],
+ "Remove {0} Frames": [
+  "Retirer {0} vignettes",
+  "Quitar {0} fotogramas",
+  "{0} Bilder entfernen",
+  "Rimuovi {0} fotogrammi"
  ]
 }
