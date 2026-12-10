@@ -185,7 +185,11 @@ struct NotesView: View {
                            describe: { project.target(of: $0) },
                            linkChoices: { linkChoices(excluding: note.id) },
                            controller: controller,
-                           resolveDrop: { dropLink($0) })
+                           resolveDrop: { dropLink($0) },
+                           thumbnail: { [store] asset in
+                               store.thumbnails.image(asset, bucket: ThumbnailCache.bucket(for: NoteStyler.imageWidth * 2))
+                                   .map { NSImage(cgImage: $0, size: .zero) }
+                           })
                     .id(note.id)
                 let links = uniqueLinks(note)
                 if !links.isEmpty { linkStrip(links) }

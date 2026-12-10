@@ -205,7 +205,7 @@ public final class LibraryStore {
         edit { library in
             library.projects.append(copy)
             library.selectedProjectID = copy.id
-            let names = Set(copy.sections.flatMap(\.fileNames))
+            let names = Set(copy.fileNames)
             for (name, info) in old.info ?? [:] where names.contains(name) && library.info?[name] == nil {
                 library.setInfo(info, for: name)
             }

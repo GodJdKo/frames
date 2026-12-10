@@ -512,6 +512,11 @@ public struct Project: Codable, Identifiable, Equatable, Sendable {
         renewNotes(map)
     }
 
+    /// Every stored file the project depends on: its sections' and the pictures in its notes.
+    public var fileNames: [String] {
+        sections.flatMap(\.fileNames) + (notes ?? []).flatMap(\.assetNames)
+    }
+
     /// A project read from outside must have something to show.
     public var isValid: Bool { !sections.isEmpty }
 
@@ -792,7 +797,7 @@ public struct Library: Codable, Equatable, Sendable {
     }
 
     public var referencedAssetNames: Set<String> {
-        Set((projects + (templates ?? []).map(\.project)).flatMap { $0.sections.flatMap(\.fileNames) })
+        Set((projects + (templates ?? []).map(\.project)).flatMap(\.fileNames))
     }
 
     /// Every asset used by a project or template.
@@ -813,6 +818,9 @@ public struct Library: Codable, Equatable, Sendable {
               var text = String(data: data, encoding: .utf8) else { return nil }
         for (old, new) in renamed {
             text = text.replacingOccurrences(of: "\"\(old)\"", with: "\"\(new)\"")
+            // Pictures in notes name their file inside the text.
+            text = text.replacingOccurrences(of: "\(NoteMarkup.imageScheme):\(old) ", with: "\(NoteMarkup.imageScheme):\(new) ")
+            text = text.replacingOccurrences(of: "\(NoteMarkup.imageScheme):\(old))", with: "\(NoteMarkup.imageScheme):\(new))")
         }
         return try? JSONDecoder().decode(Library.self, from: Data(text.utf8))
     }

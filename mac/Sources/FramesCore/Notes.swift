@@ -38,6 +38,9 @@ public struct Note: Codable, Identifiable, Equatable, Sendable {
 
     /// Elements, sections and notes this note points to.
     public var links: [NoteLink] { NoteMarkup.links(in: text).map(\.link) }
+
+    /// Stored files of the pictures shown in the note.
+    public var assetNames: [String] { NoteMarkup.images(in: text).map(\.fileName) }
 }
 
 /// Where a link in a note leads: a section, something in one (a picture, a text, a group,
@@ -88,6 +91,37 @@ public enum NoteMarkup {
 
     private static let linkPattern = try! NSRegularExpression(
         pattern: #"\[([^\]\n]+)\]\((frames://[^)\s]+)\)"#)
+    /// A picture from the library shown in a note: `![caption](frames-asset:<file> "<width>x<height>")`.
+    private static let imagePattern = try! NSRegularExpression(
+        pattern: #"!\[([^\]\n]*)\]\(frames-asset:([A-Za-z0-9][A-Za-z0-9._-]*)(?: "(\d+)x(\d+)")?\)"#)
+    public static let imageScheme = "frames-asset"
+
+    public struct FoundImage: Equatable, Sendable {
+        /// The whole `![caption](frames-asset:…)`.
+        public var range: NSRange
+        public var caption: String
+        public var fileName: String
+        public var pixelWidth: Int?
+        public var pixelHeight: Int?
+    }
+
+    /// Pictures from the library written as `![caption](frames-asset:<file>)`.
+    public static func images(in text: String) -> [FoundImage] {
+        guard text.contains(imageScheme) else { return [] }
+        let ns = text as NSString
+        return imagePattern.matches(in: text, range: NSRange(location: 0, length: ns.length)).map { match in
+            func group(_ i: Int) -> String? { match.range(at: i).location == NSNotFound ? nil : ns.substring(with: match.range(at: i)) }
+            return FoundImage(range: match.range, caption: group(1) ?? "", fileName: group(2) ?? "",
+                              pixelWidth: group(3).flatMap(Int.init), pixelHeight: group(4).flatMap(Int.init))
+        }
+    }
+
+    /// How a picture is written in a note.
+    public static func image(_ asset: AssetRef, caption: String) -> String {
+        let words = caption.replacingOccurrences(of: "]", with: "").replacingOccurrences(of: "\n", with: " ")
+        return "![\(words)](\(imageScheme):\(asset.fileName) \"\(asset.pixelWidth)x\(asset.pixelHeight)\")"
+    }
+
     private static let tagPattern = try! NSRegularExpression(
         pattern: #"(?<![\p{L}\p{N}_#/&])#([\p{L}_][\p{L}\p{N}_/-]*)"#)
 
@@ -133,8 +167,8 @@ public enum NoteMarkup {
             break
         }
         if s == "---" || s == "```" { return "" }
-        let ns = s as NSString
-        var out = linkPattern.stringByReplacingMatches(in: s, range: NSRange(location: 0, length: ns.length), withTemplate: "$1")
+        var out = imagePattern.stringByReplacingMatches(in: s, range: NSRange(location: 0, length: (s as NSString).length), withTemplate: "$1")
+        out = linkPattern.stringByReplacingMatches(in: out, range: NSRange(location: 0, length: (out as NSString).length), withTemplate: "$1")
         for mark in ["**", "__", "~~", "==", "`"] { out = out.replacingOccurrences(of: mark, with: "") }
         return out.trimmingCharacters(in: .whitespaces)
     }

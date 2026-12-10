@@ -11,6 +11,14 @@ public struct SectionAddress: Hashable, Sendable {
     }
 }
 
+/// Where elements dropped on another section land.
+public enum TransferSpot: Equatable, Sendable {
+    /// Before this frame of a storyboard.
+    case index(Int)
+    /// Centred on this canvas point; on a mind map, hung from `parent` when given.
+    case point(CGPoint, parent: UUID? = nil)
+}
+
 extension Library {
     public func section(at address: SectionAddress) -> BoardSection? {
         projects.first { $0.id == address.project }?.sections.first { $0.id == address.section }
@@ -24,7 +32,8 @@ extension Library {
     /// between the two kinds. Storyboards accept only images and videos, so
     /// anything else stays where it was. Returns how many arrived.
     @discardableResult
-    public mutating func transfer(_ ids: Set<UUID>, from: SectionAddress, to: SectionAddress, move: Bool) -> Int {
+    public mutating func transfer(_ ids: Set<UUID>, from: SectionAddress, to: SectionAddress, move: Bool,
+                                  at spot: TransferSpot? = nil) -> Int {
         guard from != to, let source = section(at: from), let target = section(at: to) else { return 0 }
         var taken: [(id: UUID, frame: StoryboardFrame?, item: CanvasItem?)] = []
         switch source.content {
@@ -38,24 +47,33 @@ extension Library {
         var arrived: Set<UUID> = []
         switch target.content {
         case .storyboard(var board):
+            var added: [StoryboardFrame] = []
             for entry in taken {
                 if let frame = entry.frame {
                     var copy = frame
                     copy.id = UUID()
                     copy.scene = nil
-                    board.frames.append(copy)
+                    added.append(copy)
                 } else if let item = entry.item, let asset = item.asset {
-                    board.frames.append(StoryboardFrame(asset: asset, note: item.note))
+                    added.append(StoryboardFrame(asset: asset, note: item.note))
                 } else {
                     continue
                 }
                 arrived.insert(entry.id)
             }
+            if case .index(let i)? = spot {
+                board.frames.insert(contentsOf: added, at: min(max(i, 0), board.frames.count))
+            } else {
+                board.frames.append(contentsOf: added)
+            }
             updateSection(at: to) { $0.content = .storyboard(board) }
         case .moodboard(var board):
             var groups: [UUID: UUID] = [:]
+            let before = Set(board.items.map(\.id))
             let incoming = taken.compactMap(\.frame)
-            let spots = CanvasGeometry.placement(for: incoming.map(\.asset), around: board.openSpot)
+            var center = board.openSpot
+            if case .point(let p, _)? = spot { center = p }
+            let spots = CanvasGeometry.placement(for: incoming.map(\.asset), around: center)
             for (frame, rect) in zip(incoming, spots) {
                 board.items.append(CanvasItem(content: .image(frame.asset), frame: rect, note: frame.note))
                 // Annotations come along as a sketch grouped with the picture.
@@ -68,9 +86,16 @@ extension Library {
                 }
                 arrived.insert(frame.id)
             }
-            for item in taken.compactMap(\.item) {
+            let canvasItems = taken.compactMap(\.item)
+            // Items keep their arrangement, centred where they are dropped.
+            let box = canvasItems.dropFirst().reduce(canvasItems.first?.frame ?? .zero) { $0.union($1.frame) }
+            let shift = spot == nil ? CGSize.zero : CGSize(width: center.x - box.midX, height: center.y - box.midY)
+            var renamed: [UUID: UUID] = [:]
+            for item in canvasItems {
                 var copy = item
                 copy.id = UUID()
+                renamed[item.id] = copy.id
+                copy.frame = copy.frame.offsetBy(dx: shift.width, dy: shift.height)
                 copy.groupID = item.groupID.map { old in
                     if let new = groups[old] { return new }
                     let new = UUID()
@@ -79,6 +104,20 @@ extension Library {
                 }
                 board.items.append(copy)
                 arrived.insert(item.id)
+            }
+            // Branches between items that came together stay, on a mind map.
+            if board.isMindMap, case .moodboard(let old) = source.content {
+                let kept = (old.links ?? []).compactMap { link -> MindLink? in
+                    guard let p = renamed[link.parent], let c = renamed[link.child] else { return nil }
+                    return MindLink(parent: p, child: c)
+                }
+                if !kept.isEmpty { board.links = (board.links ?? []) + kept }
+            }
+            if board.isMindMap, case .point(_, let parent?)? = spot {
+                let newIDs = board.items.map(\.id).filter { !before.contains($0) }
+                let tops = newIDs.filter { board.parent(of: $0) == nil }
+                for id in tops where board.link(id, to: parent) { board.place(id, under: parent) }
+                board.layoutMindMap()
             }
             updateSection(at: to) { $0.content = .moodboard(board) }
         case .palette:
