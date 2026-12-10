@@ -29,7 +29,7 @@ def page(L):
 <link rel="alternate" hreflang="{t("fr", "en")}" href="{t("fr.html", "index.html")}">
 <link rel="stylesheet" href="style.css">
 </head>
-<body bgcolor="#000000" background="img/found/bg-metal.gif" text="#e0e0e0" link="#c4ff00" vlink="#ff66ff" alink="#ffff00">
+<body bgcolor="#000000" background="img/bg-metal.gif" text="#e0e0e0" link="#c4ff00" vlink="#ff66ff" alink="#ffff00">
 
 <!-- {t("Hand-made HTML. View source all you want!", "HTML fait main. Regardez le code source autant que vous voulez !")} -->
 
