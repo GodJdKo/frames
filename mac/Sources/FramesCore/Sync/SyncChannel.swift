@@ -84,44 +84,38 @@ struct Sealer {
     }
 }
 
-/// A connection to another device. Calls back on the main queue.
+/// Carries the bytes of a channel: a TCP connection on the local network, or Bluetooth (SyncBluetooth).
 @MainActor
-public final class SyncChannel {
-    enum Failure: Error { case badFrame, badHello, closed }
+public protocol SyncTransport: AnyObject {
+    /// Whole files travel only over the local network; Bluetooth carries changes and thumbnails.
+    var carriesFiles: Bool { get }
+    var onOpen: () -> Void { get set }
+    var onData: (Data) -> Void { get set }
+    var onClose: () -> Void { get set }
+    func start()
+    func send(_ data: Data)
+    /// Closes the transport; onClose is called once, whichever side closed.
+    func cancel()
+}
 
-    /// What a sealed frame carries: its first byte says what the rest is.
-    public enum Kind: UInt8 { case sync = 1, control = 2, document = 3, file = 4 }
-
-    public private(set) var peerID = ""
-    public private(set) var peerName = ""
-    public private(set) var peerKey = Data()
-    public private(set) var code = ""
-
-    /// Set once both hellos are checked.
-    var onReady: () -> Void = {}
-    var onMessage: (Kind, Data) -> Void = { _, _ in }
+/// A TCP connection on the local network.
+@MainActor
+final class NetworkTransport: SyncTransport {
+    let carriesFiles = true
+    var onOpen: () -> Void = {}
+    var onData: (Data) -> Void = { _ in }
     var onClose: () -> Void = {}
-
     private let connection: NWConnection
-    private let identity: SyncIdentity
-    private let ephemeral = Curve25519.KeyAgreement.PrivateKey()
-    private var buffer = Data()
-    private var out: Sealer?
-    private var `in`: Sealer?
     private var closed = false
-    private static let limit = 64 * 1024 * 1024
 
-    init(connection: NWConnection, identity: SyncIdentity) {
-        self.connection = connection
-        self.identity = identity
-    }
+    init(_ connection: NWConnection) { self.connection = connection }
 
     func start() {
         connection.stateUpdateHandler = { [weak self] state in
             MainActor.assumeIsolated {
                 switch state {
-                case .ready: self?.sendHello()
-                case .failed, .cancelled, .waiting: self?.close()
+                case .ready: self?.onOpen()
+                case .failed, .cancelled, .waiting: self?.cancel()
                 default: break
                 }
             }
@@ -130,10 +124,82 @@ public final class SyncChannel {
         receive()
     }
 
-    public func close() {
+    func send(_ data: Data) {
+        guard !closed else { return }
+        connection.send(content: data, completion: .contentProcessed { _ in })
+    }
+
+    func cancel() {
         guard !closed else { return }
         closed = true
         connection.cancel()
+        onClose()
+    }
+
+    private func receive() {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 1 << 16) { [weak self] data, _, done, error in
+            MainActor.assumeIsolated {
+                guard let self, !self.closed else { return }
+                if let data, !data.isEmpty { self.onData(data) }
+                if self.closed { return }
+                if done || error != nil { return self.cancel() }
+                self.receive()
+            }
+        }
+    }
+}
+
+/// A connection to another device. Calls back on the main queue.
+@MainActor
+public final class SyncChannel {
+    enum Failure: Error { case badFrame, badHello, closed }
+
+    /// What a sealed frame carries: its first byte says what the rest is.
+    public enum Kind: UInt8 { case sync = 1, control = 2, document = 3, file = 4, thumbnail = 5 }
+
+    public private(set) var peerID = ""
+    public private(set) var peerName = ""
+    public private(set) var peerKey = Data()
+    public private(set) var code = ""
+    public private(set) var isReady = false
+
+    /// Set once both hellos are checked.
+    var onReady: () -> Void = {}
+    var onMessage: (Kind, Data) -> Void = { _, _ in }
+    var onClose: () -> Void = {}
+
+    let transport: SyncTransport
+    private let identity: SyncIdentity
+    private let ephemeral = Curve25519.KeyAgreement.PrivateKey()
+    private var buffer = Data()
+    private var out: Sealer?
+    private var `in`: Sealer?
+    private var closed = false
+    private static let limit = 64 * 1024 * 1024
+
+    /// Whole files may be sent on this channel (local network only).
+    public var carriesFiles: Bool { transport.carriesFiles }
+
+    init(transport: SyncTransport, identity: SyncIdentity) {
+        self.transport = transport
+        self.identity = identity
+    }
+
+    func start() {
+        transport.onOpen = { [weak self] in self?.sendHello() }
+        transport.onData = { [weak self] data in
+            guard let self, !self.closed else { return }
+            self.buffer.append(data)
+            do { try self.readFrames() } catch { self.close() }
+        }
+        transport.onClose = { [weak self] in self?.close() }
+        transport.start()
+    }
+
+    public func close() {
+        guard !closed else { return }
+        closed = true
+        transport.cancel()
         onClose()
     }
 
@@ -172,23 +238,11 @@ public final class SyncChannel {
     private func write(_ payload: Data) {
         var head = Data(count: 0)
         withUnsafeBytes(of: UInt32(payload.count).bigEndian) { head.append(contentsOf: $0) }
-        connection.send(content: head + payload, completion: .contentProcessed { _ in })
-    }
-
-    private func receive() {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 1 << 16) { [weak self] data, _, done, error in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                if let data { self.buffer.append(data) }
-                do { try self.readFrames() } catch { return self.close() }
-                if done || error != nil { return self.close() }
-                self.receive()
-            }
-        }
+        transport.send(head + payload)
     }
 
     private func readFrames() throws {
-        while buffer.count >= 4 {
+        while buffer.count >= 4, !closed {
             let length = buffer.prefix(4).reduce(0) { $0 << 8 | Int($1) }
             guard length <= Self.limit else { throw Failure.badFrame }
             guard buffer.count >= 4 + length else { return }
@@ -234,6 +288,7 @@ public final class SyncChannel {
         peerName = hello.name
         peerKey = key
         code = keys.code
+        isReady = true
         onReady()
     }
 }

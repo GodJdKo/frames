@@ -4,7 +4,8 @@ Frames keeps the library in step between a person's own devices, without any ser
 near each other exchange changes directly. This file describes what both apps store and exchange, so the
 Mac, Windows and future phone apps stay compatible.
 
-Status: paired devices on the same network sync their library and its files (phases 1 to 3). Bluetooth comes next.
+Status: paired devices on the same network sync their library and its files (phases 1 to 3). On the Mac,
+paired devices in Bluetooth range also sync changes and thumbnails (phase 4); Bluetooth on Windows is next.
 
 ## Files in the data folder
 
@@ -13,6 +14,7 @@ Status: paired devices on the same network sync their library and its files (pha
 | `library.json` | Unchanged. Still written after every change, so backups, export and older versions keep working. |
 | `Sync/library.automerge` | The synced library as an [Automerge](https://automerge.org) document. |
 | `Sync/incoming/` | Files still arriving from another device. Each moves to `Assets/` once whole and checked. |
+| `Sync/thumbnails/` | `<file name>.jpg`: small pictures, sent over Bluetooth, of files that haven't arrived yet. Removed when the file arrives. |
 | `Sync/peers.json` | The paired devices: `[{ id, name, key }]`, `key` being the base64 public key. |
 | `Sync/device-key.bin` | This device's private key (Windows: encrypted with the system's user key). |
 | `device.json` | What only matters on this device: `{ selectedProjectID?, sections: { projectID: sectionID }, viewports: { sectionID: { offset, scale } } }`. Never synced. |
@@ -88,7 +90,7 @@ digits, it is the pairing code.
 **Sealed frames.** After the hellos, each frame is ChaCha20-Poly1305 ciphertext followed by its 16-byte
 tag, with a nonce of 4 zero bytes and the frame's number in that direction (from 0, 8 bytes big-endian).
 The first byte of what it opens to says what follows: `1` an Automerge sync message, `2` a JSON control
-message, `3` a whole Automerge document.
+message, `3` a whole Automerge document, `4` a piece of a file, `5` a thumbnail (see Files).
 
 **Pairing.** A device that isn't paired may only pair. Both screens show the code; once the person
 confirms on a device, it sends `{ "type": "paired" }`. When a device has confirmed and received the other's
@@ -118,3 +120,34 @@ is kept only if its size and hash match the list; otherwise it is thrown away an
 Until a file arrives, the item keeps its place and size (the document has its dimensions). It shows the
 picture from its source when that source is a direct link to a picture online, and otherwise a box with a
 link to the source.
+
+**Thumbnails.** Files only travel over the local network. Over Bluetooth, a device asks instead for a
+thumbnail of each file it lacks, one at a time per device: `{ "type": "want-thumbnail", name }`. The answer
+is a frame of kind `5`, laid out like a file piece with `offset` 0: a JPEG whose long side is 160 pixels, of
+about 5 KB (at most 64 KB), or no bytes when that device can't make one (it lacks the file, or the file is a
+sound or a font). A device that waits for a file shows the picture from its source online if it can, then
+the thumbnail, then the box with the link.
+
+## Bluetooth
+
+Paired devices that share no network still sync changes over Bluetooth LE. The connection carries exactly
+the same frames as TCP (hello, sealed frames), except whole files: `want` over Bluetooth gets `missing`.
+When both devices are also on the same network, the network connection replaces the Bluetooth one (not while
+a device is joining the other's library).
+
+Each device is both a GATT server that advertises and a client that scans, for the service
+`8753ACC5-1B7E-483C-836A-58DF5760DABA`. Its characteristics:
+
+| UUID | Properties | Use |
+| --- | --- | --- |
+| `8B887727-DE1A-4766-9163-3CB301BE1D7D` | read | `{ "id", "name", "v": 1 }`: who this device is. |
+| `AB58E943-C072-4010-94F3-2612ECBBC8A2` | write without response | Bytes from the client to the server. |
+| `4A3051B6-3637-4A48-83F9-25918AB453CA` | notify | Bytes from the server to the client. |
+
+A device that finds the service connects once to read who it is (again only when the other's Bluetooth
+address changes) and disconnects. Of two paired devices in range, the one whose id sorts first connects:
+the connection is open once it has subscribed to the notify characteristic, and both sides then send their
+hello. Bytes are cut into pieces as large as the link allows (the ATT MTU minus 3) and sent in order;
+together they form the same stream as on TCP. A client closes by disconnecting. A server can't, so it sends
+four zero bytes, a frame of length 0, which no channel accepts: the client then disconnects.
+Devices not heard from for 30 seconds leave the list of devices nearby.

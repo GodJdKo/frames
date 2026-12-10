@@ -13,7 +13,13 @@ struct SyncSettings: View {
                         Button("Remove") { sync.forget(peer.id) }
                     } label: {
                         Text(peer.name)
-                        Text(sync.isConnected(peer.id) ? "Connected" : "Not nearby")
+                        if !sync.isConnected(peer.id) {
+                            Text("Not nearby")
+                        } else if sync.nearby.first(where: { $0.id == peer.id })?.bluetooth == true {
+                            Text("Connected over Bluetooth")
+                        } else {
+                            Text("Connected")
+                        }
                     }
                 }
                 ForEach(sync.nearby.filter { !$0.paired }) { device in
@@ -22,10 +28,10 @@ struct SyncSettings: View {
                     }
                 }
                 if sync.paired.isEmpty && !sync.nearby.contains(where: { !$0.paired }) {
-                    Text("Open Frames on another device on the same Wi-Fi to pair it.")
+                    Text("Open Frames on another device nearby to pair it.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                Text("This device is \(sync.deviceName). Paired devices on the same network keep the same library, with no account and no internet.")
+                Text("This device is \(sync.deviceName). Paired devices nearby keep the same library, with no account and no internet.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

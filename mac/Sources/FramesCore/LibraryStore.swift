@@ -398,9 +398,10 @@ extension LibraryStore: SyncLibrary {
     public func startSync(deviceName: String) {
         guard sync == nil, syncDocument != nil else { return }
         let service = SyncService(folder: syncFiles.root.appendingPathComponent("Sync"), deviceName: deviceName, library: self)
-        service.files = SyncAssetFiles(assets: assets.directory, incoming: syncFiles.root.appendingPathComponent("Sync/incoming"),
+        service.files = SyncAssetFiles(assets: assets.directory, sync: syncFiles.root.appendingPathComponent("Sync"),
                                        tree: { [weak self] in (try? self?.syncDocument?.tree()) ?? .object([:]) },
-                                       selectedProject: { [weak self] in self?.library.selectedProjectID?.uuidString })
+                                       selectedProject: { [weak self] in self?.library.selectedProjectID?.uuidString },
+                                       makeThumbnail: { [weak self] name in await self?.makeSyncThumbnail(name) })
         sync = service
         service.start()
         listFiles()
@@ -429,6 +430,22 @@ extension LibraryStore: SyncLibrary {
                 sync?.localChange()
             } catch {}
         }
+    }
+
+    /// A small picture of a file, for a device that can't fetch the file yet (sent over Bluetooth).
+    func makeSyncThumbnail(_ name: String) async -> Data? {
+        guard let asset = library.allAssets.first(where: { $0.fileName == name }) else { return nil }
+        let cache = thumbnails
+        return await Task.detached(priority: .utility) {
+            cache.image(asset, bucket: 320).flatMap(SyncAssets.thumbnailJPEG)
+        }.value
+    }
+
+    /// The thumbnail another device sent of a file that hasn't arrived yet.
+    public func syncThumbnail(for name: String) -> URL? {
+        guard let url = SyncAssetFiles.thumbnailURL(name, sync: syncFiles.root.appendingPathComponent("Sync")),
+              FileManager.default.fileExists(atPath: url.path) else { return nil }
+        return url
     }
 
     public func fileArrived(_ name: String) {

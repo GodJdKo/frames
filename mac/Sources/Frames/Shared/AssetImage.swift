@@ -68,7 +68,8 @@ struct AssetImage: View {
 }
 
 /// In place of a file that hasn't arrived from another device yet: the picture from its source when that
-/// is a picture online, otherwise a box with a link to where it came from (docs/sync.md, "Files").
+/// is a picture online, otherwise the small thumbnail sent over Bluetooth, otherwise a box with a link to
+/// where it came from (docs/sync.md, "Files").
 struct WaitingForFile: View {
     @Environment(LibraryStore.self) private var store
     let asset: AssetRef
@@ -82,10 +83,23 @@ struct WaitingForFile: View {
     }
 
     var body: some View {
+        // Read so that a thumbnail arriving shows at once.
+        let _ = store.arrivals[asset.fileName]
         if let picture, !asset.isVideo {
             AsyncImage(url: picture) { phase in
-                if let image = phase.image { image.resizable().aspectRatio(contentMode: .fill) } else if phase.error != nil { box } else { Theme.placeholder }
+                if let image = phase.image { image.resizable().aspectRatio(contentMode: .fill) } else if phase.error != nil { thumbnail } else { Theme.placeholder }
             }
+        } else {
+            thumbnail
+        }
+    }
+
+    @ViewBuilder private var thumbnail: some View {
+        if let url = store.syncThumbnail(for: asset.fileName), let image = NSImage(contentsOf: url) {
+            Image(nsImage: image)
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+                .help("Arrives with the next sync on the same Wi-Fi")
         } else {
             box
         }
