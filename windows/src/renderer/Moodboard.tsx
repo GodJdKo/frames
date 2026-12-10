@@ -28,6 +28,7 @@ import { noteDrops, noteLinkMenu } from './Notes'
 import type { NoteLink } from '../shared/notes'
 import { pickFromScreen } from './colours'
 import { exportSection } from './exporting'
+import { assetItems } from './assetActions'
 import { sendItems } from './transfer'
 import { BoardDragPayload, boardDrops } from './boardDrops'
 import { Stage, sizeText, usePending } from './pending'
@@ -747,6 +748,8 @@ export function MoodboardView({ project, section, board }: { project: Project; s
         ...(!isVideo(asset) ? [{ label: tr('Crop…'), onClick: () => setUI({ crop: { sectionID: section.id, itemID: item.id } }) }] : []),
         { label: tr('Colour Palette…'), onClick: () => setUI({ palette: { asset, sectionID: section.id, itemID: item.id } }) },
         { label: tr('Details & Tags…'), onClick: () => setUI({ info: asset }) },
+        divider,
+        ...assetItems(asset),
       ] : []),
       divider,
       { label: tr('Arrange'), items: arrangeItems(targets) },

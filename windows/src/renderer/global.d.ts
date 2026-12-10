@@ -31,6 +31,7 @@ export interface FramesApi {
   videoSavePath(name: string): Promise<string | null>
   makeVideo(target: string, frames: { jpeg: ArrayBuffer; seconds: number }[], soundtrack: string | null, width: number, height: number): Promise<string>
   revealInFolder(path: string): Promise<void>
+  copyImage(png: ArrayBuffer): Promise<void>
   openExternal(url: string): Promise<void>
   webviewPreload(): Promise<string>
   onOpenFile(handler: (path: string) => void): void

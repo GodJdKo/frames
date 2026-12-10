@@ -3568,5 +3568,35 @@
   "Insertar la imagen del vídeo",
   "Bild des Videos einfügen",
   "Inserisci l’immagine del video"
+ ],
+ "Copy Image": [
+  "Copier l’image",
+  "Copiar imagen",
+  "Bild kopieren",
+  "Copia immagine"
+ ],
+ "Save a Copy…": [
+  "Enregistrer une copie…",
+  "Guardar una copia…",
+  "Kopie sichern…",
+  "Salva una copia…"
+ ],
+ "Picture": [
+  "Image",
+  "Imagen",
+  "Bild",
+  "Immagine"
+ ],
+ "Picture copied": [
+  "Image copiée",
+  "Imagen copiada",
+  "Bild kopiert",
+  "Immagine copiata"
+ ],
+ "Open Source Page": [
+  "Ouvrir la page source",
+  "Abrir página de origen",
+  "Quellseite öffnen",
+  "Apri pagina di origine"
  ]
 }

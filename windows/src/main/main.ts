@@ -1,5 +1,5 @@
 import { setLanguage, tr } from '../shared/i18n'
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, safeStorage, session, shell, systemPreferences } from 'electron'
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, protocol, safeStorage, session, shell, systemPreferences } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, copyFileSync } from 'node:fs'
 import { basename, extname, join, resolve, sep } from 'node:path'
@@ -240,6 +240,10 @@ ipcMain.handle('video:make', async (_e, target: string, frames: { jpeg: ArrayBuf
   } finally { rmSync(work, { recursive: true, force: true }) }
 })
 ipcMain.handle('shell:reveal', (_e, path: string) => shell.showItemInFolder(path))
+ipcMain.handle('clipboard:image', async (_e, png: ArrayBuffer) => {
+  if (nativeImage.createFromBuffer(Buffer.from(png)).isEmpty()) throw new Error('not a picture')
+  await clipboard.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })])
+})
 ipcMain.handle('shell:openExternal', (_e, url: string) => { if (/^https?:\/\//.test(url)) return shell.openExternal(url) })
 
 // MARK: Fonts

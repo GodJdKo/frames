@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('studio', {
   videoSavePath: (name: string) => call('video:savePath', name),
   makeVideo: (target: string, frames: { jpeg: ArrayBuffer; seconds: number }[], soundtrack: string | null, width: number, height: number) => call('video:make', target, frames, soundtrack, width, height),
   revealInFolder: (path: string) => call('shell:reveal', path),
+  copyImage: (png: ArrayBuffer) => call('clipboard:image', png),
   openExternal: (url: string) => call('shell:openExternal', url),
   webviewPreload: () => call('webview:preload'),
   onOpenFile: (handler: (path: string) => void) => { ipcRenderer.on('open-file', (_e, p) => handler(p)) },

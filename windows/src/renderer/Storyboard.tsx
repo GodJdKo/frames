@@ -11,6 +11,7 @@ import { Imported, chooseAndImport, importDrop, importFiles, measure } from './m
 import { MediaView } from './MediaView'
 import { paintStrokes } from './strokes'
 import { exportSection, exportVideo } from './exporting'
+import { assetItems } from './assetActions'
 import { sendItems } from './transfer'
 import { BoardDragPayload, boardDrops } from './boardDrops'
 import { noteDrops } from './Notes'
@@ -220,6 +221,9 @@ export function StoryboardView({ project, section, board }: { project: Project; 
     { label: tr('Present from Here'), onClick: () => present(frame.id) },
     { label: tr('Colour Palette…'), onClick: () => setUI({ palette: { asset: frame.asset, sectionID: section.id } }) },
     { label: tr('Details & Tags…'), onClick: () => setUI({ info: frame.asset }) },
+    divider,
+    ...assetItems(frame.asset),
+    divider,
     ...sendItems({ project: project.id, section: section.id }, new Set([frame.id])),
     divider,
     { label: tr('Remove Frame'), danger: true, onClick: () => remove(frame.id) },
