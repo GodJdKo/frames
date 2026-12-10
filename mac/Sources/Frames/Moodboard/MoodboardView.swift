@@ -542,6 +542,8 @@ struct MoodboardView: View {
             }
             Button("Colour Palette…") { sheet = .palette(asset, item: item.id) }
             Button("Details & Tags…") { sheet = .info(asset) }
+            Divider()
+            AssetActionsMenu(asset: asset, store: store)
         }
         Divider()
         arrangeMenu(targets)
