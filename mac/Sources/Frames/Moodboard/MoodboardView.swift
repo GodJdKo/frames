@@ -26,10 +26,27 @@ struct MoodboardView: View {
     /// The points of the stroke in progress.
     @State private var points: [CGPoint] = []
     @State private var guides = CanvasGeometry.Snap()
+    /// Everything a drag carries: the selection and, on a mind map, the branches below it.
+    @State private var movingIDs: Set<UUID> = []
+    /// Mind map: the item a dragged one would hang from if dropped now.
+    @State private var dropTarget: UUID?
+    /// Mind map: a branch being pulled out of the selected item.
+    @State private var linkDrag: LinkDrag?
+    /// Mind map: where dragged ideas will end up if let go now, when that differs from under the pointer.
+    @State private var dragPreview: [UUID: CGRect] = [:]
+
+    private static let lift = Animation.spring(response: 0.28, dampingFraction: 0.72)
+    private static let settleSpring = Animation.spring(response: 0.38, dampingFraction: 0.78)
 
     private static let space = "moodboard"
 
-    enum Editing: Equatable { case text(UUID), note(UUID) }
+    enum Editing: Equatable { case text(UUID), note(UUID), group(UUID) }
+
+    struct LinkDrag: Equatable {
+        var from: UUID
+        var to: CGPoint
+        var moved: Bool
+    }
 
     /// A move or resize in progress. Committed to the model on release.
     enum Interaction: Equatable {
@@ -67,7 +84,14 @@ struct MoodboardView: View {
                     .gesture(backgroundGesture)
                 DotGrid(viewport: viewport)
                 if size != .zero {
-                    ForEach(board.items) { item in itemView(item) }
+                    ForEach(board.groupStyles ?? []) { style in groupFrame(style) }
+                    if board.links != nil || linkDrag != nil { branches }
+                    if !dragPreview.isEmpty { ghosts }
+                    ForEach(shownItems) { item in
+                        itemView(item)
+                            .transition(.scale(scale: 0.6, anchor: .center).combined(with: .opacity))
+                    }
+                    if board.isMindMap { mindHandles }
                 }
                 if let x = guides.vertical {
                     Rectangle().fill(accent).frame(width: 1, height: geo.size.height)
@@ -100,7 +124,7 @@ struct MoodboardView: View {
             .onAppear { size = geo.size }
             .onChange(of: geo.size) { _, new in size = new }
         }
-        .overlay { if board.items.isEmpty { emptyHint } }
+        .overlay { if board.items.isEmpty { board.isMindMap ? AnyView(mindHint) : AnyView(emptyHint) } }
         .overlay { if isDropTarget { Rectangle().strokeBorder(accent, lineWidth: 2).allowsHitTesting(false) } }
         .overlay(alignment: .bottomTrailing) { if !sketching { controls } }
         .overlay(alignment: .bottom) { if sketching { DrawBar { stopSketching() } } }
@@ -108,6 +132,7 @@ struct MoodboardView: View {
             if !sketching {
                 VStack(spacing: 0) {
                     if board.purpose == .typography { typographyBar }
+                    if board.isMindMap { mindBar }
                     colourBar
                 }
             }
@@ -138,7 +163,7 @@ struct MoodboardView: View {
 
     private func displayedFrame(_ item: CanvasItem) -> CGRect {
         switch interaction {
-        case .move(let d) where selection.contains(item.id):
+        case .move(let d) where movingIDs.contains(item.id):
             return item.frame.offsetBy(dx: d.width, dy: d.height)
         case .resize(let id, let corner, let delta) where id == item.id:
             return resized(item, corner: corner, delta: delta).frame
@@ -215,18 +240,71 @@ struct MoodboardView: View {
                     interaction = .rotate(item.id, angle)
                 }
             },
-            onFinishEditing: finishEditing,
-            space: Self.space)
+            onFinishEditing: {
+                if editing == .text(item.id) || editing == .note(item.id) { finishEditing() }
+            },
+            space: Self.space,
+            node: nodeLook(item),
+            onTab: board.isMindMap ? { addMindChild(of: item.id) } : nil)
         .frame(width: rect.width, height: rect.height, alignment: .topLeading)
         // Extends past the edges so the corner and rotate handles can be grabbed.
         .contentShape(HandleArea(active: selection == [item.id]))
         .gesture(moveGesture(item), including: isEditing ? .subviews : .all)
         .contextMenu { menu(for: item) }
         .rotationEffect(.degrees(displayedRotation(item)))
+        // Picked up: a little larger, with a shadow, so it reads as held above the board.
+        .scaleEffect(isLifted(item) ? 1.04 : 1)
+        .shadow(color: .black.opacity(isLifted(item) ? 0.35 : 0), radius: isLifted(item) ? 10 : 0, y: isLifted(item) ? 6 : 0)
+        .opacity(dragPreview[item.id] != nil ? 0.75 : 1)
+        .animation(Self.lift, value: isLifted(item))
         .offset(x: rect.minX, y: rect.minY)
     }
 
-    private func moveGesture(_ item: CanvasItem) -> some Gesture {
+    private func isLifted(_ item: CanvasItem) -> Bool {
+        if case .move(let d) = interaction, d != .zero { return movingIDs.contains(item.id) }
+        return false
+    }
+
+    /// The top of a drag: the dragged items not hanging from another dragged one.
+    private var dragTops: Set<UUID> {
+        selection.filter { board.parent(of: $0).map { !selection.contains($0) } ?? true }
+    }
+
+    /// What letting go now would do: dragged items moved by `delta`, hung from the target, or nudged off others.
+    private func landing(_ delta: CGSize, target: UUID?) -> Moodboard {
+        var copy = board
+        let ids = movingIDs
+        for i in copy.items.indices where ids.contains(copy.items[i].id) {
+            copy.items[i].frame = copy.items[i].frame.offsetBy(dx: delta.width, dy: delta.height)
+        }
+        if let target {
+            for id in dragTops where copy.link(id, to: target) { copy.place(id, under: target) }
+        } else if copy.keepsLayout {
+            copy.settle(ids)
+        }
+        return copy
+    }
+
+    /// Outlines where dragged ideas will land, so the outcome is clear before letting go.
+    private var ghosts: some View {
+        ForEach(dragPreview.keys.sorted { $0.uuidString < $1.uuidString }, id: \.self) { id in
+            if let rect = dragPreview[id] {
+                let screen = viewport.toScreen(rect)
+                let look = MindShape.node(CGRect(origin: .zero, size: screen.size), scale: viewport.scale)
+                RoundedRectangle(cornerRadius: look.radius, style: .continuous)
+                    .fill(accent.opacity(0.10))
+                    .overlay(RoundedRectangle(cornerRadius: look.radius, style: .continuous)
+                        .strokeBorder(accent.opacity(0.8), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
+                    .frame(width: look.rect.width, height: look.rect.height)
+                    .offset(x: screen.minX + look.rect.minX, y: screen.minY + look.rect.minY)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+                    .animation(Self.lift, value: rect)
+            }
+        }
+    }
+
+    private func moveGesture(_ item: CanvasItem, onDoubleClick: (() -> Void)? = nil) -> some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
             .onChanged { value in
                 let extending = !NSEvent.modifierFlags.isDisjoint(with: [.shift, .command])
@@ -235,6 +313,7 @@ struct MoodboardView: View {
                     let group = board.expandingGroups([item.id])
                     if extending { selection.formSymmetricDifference(group) }
                     else if !selection.contains(item.id) { selection = group }
+                    movingIDs = board.isMindMap ? selection.union(board.descendants(of: selection)) : selection
                 }
                 let t = value.translation
                 if case .move(let d) = interaction, d == .zero, abs(t.width) <= 2, abs(t.height) <= 2 { return }
@@ -246,22 +325,47 @@ struct MoodboardView: View {
                 guides = CanvasGeometry.Snap()
                 // Hold Control to move without snapping.
                 if !NSEvent.modifierFlags.contains(.control) {
-                    let moving = CanvasGeometry.union(board.items.filter { selection.contains($0.id) }.map(\.visibleBounds))
+                    let moving = CanvasGeometry.union(board.items.filter { movingIDs.contains($0.id) }.map(\.visibleBounds))
                     let snap = CanvasGeometry.snap(moving.offsetBy(dx: delta.width, dy: delta.height),
-                                                   to: board.items.filter { !selection.contains($0.id) }.map(\.visibleBounds),
+                                                   to: shownItems.filter { !movingIDs.contains($0.id) }.map(\.visibleBounds),
                                                    threshold: 6 / viewport.scale)
                     delta.width += snap.offset.width
                     delta.height += snap.offset.height
                     guides = snap
                 }
+                if board.isMindMap {
+                    let target = node(at: viewport.toCanvas(value.location), excluding: movingIDs)
+                    if target != dropTarget { withAnimation(Self.lift) { dropTarget = target } }
+                    let landed = landing(delta, target: target)
+                    var preview: [UUID: CGRect] = [:]
+                    for item in landed.items where movingIDs.contains(item.id) {
+                        guard let start = board.items.first(where: { $0.id == item.id })?.frame else { continue }
+                        let held = start.offsetBy(dx: delta.width, dy: delta.height)
+                        if abs(held.minX - item.frame.minX) > 1 || abs(held.minY - item.frame.minY) > 1 { preview[item.id] = item.frame }
+                    }
+                    if preview.keys.sorted(by: { $0.uuidString < $1.uuidString }) != dragPreview.keys.sorted(by: { $0.uuidString < $1.uuidString }) {
+                        withAnimation(Self.lift) { dragPreview = preview }
+                    } else {
+                        dragPreview = preview
+                    }
+                }
                 interaction = .move(delta)
             }
             .onEnded { _ in
                 if case .move(let d) = interaction, d != .zero {
-                    let ids = selection
-                    edit { b in
-                        for id in ids { b.update(id) { $0.frame = $0.frame.offsetBy(dx: d.width, dy: d.height) } }
+                    // Stays where it was let go, unless dropped on another idea or on top of one:
+                    // then it glides to the outline shown during the drag.
+                    let landed = board.isMindMap ? landing(d, target: dropTarget) : nil
+                    let ids = movingIDs
+                    withAnimation(Self.settleSpring) {
+                        edit { b in
+                            if let landed { b = landed } else {
+                                for id in ids { b.update(id) { $0.frame = $0.frame.offsetBy(dx: d.width, dy: d.height) } }
+                            }
+                        }
                     }
+                } else if NSApp.currentEvent?.clickCount == 2, let onDoubleClick {
+                    onDoubleClick()
                 } else if NSApp.currentEvent?.clickCount == 2 {
                     selection = [item.id]
                     switch item.content {
@@ -273,11 +377,29 @@ struct MoodboardView: View {
                 }
                 interaction = nil
                 guides = CanvasGeometry.Snap()
+                movingIDs = []
+                withAnimation(Self.lift) {
+                    dropTarget = nil
+                    dragPreview = [:]
+                }
             }
     }
 
     @ViewBuilder private func menu(for item: CanvasItem) -> some View {
         let targets: Set<UUID> = selection.contains(item.id) ? selection : board.expandingGroups([item.id])
+        if board.isMindMap {
+            Button("Add Branch") { addMindChild(of: item.id) }
+            Button("Add Sibling") { addMindSibling(of: item.id) }
+            if board.hasChildren(item.id) {
+                Button(board.collapsed?.contains(item.id) == true ? "Expand Branch" : "Collapse Branch") {
+                    withAnimation(Self.settleSpring) { edit { $0.toggleCollapsed(item.id) } }
+                }
+            }
+            if targets.contains(where: { board.parent(of: $0) != nil }) {
+                Button("Detach from Branch") { withAnimation(Self.settleSpring) { edit { $0.unlink(targets) } } }
+            }
+            Divider()
+        }
         if case .text(let string, let current) = item.content {
             Button("Edit Text") { selection = [item.id]; editing = .text(item.id) }
             Menu("Text Size") {
@@ -358,7 +480,7 @@ struct MoodboardView: View {
                     marquee = r
                     if r.width > 2 || r.height > 2 {
                         selection = board.expandingGroups(marqueeBase.union(
-                            board.items.filter { viewport.toScreen($0.visibleBounds).intersects(r) }.map(\.id)))
+                            shownItems.filter { viewport.toScreen($0.visibleBounds).intersects(r) }.map(\.id)))
                     }
                 }
             }
@@ -419,9 +541,11 @@ struct MoodboardView: View {
                 sketching = true
             }
             BarButton(symbol: "eyedropper", help: "Pick a colour from anywhere on screen", action: pickColour)
-            BarButton(symbol: "rectangle.3.group", help: "Tidy up (selection, or everything)") {
-                let ids = selection.count > 1 ? selection : Set(board.items.map(\.id))
-                withAnimation(.snappy) { edit { $0.autoArrange(ids) } }
+            if !board.isMindMap {
+                BarButton(symbol: "rectangle.3.group", help: "Tidy up (selection, or everything)") {
+                    let ids = selection.count > 1 ? selection : Set(board.items.map(\.id))
+                    withAnimation(.snappy) { edit { $0.autoArrange(ids) } }
+                }
             }
             if selection.count > 1 {
                 Menu { arrangeMenu(selection) } label: { Image(systemName: "align.horizontal.left") }
@@ -456,10 +580,13 @@ struct MoodboardView: View {
             return ""
         }, set: { string in
             guard case .text(_, let textSize) = item.content else { return }
-            edit(coalescing: "text-\(item.id)") { $0.update(item.id) {
-                $0.content = .text(string, textSize)
-                $0.frame.size.height = TextMetrics.height(string, points: $0.textPoints ?? textSize.points, width: $0.frame.width)
-            } }
+            let isMindMap = board.isMindMap
+            edit(coalescing: "text-\(item.id)") { b in
+                b.update(item.id) { $0.content = .text(string, textSize) }
+                guard let points = b.items.first(where: { $0.id == item.id })?.textPoints else { return }
+                if isMindMap { b.resizeNode(item.id, toWidth: TextMetrics.nodeWidth(string, points: points)) }
+                b.update(item.id) { $0.frame.size.height = TextMetrics.height(string, points: points, width: $0.frame.width) }
+            }
         })
     }
 
@@ -642,7 +769,8 @@ struct MoodboardView: View {
                 .disabled(ids.count < 3)
             Button("Tidy Up") { withAnimation(.snappy) { edit { $0.autoArrange(ids) } } }.disabled(ids.count < 2)
             Divider()
-            Button("Group  ⌘G") { edit { $0.group(ids) } }.disabled(ids.count < 2)
+            Button("Group  ⌘G") { board.isMindMap ? frameGroup(ids) : edit { $0.group(ids) } }.disabled(ids.count < 2)
+            Button("Frame as Group") { frameGroup(ids) }.disabled(ids.isEmpty)
             Button("Ungroup  ⇧⌘G") { edit { $0.ungroup(ids) } }
         }
     }
@@ -716,6 +844,10 @@ struct MoodboardView: View {
         guard let current = editing else { return }
         editing = nil
         endTextEditing()
+        if case .group(let id) = current, board.groupStyles?.first(where: { $0.id == id })?.name
+            .trimmingCharacters(in: .whitespaces).isEmpty == true {
+            edit(coalescing: "group-\(id)") { $0.updateGroupStyle(id) { $0.name = String(localized: "New group") } }
+        }
         // A text element left empty is removed.
         if case .text(let id) = current,
            let section = store.section(sectionID, in: projectID), case .moodboard(let now) = section.content,
@@ -723,6 +855,11 @@ struct MoodboardView: View {
            string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             edit(coalescing: "text-\(id)") { $0.remove([id]) }
             selection.remove(id)
+        } else if case .text(let id) = current, board.keepsLayout {
+            // Writing may have widened the idea onto a neighbour.
+            withAnimation(.snappy) {
+                edit(coalescing: "text-\(id)") { $0.settle($0.descendants(of: [id]).union([id])) }
+            }
         }
         store.endCoalescing()
     }
@@ -736,6 +873,14 @@ struct MoodboardView: View {
 
     private func addText(at point: CGPoint) {
         finishEditing()
+        if board.isMindMap {
+            var item = makeNode(central: true)
+            item.frame.origin = CGPoint(x: point.x - item.frame.width / 2, y: point.y - item.frame.height / 2)
+            edit(coalescing: "text-\(item.id)") { $0.items.append(item) }
+            selection = [item.id]
+            editing = .text(item.id)
+            return
+        }
         let width: CGFloat = 260
         let height = TextMetrics.height("", points: TextSize.medium.points, width: width)
         let item = CanvasItem(content: .text("", .medium),
@@ -754,9 +899,11 @@ struct MoodboardView: View {
 
     private func duplicate(_ ids: Set<UUID>) {
         var groups: [UUID: UUID] = [:]
+        var map: [UUID: UUID] = [:]
         let copies = board.items.filter { ids.contains($0.id) }.map { original in
             var copy = original
             copy.id = UUID()
+            map[original.id] = copy.id
             copy.frame = original.frame.offsetBy(dx: 24, dy: 24)
             copy.groupID = original.groupID.map { old in
                 let new = groups[old] ?? UUID()
@@ -765,7 +912,10 @@ struct MoodboardView: View {
             }
             return copy
         }
-        edit { $0.items.append(contentsOf: copies) }
+        edit {
+            $0.items.append(contentsOf: copies)
+            $0.copyLinks(map)
+        }
         selection = Set(copies.map(\.id))
     }
 
@@ -782,6 +932,324 @@ struct MoodboardView: View {
         }
     }
 
+    // MARK: Mind map
+
+    /// Everything not folded away inside a branch.
+    private var shownItems: [CanvasItem] {
+        let hidden = board.hiddenIDs
+        return hidden.isEmpty ? board.items : board.items.filter { !hidden.contains($0.id) }
+    }
+
+    private func nodeLook(_ item: CanvasItem) -> NodeLook? {
+        guard board.isMindMap else { return nil }
+        if case .text = item.content {} else if board.parent(of: item.id) == nil && !board.hasChildren(item.id) { return nil }
+        let central = board.parent(of: item.id) == nil
+        return NodeLook(color: board.branchColor(of: item.id).map { Color.accent(from: $0) }
+                            ?? (central ? item.color.map { Color.accent(from: $0) } : nil),
+                        isCentral: central, isDropTarget: dropTarget == item.id)
+    }
+
+    /// The topmost shown item under a canvas point.
+    private func node(at point: CGPoint, excluding: Set<UUID>) -> UUID? {
+        shownItems.last { !excluding.contains($0.id) && $0.frame.insetBy(dx: -6, dy: -4).contains(point) }?.id
+    }
+
+    /// Arrow keys walk the map: across to a parent or child, up and down between siblings.
+    private func neighbour(of id: UUID, dx: CGFloat, dy: CGFloat) -> UUID? {
+        let parent = board.parent(of: id)
+        let side = board.side(of: id)
+        let folded = board.collapsed?.contains(id) == true
+        if dx != 0 {
+            let outward = dx > 0
+            if parent == nil {
+                let kids = folded ? [] : board.children(of: id).filter { (board.side(of: $0) > 0) == outward }
+                let me = board.items.first { $0.id == id }?.frame.midY ?? 0
+                return kids.min { a, b in
+                    abs((board.items.first { $0.id == a }?.frame.midY ?? 0) - me)
+                        < abs((board.items.first { $0.id == b }?.frame.midY ?? 0) - me)
+                }
+            }
+            if outward == (side > 0) { return folded ? nil : board.children(of: id).first }
+            return parent
+        }
+        guard let parent else { return nil }
+        let siblings = board.children(of: parent).filter { board.side(of: $0) == side }
+        guard let i = siblings.firstIndex(of: id) else { return nil }
+        let j = i + (dy > 0 ? 1 : -1)
+        return siblings.indices.contains(j) ? siblings[j] : nil
+    }
+
+    /// A text node sized for its writing. Central ideas are larger.
+    private func makeNode(_ text: String = "", central: Bool = false) -> CanvasItem {
+        let size: TextSize = central ? .medium : .small
+        let scale = central ? 1.3 : 1.2
+        let points = size.points * CGFloat(scale)
+        let width = TextMetrics.nodeWidth(text, points: points)
+        return CanvasItem(content: .text(text, size),
+                          frame: CGRect(x: 0, y: 0, width: width, height: TextMetrics.height(text, points: points, width: width)),
+                          fontScale: scale)
+    }
+
+    private func addMindChild(of id: UUID) {
+        finishEditing()
+        guard board.items.contains(where: { $0.id == id }) else { return }
+        let item = makeNode()
+        withAnimation(Self.settleSpring) { edit(coalescing: "text-\(item.id)") { $0.addChild(item, to: id) } }
+        selection = [item.id]
+        editing = .text(item.id)
+    }
+
+    private func addMindSibling(of id: UUID) {
+        finishEditing()
+        guard board.items.contains(where: { $0.id == id }) else { return }
+        let item = makeNode()
+        withAnimation(Self.settleSpring) { edit(coalescing: "text-\(item.id)") { $0.addSibling(item, after: id) } }
+        selection = [item.id]
+        editing = .text(item.id)
+    }
+
+    /// Adds a branch to the selection, or to the central idea when nothing is chosen.
+    private func addFromBar(sibling: Bool) {
+        if selection.count == 1, let id = selection.first {
+            return sibling ? addMindSibling(of: id) : addMindChild(of: id)
+        }
+        let central = board.items.first { board.parent(of: $0.id) == nil && board.hasChildren($0.id) }
+            ?? board.items.first { if case .text = $0.content { true } else { false } }
+        if let central { addMindChild(of: central.id) } else { addText(at: viewport.toCanvas(center)) }
+    }
+
+    private func frameGroup(_ ids: Set<UUID>) {
+        let used = Set((board.groupStyles ?? []).map(\.color))
+        let color = Moodboard.branchColors.first { !used.contains($0) } ?? Moodboard.branchColors[0]
+        var group: UUID?
+        edit { group = $0.frameGroup(ids, name: String(localized: "New group"), color: color) }
+        if let group {
+            selection = board.expandingGroups(ids)
+            editing = .group(group)
+        }
+    }
+
+    @ViewBuilder private func groupFrame(_ style: GroupStyle) -> some View {
+        let members = shownItems.filter { $0.groupID == style.id }
+        if let first = members.first {
+            let box = viewport.toScreen(MindShape.groupFrame(members.map { displayedFrame($0) }))
+            let color = Color.accent(from: style.color)
+            let shape = RoundedRectangle(cornerRadius: 14 * viewport.scale, style: .continuous)
+            let isSelected = members.allSatisfy { selection.contains($0.id) }
+            ZStack(alignment: .topLeading) {
+                shape.fill(color.opacity(0.07))
+                    .overlay(shape.strokeBorder(color.opacity(isSelected ? 0.9 : 0.5),
+                                                style: StrokeStyle(lineWidth: isSelected ? 2 : 1.2, dash: [6, 4])))
+                    .frame(width: box.width, height: box.height)
+                    .allowsHitTesting(false)
+                Group {
+                    if editing == .group(style.id) {
+                        FocusedField(prompt: "Group name", text: groupName(style), onFinish: {
+                            if editing == .group(style.id) { finishEditing() }
+                        }, singleLine: true)
+                        .frame(width: 160)
+                    } else {
+                        Text(style.name).lineLimit(1)
+                    }
+                }
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(color)
+                .padding(.horizontal, 8)
+                .frame(height: 20)
+                .background(Capsule().fill(color.opacity(0.15)))
+                .contentShape(Capsule())
+                .gesture(moveGesture(first, onDoubleClick: { editing = .group(style.id) }))
+                .contextMenu { groupMenu(style) }
+                .help("Drag to move the group. Double-click to rename it.")
+                .offset(x: 10, y: -24)
+            }
+            .offset(x: box.minX, y: box.minY)
+        }
+    }
+
+    @ViewBuilder private func groupMenu(_ style: GroupStyle) -> some View {
+        Button("Rename") { editing = .group(style.id) }
+        Menu("Colour") {
+            ForEach(Array(zip(Moodboard.branchColors, ["Red", "Blue", "Green", "Orange", "Purple", "Pink", "Teal", "Yellow"])), id: \.0) { hex, name in
+                Button(name) { edit { $0.updateGroupStyle(style.id) { $0.color = hex } } }
+            }
+        }
+        Divider()
+        Button("Remove Group Frame") { edit { $0.removeGroupFrame(style.id) } }
+        Button("Ungroup") {
+            let members = Set(board.items.filter { $0.groupID == style.id }.map(\.id))
+            edit { $0.ungroup(members) }
+        }
+    }
+
+    private func groupName(_ style: GroupStyle) -> Binding<String> {
+        Binding(get: { board.groupStyles?.first { $0.id == style.id }?.name ?? "" }, set: { name in
+            edit(coalescing: "group-\(style.id)") { $0.updateGroupStyle(style.id) { $0.name = name } }
+        })
+    }
+
+    /// The curves joining each idea to the one it hangs from.
+    private var branches: some View {
+        let view = viewport
+        let hidden = board.hiddenIDs
+        let byID = Dictionary(board.items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let lines = (board.links ?? []).filter { !hidden.contains($0.child) && byID[$0.parent] != nil && byID[$0.child] != nil }
+        let width = min(max(view.scale, 0.4), 2)
+        var pulled: (from: CGRect, to: CGRect)?
+        if let linkDrag, linkDrag.moved, let source = byID[linkDrag.from] {
+            let target = dropTarget.flatMap { byID[$0] }.map { view.toScreen($0.frame) } ?? CGRect(origin: linkDrag.to, size: .zero)
+            pulled = (view.toScreen(source.frame), target)
+        } else if let target = dropTarget.flatMap({ byID[$0] }),
+                  let top = dragTops.first(where: { dragPreview[$0] != nil }), let landing = dragPreview[top] {
+            // The branch the dragged idea will hang from.
+            pulled = (view.toScreen(target.frame), view.toScreen(landing))
+        }
+        return ZStack(alignment: .topLeading) {
+            ForEach(lines, id: \.child) { link in
+                BranchShape(from: view.toScreen(displayedFrame(byID[link.parent]!)),
+                            to: view.toScreen(displayedFrame(byID[link.child]!)), scale: view.scale)
+                    .stroke((board.branchColor(of: link.child).map { Color.accent(from: $0) } ?? .secondary).opacity(0.85),
+                            style: StrokeStyle(lineWidth: MindShape.branchWidth(depth: board.depth(of: link.child)) * width, lineCap: .round))
+                    .transition(.opacity)
+            }
+            if let pulled {
+                BranchShape(from: pulled.from, to: pulled.to, scale: view.scale)
+                    .stroke(accent, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [6, 4]))
+                    .transition(.opacity)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    /// Fold buttons on items with branches, and a handle to pull a new branch out of the selection.
+    @ViewBuilder private var mindHandles: some View {
+        let folded = Set(board.collapsed ?? [])
+        ForEach(shownItems.filter { board.hasChildren($0.id) && board.parent(of: $0.id) != nil }) { item in
+            let isFolded = folded.contains(item.id)
+            if isFolded || selection == [item.id] {
+                let rect = viewport.toScreen(displayedFrame(item))
+                let side = board.side(of: item.id)
+                let count = board.descendants(of: [item.id]).count
+                Button {
+                    withAnimation(Self.settleSpring) { edit { $0.toggleCollapsed(item.id) } }
+                } label: {
+                    Text(isFolded ? "\(count)" : "−")
+                        .font(.system(size: 10, weight: .bold)).monospacedDigit()
+                        .foregroundStyle(.white)
+                        .frame(minWidth: 16, minHeight: 16)
+                        .padding(.horizontal, isFolded && count > 9 ? 3 : 0)
+                        .background(Capsule().fill(board.branchColor(of: item.id).map { Color.accent(from: $0) } ?? .gray))
+                }
+                .buttonStyle(.plain)
+                .help(isFolded ? "Show this branch" : "Fold this branch")
+                .position(x: side > 0 ? rect.maxX + 6 * viewport.scale + 10 : rect.minX - 6 * viewport.scale - 10, y: rect.midY)
+            }
+        }
+        if selection.count == 1, editing == nil, interaction == nil, let id = selection.first,
+           let item = shownItems.first(where: { $0.id == id }) {
+            let rect = viewport.toScreen(item.frame)
+            let side: CGFloat = board.parent(of: id) == nil ? 1 : board.side(of: id)
+            let offset: CGFloat = board.hasChildren(id) && board.parent(of: id) != nil ? 34 : 18
+            Image(systemName: "plus")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 18, height: 18)
+                .background(Circle().fill(accent))
+                .shadow(color: .black.opacity(0.3), radius: 1)
+                .contentShape(Circle().inset(by: -4))
+                .help("Click to add a branch, or drag onto an idea to hang it here")
+                .gesture(branchGesture(from: id))
+                .position(x: side > 0 ? rect.maxX + 6 * viewport.scale + offset : rect.minX - 6 * viewport.scale - offset, y: rect.midY)
+        }
+    }
+
+    private func branchGesture(from id: UUID) -> some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
+            .onChanged { value in
+                let moved = (linkDrag?.moved ?? false) || abs(value.translation.width) > 3 || abs(value.translation.height) > 3
+                linkDrag = LinkDrag(from: id, to: value.location, moved: moved)
+                guard moved else { return }
+                let excluded = ancestors(of: id).union([id])
+                dropTarget = node(at: viewport.toCanvas(value.location), excluding: excluded)
+            }
+            .onEnded { value in
+                let drag = linkDrag
+                let target = dropTarget
+                linkDrag = nil
+                dropTarget = nil
+                guard let drag, drag.moved else { return addMindChild(of: id) }
+                if let target {
+                    withAnimation(Self.settleSpring) { edit { $0.link(target, to: id) } }
+                    selection = [target]
+                } else {
+                    // A new idea where the branch was let go; spacing tidies it if it is on.
+                    finishEditing()
+                    var item = makeNode()
+                    let point = viewport.toCanvas(value.location)
+                    item.frame.origin = CGPoint(x: point.x - item.frame.width / 2, y: point.y - item.frame.height / 2)
+                    withAnimation(Self.settleSpring) {
+                        edit(coalescing: "text-\(item.id)") {
+                            $0.items.append(item)
+                            $0.link(item.id, to: id)
+                        }
+                    }
+                    selection = [item.id]
+                    editing = .text(item.id)
+                }
+            }
+    }
+
+    private func ancestors(of id: UUID) -> Set<UUID> {
+        var found: Set<UUID> = []
+        var current = id
+        while let up = board.parent(of: current), found.insert(up).inserted { current = up }
+        return found
+    }
+
+    private var mindBar: some View {
+        let spacing = board.autoLayout != false
+        let folds = !(board.collapsed ?? []).isEmpty
+        return FloatingBar {
+            BarButton(symbol: "arrow.turn.down.right", help: "Add a branch (Tab)") { addFromBar(sibling: false) }
+            BarButton(symbol: "plus.square.on.square", help: "Add a sibling (Return)") { addFromBar(sibling: true) }
+            Divider().frame(height: 14)
+            Button {
+                withAnimation(Self.settleSpring) { edit { $0.autoLayout = spacing ? false : nil } }
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "arrow.left.and.right.text.vertical")
+                    Text(spacing ? "Auto spacing on" : "Auto spacing off")
+                }
+                .padding(.horizontal, 8)
+                .frame(height: 22)
+                .accentSelection(spacing, radius: 8)
+            }
+            .help("New ideas find a free spot and ideas never sit on top of each other. Drop an idea on another to hang it there.")
+            BarButton(symbol: "wand.and.stars", help: "Tidy every branch") {
+                withAnimation(Self.settleSpring) { edit { $0.layoutMindMap(force: true) } }
+            }
+            BarButton(symbol: "rectangle.dashed", help: "Frame the selection as a group (⌘G)") {
+                if !selection.isEmpty { frameGroup(selection) }
+            }
+            .disabled(selection.isEmpty)
+            BarButton(symbol: folds ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left",
+                      help: folds ? "Unfold every branch" : "Fold every branch") {
+                withAnimation(Self.settleSpring) { edit { $0.setAllCollapsed(!folds) } }
+            }
+        }
+        .padding(.top, 8)
+    }
+
+    private var mindHint: some View {
+        VStack(spacing: 6) {
+            Text("Double-click to add an idea").font(.system(size: 14))
+            Text("Tab adds a branch, Return a sibling. Drag ideas onto each other to rearrange.")
+                .font(.system(size: 12)).foregroundStyle(.tertiary)
+        }
+        .foregroundStyle(.secondary)
+        .allowsHitTesting(false)
+    }
+
     private func handle(_ key: WorkspaceKey) -> Bool {
         switch key {
         case .delete:
@@ -796,11 +1264,22 @@ struct MoodboardView: View {
             guard !sources.isEmpty else { return false }
             let point = viewport.toCanvas(center)
             MediaImport.add(sources, store: store) { place($0, around: point) }
-        case .selectAll: selection = Set(board.items.map(\.id))
+        case .selectAll: selection = Set(shownItems.map(\.id))
         case .space: return false
         case .group:
+            if board.isMindMap {
+                guard !selection.isEmpty else { return false }
+                frameGroup(selection)
+                return true
+            }
             guard selection.count > 1 else { return false }
             edit { $0.group(selection) }
+        case .tab:
+            guard board.isMindMap, selection.count == 1, let id = selection.first else { return false }
+            addMindChild(of: id)
+        case .enter:
+            guard board.isMindMap, selection.count == 1, let id = selection.first else { return false }
+            addMindSibling(of: id)
         case .ungroup:
             guard !selection.isEmpty else { return false }
             edit { $0.ungroup(selection) }
@@ -816,6 +1295,11 @@ struct MoodboardView: View {
             edit { if case .front = key { $0.bringToFront(selection) } else { $0.sendToBack(selection) } }
         case .arrow(let dx, let dy):
             guard !selection.isEmpty else { return false }
+            if board.keepsLayout, selection.count == 1, let id = selection.first,
+               board.parent(of: id) != nil || board.hasChildren(id) {
+                if let next = neighbour(of: id, dx: dx, dy: dy) { selection = [next] }
+                return true
+            }
             let ids = selection
             edit(coalescing: "nudge-\(ids.hashValue)") { b in
                 for id in ids { b.update(id) { $0.frame = $0.frame.offsetBy(dx: dx, dy: dy) } }
@@ -863,4 +1347,21 @@ private struct DotGrid: View {
         }
         .allowsHitTesting(false)
     }
+}
+
+/// A mind map branch that follows its two ideas smoothly while they animate.
+private struct BranchShape: Shape {
+    var from: CGRect
+    var to: CGRect
+    let scale: CGFloat
+
+    var animatableData: AnimatablePair<CGRect.AnimatableData, CGRect.AnimatableData> {
+        get { AnimatablePair(from.animatableData, to.animatableData) }
+        set {
+            from.animatableData = newValue.first
+            to.animatableData = newValue.second
+        }
+    }
+
+    func path(in rect: CGRect) -> Path { Path(MindShape.branch(from: from, to: to, scale: scale)) }
 }

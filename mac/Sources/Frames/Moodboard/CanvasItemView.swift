@@ -11,6 +11,22 @@ enum TextMetrics {
             attributes: [.font: NSFont.systemFont(ofSize: points)])
         return ceil(bounds.height) + 8
     }
+
+    /// A mind map node is as wide as its text on one line, within limits.
+    static func nodeWidth(_ string: String, points: CGFloat) -> CGFloat {
+        let longest = string.split(separator: "\n", omittingEmptySubsequences: false).map { line in
+            (String(line) as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: points)]).width
+        }.max() ?? 0
+        return min(max(ceil(longest) + 14, points * 4), 280)
+    }
+}
+
+/// How an item is drawn as a node of a mind map.
+struct NodeLook: Equatable {
+    /// The branch colour; nil for a central idea.
+    var color: Color?
+    var isCentral: Bool
+    var isDropTarget: Bool
 }
 
 struct CanvasItemView: View {
@@ -27,6 +43,9 @@ struct CanvasItemView: View {
     let onRotate: (CGPoint, Bool) -> Void
     let onFinishEditing: () -> Void
     let space: String
+    var node: NodeLook? = nil
+    /// Mind map: Tab while writing adds a branch below.
+    var onTab: (() -> Void)? = nil
 
     @Environment(\.accent) private var accent
     @State private var hovering = false
@@ -34,6 +53,7 @@ struct CanvasItemView: View {
     var body: some View {
         content
             .frame(width: screenSize.width, height: screenSize.height, alignment: .topLeading)
+            .background { nodeBackground }
             .overlay {
                 if isSelected || hovering {
                     Rectangle()
@@ -86,7 +106,8 @@ struct CanvasItemView: View {
             let font = Font.system(size: (item.textPoints ?? textSize.points) * scale)
             Group {
                 if editing == .text(item.id) {
-                    FocusedField(prompt: "Write something", text: $text, onFinish: onFinishEditing)
+                    FocusedField(prompt: node == nil ? "Write something" : "Idea", text: $text, onFinish: onFinishEditing,
+                                 singleLine: node != nil, onTab: onTab)
                 } else {
                     Text(text)
                 }
@@ -96,6 +117,25 @@ struct CanvasItemView: View {
             .frame(width: max(screenSize.width - 8 * scale, 1), alignment: .topLeading)
             .fixedSize(horizontal: false, vertical: true)
             .padding(4 * scale)
+        }
+    }
+
+    @ViewBuilder private var nodeBackground: some View {
+        if let node {
+            let look = MindShape.node(CGRect(origin: .zero, size: screenSize), scale: scale)
+            let tint = node.color ?? .primary
+            let shape = RoundedRectangle(cornerRadius: look.radius, style: .continuous)
+            Group {
+                if case .text = item.content {
+                    shape.fill(node.isCentral ? tint.opacity(0.16) : tint.opacity(0.09))
+                        .overlay(shape.strokeBorder(tint.opacity(node.isCentral ? 0.9 : 0.55), lineWidth: node.isCentral ? 2 : 1.2))
+                } else {
+                    shape.strokeBorder(tint.opacity(0.7), lineWidth: 2)
+                }
+            }
+            .overlay { if node.isDropTarget { shape.strokeBorder(accent, lineWidth: 3) } }
+            .frame(width: look.rect.width, height: look.rect.height)
+            .allowsHitTesting(false)
         }
     }
 
@@ -152,18 +192,32 @@ struct CanvasItemView: View {
 }
 
 /// A plain text field that takes focus when it appears. Escape or clicking away ends editing.
-private struct FocusedField: View {
+/// A single-line field also ends on Return.
+struct FocusedField: View {
     let prompt: String
     @Binding var text: String
     let onFinish: () -> Void
+    var singleLine = false
+    var onTab: (() -> Void)? = nil
     @FocusState private var focused: Bool
 
     var body: some View {
-        TextField(LocalizedStringKey(prompt), text: $text, axis: .vertical)
-            .textFieldStyle(.plain)
-            .focused($focused)
-            .onAppear { DispatchQueue.main.async { focused = true } }
-            .onExitCommand(perform: onFinish)
-            .onChange(of: focused) { was, now in if was && !now { onFinish() } }
+        Group {
+            if singleLine {
+                TextField(LocalizedStringKey(prompt), text: $text).onSubmit(onFinish)
+            } else {
+                TextField(LocalizedStringKey(prompt), text: $text, axis: .vertical)
+            }
+        }
+        .textFieldStyle(.plain)
+        .focused($focused)
+        .onKeyPress(.tab) {
+            guard let onTab else { return .ignored }
+            onTab()
+            return .handled
+        }
+        .onAppear { DispatchQueue.main.async { focused = true } }
+        .onExitCommand(perform: onFinish)
+        .onChange(of: focused) { was, now in if was && !now { onFinish() } }
     }
 }

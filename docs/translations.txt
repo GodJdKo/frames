@@ -469,3 +469,31 @@ Keep Above Other Apps|Garder au-dessus des autres apps|Mantener encima de otras 
 Keep Frames above other apps (⌥⌘P)|Garder Frames au-dessus des autres apps (⌥⌘P)|Mantener Frames encima de otras apps (⌥⌘P)|Frames über anderen Apps halten (⌥⌘P)|Mantieni Frames sopra le altre app (⌥⌘P)
 Stop keeping Frames above other apps (⌥⌘P)|Ne plus garder Frames au-dessus des autres apps (⌥⌘P)|Dejar de mantener Frames encima de otras apps (⌥⌘P)|Frames nicht mehr über anderen Apps halten (⌥⌘P)|Non mantenere più Frames sopra le altre app (⌥⌘P)
 Window opacity|Opacité de la fenêtre|Opacidad de la ventana|Fensterdeckkraft|Opacità della finestra
+Mind Map|Mind map|Mapa mental|Mindmap|Mappa mentale
+Central idea|Idée centrale|Idea central|Zentrale Idee|Idea centrale
+Idea|Idée|Idea|Idee|Idea
+New group|Nouveau groupe|Nuevo grupo|Neue Gruppe|Nuovo gruppo
+Add Branch|Ajouter une branche|Añadir rama|Zweig hinzufügen|Aggiungi ramo
+Add Sibling|Ajouter une idée sœur|Añadir hermana|Geschwister hinzufügen|Aggiungi fratello
+Expand Branch|Déplier la branche|Desplegar rama|Zweig aufklappen|Espandi ramo
+Collapse Branch|Replier la branche|Plegar rama|Zweig zuklappen|Comprimi ramo
+Detach from Branch|Détacher de la branche|Separar de la rama|Vom Zweig lösen|Stacca dal ramo
+Frame as Group|Encadrer en groupe|Enmarcar como grupo|Als Gruppe rahmen|Incornicia come gruppo
+Group name|Nom du groupe|Nombre del grupo|Gruppenname|Nome del gruppo
+Remove Group Frame|Retirer le cadre du groupe|Quitar marco del grupo|Gruppenrahmen entfernen|Rimuovi cornice del gruppo
+Teal|Bleu canard|Verde azulado|Petrol|Verde acqua
+Drag to move the group. Double-click to rename it.|Glissez pour déplacer le groupe. Double-cliquez pour le renommer.|Arrastra para mover el grupo. Haz doble clic para renombrarlo.|Ziehen, um die Gruppe zu verschieben. Doppelklicken, um sie umzubenennen.|Trascina per spostare il gruppo. Fai doppio clic per rinominarlo.
+Show this branch|Afficher cette branche|Mostrar esta rama|Diesen Zweig zeigen|Mostra questo ramo
+Fold this branch|Replier cette branche|Plegar esta rama|Diesen Zweig zuklappen|Comprimi questo ramo
+Click to add a branch, or drag onto an idea to hang it here|Cliquez pour ajouter une branche, ou glissez sur une idée pour l'accrocher ici|Haz clic para añadir una rama, o arrastra sobre una idea para colgarla aquí|Klicken, um einen Zweig hinzuzufügen, oder auf eine Idee ziehen, um sie hier anzuhängen|Fai clic per aggiungere un ramo, o trascina su un'idea per agganciarla qui
+Add a branch (Tab)|Ajouter une branche (Tab)|Añadir una rama (Tab)|Zweig hinzufügen (Tab)|Aggiungi un ramo (Tab)
+Add a sibling (Return)|Ajouter une idée sœur (Retour)|Añadir una hermana (Retorno)|Geschwister hinzufügen (Return)|Aggiungi un fratello (Invio)
+Auto spacing on|Espacement auto activé|Espaciado automático activado|Auto-Abstand ein|Spaziatura auto attivata
+Auto spacing off|Espacement auto désactivé|Espaciado automático desactivado|Auto-Abstand aus|Spaziatura auto disattivata
+Frame the selection as a group (⌘G)|Encadrer la sélection en groupe (⌘G)|Enmarcar la selección como grupo (⌘G)|Auswahl als Gruppe rahmen (⌘G)|Incornicia la selezione come gruppo (⌘G)
+Unfold every branch|Déplier toutes les branches|Desplegar todas las ramas|Alle Zweige aufklappen|Espandi tutti i rami
+Fold every branch|Replier toutes les branches|Plegar todas las ramas|Alle Zweige zuklappen|Comprimi tutti i rami
+Double-click to add an idea|Double-cliquez pour ajouter une idée|Haz doble clic para añadir una idea|Doppelklicken, um eine Idee hinzuzufügen|Fai doppio clic per aggiungere un'idea
+Tab adds a branch, Return a sibling. Drag ideas onto each other to rearrange.|Tab ajoute une branche, Retour une idée sœur. Glissez les idées les unes sur les autres pour réorganiser.|Tab añade una rama, Retorno una hermana. Arrastra ideas unas sobre otras para reorganizar.|Tab fügt einen Zweig hinzu, Return ein Geschwister. Ziehe Ideen aufeinander, um sie neu zu ordnen.|Tab aggiunge un ramo, Invio un fratello. Trascina le idee una sull'altra per riorganizzare.
+New ideas find a free spot and ideas never sit on top of each other. Drop an idea on another to hang it there.|Les nouvelles idées trouvent une place libre et aucune idée ne se superpose. Déposez une idée sur une autre pour l'y accrocher.|Las nuevas ideas encuentran un hueco libre y ninguna idea se superpone. Suelta una idea sobre otra para colgarla allí.|Neue Ideen finden einen freien Platz und keine Idee liegt auf einer anderen. Lege eine Idee auf eine andere, um sie dort anzuhängen.|Le nuove idee trovano un posto libero e nessuna idea si sovrappone. Rilascia un'idea su un'altra per agganciarla lì.
+Tidy every branch|Ranger toutes les branches|Ordenar todas las ramas|Alle Zweige aufräumen|Riordina tutti i rami
