@@ -497,3 +497,14 @@ Double-click to add an idea|Double-cliquez pour ajouter une idée|Haz doble clic
 Tab adds a branch, Return a sibling. Drag ideas onto each other to rearrange.|Tab ajoute une branche, Retour une idée sœur. Glissez les idées les unes sur les autres pour réorganiser.|Tab añade una rama, Retorno una hermana. Arrastra ideas unas sobre otras para reorganizar.|Tab fügt einen Zweig hinzu, Return ein Geschwister. Ziehe Ideen aufeinander, um sie neu zu ordnen.|Tab aggiunge un ramo, Invio un fratello. Trascina le idee una sull'altra per riorganizzare.
 New ideas find a free spot and ideas never sit on top of each other. Drop an idea on another to hang it there.|Les nouvelles idées trouvent une place libre et aucune idée ne se superpose. Déposez une idée sur une autre pour l'y accrocher.|Las nuevas ideas encuentran un hueco libre y ninguna idea se superpone. Suelta una idea sobre otra para colgarla allí.|Neue Ideen finden einen freien Platz und keine Idee liegt auf einer anderen. Lege eine Idee auf eine andere, um sie dort anzuhängen.|Le nuove idee trovano un posto libero e nessuna idea si sovrappone. Rilascia un'idea su un'altra per agganciarla lì.
 Tidy every branch|Ranger toutes les branches|Ordenar todas las ramas|Alle Zweige aufräumen|Riordina tutti i rami
+Board|Plan de travail|Tablero|Arbeitsfläche|Tavola
+Notes|Notes|Notas|Notizen|Note
+Area Type|Type de zone|Tipo de área|Bereichstyp|Tipo di area
+Selected Tab|Onglet sélectionné|Pestaña seleccionada|Ausgewählter Tab|Scheda selezionata
+Split Right|Scinder à droite|Dividir a la derecha|Rechts teilen|Dividi a destra
+Split Down|Scinder en bas|Dividir hacia abajo|Unten teilen|Dividi in basso
+Maximize Area|Agrandir la zone|Maximizar área|Bereich maximieren|Ingrandisci area
+Restore Area|Rétablir la zone|Restaurar área|Bereich wiederherstellen|Ripristina area
+Close Area|Fermer la zone|Cerrar área|Bereich schließen|Chiudi area
+Area: change what it shows, split or close it|Zone : changer ce qu'elle affiche, la scinder ou la fermer|Área: cambiar lo que muestra, dividirla o cerrarla|Bereich: Inhalt ändern, teilen oder schließen|Area: cambia cosa mostra, dividila o chiudila
+Notes will appear here.|Les notes apparaîtront ici.|Las notas aparecerán aquí.|Notizen erscheinen hier.|Le note appariranno qui.

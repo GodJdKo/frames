@@ -67,10 +67,7 @@ struct FramesApp: App {
             }
             SidebarCommands()
             CommandGroup(after: .sidebar) {
-                Button("Show or Hide Browser") {
-                    let defaults = UserDefaults.standard
-                    defaults.set(!defaults.bool(forKey: "showsArena"), forKey: "showsArena")
-                }
+                Button("Show or Hide Browser") { withAnimation(.snappy) { AreaStore.shared.toggleBrowse() } }
                 .keyboardShortcut("a", modifiers: [.command, .shift])
                 Button("Keep Above Other Apps") {
                     let defaults = UserDefaults.standard
