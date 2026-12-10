@@ -24,9 +24,18 @@ struct FramesApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("New Project") { store.createProject() }
                     .keyboardShortcut("n")
-                Button("New Section") { store.createSection() }
+                Button("New Section") { if let id = store.createSection() { AreaStore.shared.reveal(id) } }
                     .keyboardShortcut("t")
                     .disabled(store.library.selectedProject == nil)
+                Button("New Note") {
+                    guard let projectID = store.library.selectedProjectID else { return }
+                    var id: UUID?
+                    store.editNotes(in: projectID) { id = $0.addNote() }
+                    withAnimation(.snappy(duration: 0.22)) { AreaStore.shared.showNotes() }
+                    store.openNote = id
+                }
+                .keyboardShortcut("n", modifiers: [.command, .option])
+                .disabled(store.library.selectedProject == nil)
             }
             CommandGroup(after: .newItem) {
                 Divider()
