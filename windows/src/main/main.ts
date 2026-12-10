@@ -1,5 +1,5 @@
 import { setLanguage, tr } from '../shared/i18n'
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, safeStorage, session, shell, systemPreferences } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, protocol, safeStorage, session, shell, systemPreferences } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, copyFileSync } from 'node:fs'
 import { basename, extname, join, resolve, sep } from 'node:path'
@@ -13,7 +13,7 @@ import { roundedShape } from '../shared/shape'
 import { Op, deviceState, fromTree } from '../shared/sync/tree'
 import { SyncDoc, SyncFiles, absorb, applyOps, joinLibrary, newDoc, readTree } from './syncDoc'
 import { SyncService } from './sync/service'
-import { AssetFiles, listOwnFiles } from './sync/files'
+import { AssetFiles, listOwnFiles, thumbnailPath } from './sync/files'
 import { hostname } from 'node:os'
 
 // The test steps run scripts from a file, so installed copies never read them.
@@ -166,6 +166,27 @@ function remoteChange(doc: SyncDoc) {
   sync?.fetchFiles()
 }
 
+const thumbnailsDir = () => join(dir(), 'Sync', 'thumbnails')
+
+/** A JPEG of about 5 KB of a picture or video, for a device that can only get it over Bluetooth. */
+async function makeThumbnail(path: string): Promise<Buffer | undefined> {
+  if (!/\.(jpe?g|png|gif|webp|avif|bmp|tiff?|heic|jxl|mp4|mov|m4v|webm|avi|mkv)$/i.test(path)) return undefined
+  try {
+    let image = await nativeImage.createThumbnailFromPath(path, { width: 160, height: 160 })
+    const { width, height } = image.getSize()
+    if (Math.max(width, height) > 160) {
+      image = image.resize(width >= height ? { width: 160, quality: 'good' } : { height: 160, quality: 'good' })
+    }
+    return image.isEmpty() ? undefined : image.toJPEG(60)
+  } catch { return undefined }
+}
+
+/** frames-ble.exe, which does Bluetooth for sync (windows/ble), when this build has it. */
+function bluetoothHelper(): string | undefined {
+  if (process.platform !== 'win32') return undefined
+  return app.isPackaged ? join(process.resourcesPath, 'frames-ble.exe') : join(app.getAppPath(), 'ble', 'target', 'release', 'frames-ble.exe')
+}
+
 function startSync() {
   if (sync || !syncDoc) return
   try {
@@ -181,7 +202,8 @@ function startSync() {
       pairing: request => mainWindow?.webContents.send('sync:pairing', request),
       pairingEnded: (id, paired) => mainWindow?.webContents.send('sync:pairingEnded', id, paired),
       fileArrived: name => mainWindow?.webContents.send('asset:arrived', name),
-    }, new AssetFiles(assetsDir(), join(dir(), 'Sync', 'incoming'), () => readTree(syncDoc!), () => syncFiles().loadDevice().selectedProjectID))
+    }, new AssetFiles(assetsDir(), join(dir(), 'Sync', 'incoming'), () => readTree(syncDoc!), () => syncFiles().loadDevice().selectedProjectID,
+      thumbnailsDir(), makeThumbnail), bluetoothHelper())
     sync.start().catch(() => { sync?.stop(); sync = undefined })
     void listFiles()
     setInterval(() => { void listFiles(); sync?.fetchFiles() }, 30_000)
@@ -191,6 +213,10 @@ ipcMain.handle('sync:status', () => sync?.status() ?? null)
 ipcMain.handle('sync:pair', (_e, id: string) => sync?.pair(id))
 ipcMain.handle('sync:confirm', (_e, id: string, yes: boolean) => sync?.confirm(id, yes))
 ipcMain.handle('sync:forget', (_e, id: string) => sync?.forget(id))
+ipcMain.handle('sync:thumbnail', (_e, name: string) => {
+  const path = thumbnailPath(thumbnailsDir(), name)
+  return path && existsSync(path) ? `data:image/jpeg;base64,${readFileSync(path).toString('base64')}` : null
+})
 ipcMain.handle('sync:hasFile', (_e, name: string) => existsSync(join(assetsDir(), name)) || !plainName(name))
 app.on('will-quit', () => sync?.stop())
 ipcMain.handle('library:snapshots', () => {

@@ -1823,6 +1823,12 @@
   "Name des Abschnitts",
   "Nome della sezione"
  ],
+ "Sections are always listed under the open project in the sidebar.": [
+  "Les sections sont toujours listées sous le projet ouvert dans la barre latérale.",
+  "Las secciones siempre aparecen bajo el proyecto abierto en la barra lateral.",
+  "Abschnitte werden in der Seitenleiste immer unter dem geöffneten Projekt angezeigt.",
+  "Le sezioni sono sempre elencate sotto il progetto aperto nella barra laterale."
+ ],
  "Send to Back": [
   "Mettre à l’arrière-plan",
   "Enviar al fondo",
@@ -1882,6 +1888,18 @@
   "Mostrar descripciones",
   "Beschreibungen einblenden",
   "Mostra descrizioni"
+ ],
+ "Show or Hide Browser": [
+  "Afficher ou masquer le navigateur",
+  "Mostrar u ocultar el navegador",
+  "Browser ein- oder ausblenden",
+  "Mostra o nascondi il browser"
+ ],
+ "Show section tabs above the board": [
+  "Afficher les onglets de section au-dessus du tableau",
+  "Mostrar pestañas de sección sobre el tablero",
+  "Abschnitts-Tabs über dem Board zeigen",
+  "Mostra i pannelli delle sezioni sopra la tavola"
  ],
  "Show the sidebar (Ctrl+Alt+S)": [
   "Afficher la barre latérale (Ctrl+Alt+S)",

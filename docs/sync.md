@@ -4,8 +4,8 @@ Frames keeps the library in step between a person's own devices, without any ser
 near each other exchange changes directly. This file describes what both apps store and exchange, so the
 Mac, Windows and future phone apps stay compatible.
 
-Status: paired devices on the same network sync their library and its files (phases 1 to 3). On the Mac,
-paired devices in Bluetooth range also sync changes and thumbnails (phase 4); Bluetooth on Windows is next.
+Status: paired devices on the same network sync their library and its files (phases 1 to 3). Paired
+devices in Bluetooth range also sync changes and thumbnails, on the Mac (phase 4) and on Windows (phase 5).
 
 ## Files in the data folder
 
@@ -151,3 +151,10 @@ hello. Bytes are cut into pieces as large as the link allows (the ATT MTU minus 
 together they form the same stream as on TCP. A client closes by disconnecting. A server can't, so it sends
 four zero bytes, a frame of length 0, which no channel accepts: the client then disconnects.
 Devices not heard from for 30 seconds leave the list of devices nearby.
+
+On Windows, Electron can't be a GATT server, so a small helper does the Bluetooth part: `windows/ble`
+(Rust, WinRT `GattServiceProvider` and `BluetoothLEAdvertisementWatcher`), built as `frames-ble.exe` with
+`npm run build:ble` and shipped next to the app. The app runs it and talks to it with one JSON object a line
+on stdin and stdout (see the top of `windows/ble/src/main.rs`); each link becomes a byte stream that carries
+the channel exactly like a TCP socket. Without the helper (a build without Rust), Windows syncs over the
+network only.

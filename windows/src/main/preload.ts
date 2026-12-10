@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('studio', {
   syncPair: (id: string) => call('sync:pair', id),
   syncConfirm: (id: string, yes: boolean) => call('sync:confirm', id, yes),
   syncForget: (id: string) => call('sync:forget', id),
+  syncThumbnail: (name: string) => call('sync:thumbnail', name),
   onAssetArrived: (handler: (name: string) => void) => { ipcRenderer.on('asset:arrived', (_e, name) => handler(name)) },
   onSyncStatus: (handler: (status: unknown) => void) => { ipcRenderer.on('sync:status', (_e, s) => handler(s)) },
   onSyncPairing: (handler: (request: unknown) => void) => { ipcRenderer.on('sync:pairing', (_e, r) => handler(r)) },

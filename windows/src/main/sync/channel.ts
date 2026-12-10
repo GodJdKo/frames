@@ -5,7 +5,7 @@ import {
   KeyObject, createCipheriv, createDecipheriv, createHash, createPrivateKey, createPublicKey, diffieHellman,
   generateKeyPairSync, hkdfSync, sign, verify,
 } from 'node:crypto'
-import { Socket } from 'node:net'
+import type { Duplex } from 'node:stream'
 
 export const PROTOCOL = 'frames-sync-1'
 
@@ -40,7 +40,7 @@ export function identityFrom(secret: Buffer, name: string): Identity {
 
 // MARK: Framing
 
-/** Reads length-prefixed frames (4-byte big-endian length) from a socket. */
+/** Reads length-prefixed frames (4-byte big-endian length) from a byte stream. */
 export class FrameReader {
   private buffer = Buffer.alloc(0)
   constructor(private readonly onFrame: (frame: Buffer) => void, private readonly limit = 64 * 1024 * 1024) {}
@@ -132,13 +132,14 @@ export class Sealer {
 }
 
 /** What a sealed frame carries: its first byte says what the rest is. */
-export const enum Kind { Sync = 1, Control = 2, Document = 3, File = 4 }
+export const enum Kind { Sync = 1, Control = 2, Document = 3, File = 4, Thumbnail = 5 }
 
 export type Control =
   | { type: 'paired' } // the person confirmed the code on this side
   | { type: 'send-document' } // the other side joins this library and wants all of it
   | { type: 'want'; name: string; offset: number } // the next part of a picture or video file
   | { type: 'missing'; name: string } // this side doesn't have that file
+  | { type: 'want-thumbnail'; name: string } // a small picture of a file, over Bluetooth while the file can't come
 
 /**
  * A connection after the hello. `onMessage` gets each opened frame. Until `trusted` is set, the other
@@ -159,7 +160,7 @@ export class Channel {
     for (const [kind, body] of this.early.splice(0)) handler(kind, body)
   }
 
-  constructor(private readonly socket: Socket, hello: Hello, keys: SessionKeys, peerKey: Buffer) {
+  constructor(private readonly socket: Duplex, hello: Hello, keys: SessionKeys, peerKey: Buffer) {
     this.peer = { id: hello.id, name: hello.name, key: peerKey }
     this.code = keys.code
     this.out = new Sealer(keys.send)
@@ -181,12 +182,16 @@ export class Channel {
   control(message: Control) { this.send(Kind.Control, Buffer.from(JSON.stringify(message))) }
 
   close() { this.socket.destroy() }
+
+  /** Whole files travel only over the local network, not over Bluetooth. */
+  get carriesFiles() { return !(this.socket as { bluetooth?: boolean }).bluetooth }
 }
 
 /**
- * Runs the handshake on a fresh socket, from either end. Resolves once both hellos are checked.
+ * Runs the handshake on a fresh connection (TCP socket or Bluetooth stream), from either end. Resolves once
+ * both hellos are checked.
  */
-export function handshake(socket: Socket, identity: Identity): Promise<Channel> {
+export function handshake(socket: Duplex, identity: Identity): Promise<Channel> {
   return new Promise((resolve, reject) => {
     const { hello, ephemeralPrivate, ephemeral } = makeHello(identity)
     let channel: Channel | undefined

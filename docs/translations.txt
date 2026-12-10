@@ -302,6 +302,7 @@ Search tags, descriptions, text, sources…|Rechercher mots-clés, descriptions,
 Seconds on screen|Secondes à l’écran|Segundos en pantalla|Sekunden im Bild|Secondi a schermo
 Section|Section|Sección|Abschnitt|Sezione
 Section name|Nom de la section|Nombre de la sección|Name des Abschnitts|Nome della sezione
+Sections are always listed under the open project in the sidebar.|Les sections sont toujours listées sous le projet ouvert dans la barre latérale.|Las secciones siempre aparecen bajo el proyecto abierto en la barra lateral.|Abschnitte werden in der Seitenleiste immer unter dem geöffneten Projekt angezeigt.|Le sezioni sono sempre elencate sotto il progetto aperto nella barra laterale.
 Send to Back|Mettre à l’arrière-plan|Enviar al fondo|Ganz nach hinten|Porta in secondo piano
 Settings|Réglages|Ajustes|Einstellungen|Impostazioni
 Settings…|Réglages…|Ajustes…|Einstellungen…|Impostazioni…
@@ -312,6 +313,8 @@ Shot details|Détails du plan|Detalles del plano|Einstellungsdetails|Dettagli in
 Shot size|Valeur de plan|Tamaño de plano|Einstellungsgröße|Campo
 Show Whole Image|Afficher l’image entière|Mostrar imagen completa|Ganzes Bild zeigen|Mostra immagine intera
 Show descriptions|Afficher les descriptions|Mostrar descripciones|Beschreibungen einblenden|Mostra descrizioni
+Show or Hide Browser|Afficher ou masquer le navigateur|Mostrar u ocultar el navegador|Browser ein- oder ausblenden|Mostra o nascondi il browser
+Show section tabs above the board|Afficher les onglets de section au-dessus du tableau|Mostrar pestañas de sección sobre el tablero|Abschnitts-Tabs über dem Board zeigen|Mostra i pannelli delle sezioni sopra la tavola
 Show the sidebar (Ctrl+Alt+S)|Afficher la barre latérale (Ctrl+Alt+S)|Mostrar la barra lateral (Ctrl+Alt+S)|Seitenleiste einblenden (Strg+Alt+S)|Mostra la barra laterale (Ctrl+Alt+S)
 Shown behind the sidebar and around the workspace, never inside it.|Affichée derrière la barre latérale et autour de l’espace de travail, jamais à l’intérieur.|Se muestra tras la barra lateral y alrededor del área de trabajo, nunca dentro.|Wird hinter der Seitenleiste und um den Arbeitsbereich gezeigt, nie darin.|Mostrata dietro la barra laterale e attorno all’area di lavoro, mai al suo interno.
 Size of the sample text|Taille du texte d’exemple|Tamaño del texto de muestra|Größe des Beispieltexts|Dimensione del testo di esempio

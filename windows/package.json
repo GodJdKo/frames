@@ -14,7 +14,8 @@
     "start": "npm run build && electron .",
     "dev": "npm run build:main && electron .",
     "dist": "npm run build && electron-builder --win",
-    "dist:dir": "npm run build && electron-builder --dir"
+    "dist:dir": "npm run build && electron-builder --dir",
+    "build:ble": "cargo build --release --manifest-path ble/Cargo.toml"
   },
   "build": {
     "appId": "local.frames.app",
@@ -55,6 +56,15 @@
     ],
     "asarUnpack": [
       "node_modules/ffmpeg-static/**"
+    ],
+    "extraResources": [
+      {
+        "from": "ble/target/release",
+        "to": ".",
+        "filter": [
+          "frames-ble.exe"
+        ]
+      }
     ]
   },
   "dependencies": {
