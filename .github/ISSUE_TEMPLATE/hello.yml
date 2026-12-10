@@ -1,0 +1,12 @@
+name: "👋 Just saying hi"
+description: Share what you made with Frames, what you like, or anything else.
+title: "[Hello] "
+labels: ["feedback"]
+body:
+  - type: textarea
+    id: message
+    attributes:
+      label: Your message
+      description: What you made, what you like, what you'd change. Pictures welcome. English or French.
+    validations:
+      required: true

@@ -1,0 +1,36 @@
+name: "💡 I have an idea"
+description: A new feature, a change, something that would make Frames nicer to use.
+title: "[Idea] "
+labels: ["idea"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas are very welcome. Tell us about the moment you missed something, it helps more than a finished solution. English or French.
+        Les idées sont les bienvenues, en anglais ou en français.
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      placeholder: It would be great if I could…
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: When would you use it?
+      description: What were you working on when you thought of it?
+  - type: dropdown
+    id: computer
+    attributes:
+      label: Which computer do you use?
+      options:
+        - Mac
+        - Windows
+        - Both
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Want to build it?
+      options:
+        - label: I'd like to try making this change myself (see "For developers" in the README).

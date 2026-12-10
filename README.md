@@ -1,8 +1,43 @@
-# Frames
+<p align="center">
+  <img src="mac/Resources/logo.png" width="120" alt="Frames logo">
+</p>
 
-**English** · [Français](README.fr.md)
+<h1 align="center">Frames</h1>
 
-A calm, minimal workspace for the visual side of a project: **moodboards, storyboards, colour palettes and typography** in one place. For Mac and Windows.
+<p align="center">
+  A calm, minimal workspace for the visual side of a project:<br>
+  <b>moodboards, storyboards, colour palettes and typography</b> in one place. For Mac and Windows.
+</p>
+
+<p align="center">
+  <a href="https://github.com/fuckofflee/frames/releases/latest/download/Frames-Mac.zip"><b>⬇ Mac</b></a> ·
+  <a href="https://github.com/fuckofflee/frames/releases/latest/download/Frames-Windows-Setup.exe"><b>⬇ Windows</b></a> ·
+  <a href="https://fuckofflee.github.io/frames/">Website</a> ·
+  <a href="#tell-us-what-you-think">Give feedback</a> ·
+  <a href="#for-developers">For developers</a>
+</p>
+
+<p align="center"><b>English</b> · <a href="README.fr.md">Français</a></p>
+
+![The built-in browser open beside a moodboard, showing Japanese prints with an add button on one of them](docs/images/browse.png)
+
+Free, no account, works offline. Your projects stay on your computer.
+
+**Contents**
+
+- [Download](#download)
+- [What it looks like](#what-it-looks-like)
+- [Getting started](#getting-started)
+- [What you can do](#what-you-can-do)
+- [Shortcuts](#shortcuts)
+- [Your files](#your-files)
+- [Tell us what you think](#tell-us-what-you-think)
+- [For developers](#for-developers): [run it](#run-it), [how the code is laid out](#how-the-code-is-laid-out), [make your own changes](#make-your-own-changes), [what goes into main](#what-goes-into-main)
+- [Licence](#licence) · [Third-party software](#third-party-software)
+
+---
+
+# For everyone
 
 ## Download
 
@@ -11,17 +46,17 @@ A calm, minimal workspace for the visual side of a project: **moodboards, storyb
 | **Mac** (macOS 14 or later) | [**⬇ Download for Mac**](https://github.com/fuckofflee/frames/releases/latest/download/Frames-Mac.zip) | Apple silicon and Intel |
 | **Windows** (10 or 11) | [**⬇ Download for Windows**](https://github.com/fuckofflee/frames/releases/latest/download/Frames-Windows-Setup.exe) | 64-bit installer |
 
-The apps are not signed with a paid developer certificate, so your computer asks once before opening them:
+Frames is made by people, not a company, so it isn't signed with a paid Apple or Microsoft certificate. Your computer asks once before opening it:
 
 - **Mac:** unzip, move Frames to Applications and open it. When macOS blocks it, go to **System Settings › Privacy & Security** and choose **Open Anyway**.
 - **Windows:** run the installer. If "Windows protected your PC" appears, choose **More info**, then **Run anyway**.
+
+After that, Frames keeps itself up to date: when a new version is ready, a small orange dot appears on the Settings button, and it asks before installing. Your projects are kept.
 
 ## What it looks like
 
 ### Browse without leaving your board
 Look through Are.na, Pinterest or any website right inside Frames. Drag a picture onto your board, or press the **+** that appears on it. No downloads folder to sort through.
-
-![The built-in browser open beside a moodboard, showing Japanese prints with an add button on one of them](docs/images/browse.png)
 
 ### Moodboard
 Drop or paste images and videos, move them freely, add text, notes, colour chips and sketches.
@@ -43,31 +78,41 @@ Compare fonts side by side with your own sample text.
 
 ![Four fonts shown with sample text](docs/images/typography.png)
 
+<details>
+<summary><sub>About these pictures</sub></summary>
+
 <sub>Screenshots are from the Windows app. The Mac app has the same layout.</sub>
 
-<sub>Artworks in the screenshots are public domain (CC0), from the [Cleveland Museum of Art](https://www.clevelandart.org/open-access): [Wearing Blanket](https://clevelandart.org/art/1921.560); [Charles Sheeler, Church Street El](https://clevelandart.org/art/1977.43); [Tōshūsai Sharaku, actor Ichikawa Ebizō IV](https://clevelandart.org/art/1930.205); [Odilon Redon, Vase of Flowers](https://clevelandart.org/art/1958.46); [Theo van Rysselberghe, Poster for the Lembrée Gallery](https://clevelandart.org/art/1968.257); [Piet Mondrian, Composition with Red, Yellow, and Blue](https://clevelandart.org/art/1967.215); [Henri de Toulouse-Lautrec, May Milton](https://clevelandart.org/art/1952.10); [Fourth-Phase Chief Blanket Style Rug](https://clevelandart.org/art/1937.903); [Pim van Os, Geometric Abstraction](https://clevelandart.org/art/1993.143); [Louis Comfort Tiffany, Vase](https://clevelandart.org/art/1997.304); [Utagawa Hiroshige, Evening Snow at Kambara](https://clevelandart.org/art/1985.317); [Tunic Fragments with Bird-Headed Creature](https://clevelandart.org/art/2005.53); [Georgia O'Keeffe, Morning Glory with Black](https://clevelandart.org/art/1958.42); [Paul Gustav Fischer, poster for an exhibition of posters](https://clevelandart.org/art/2009.581); [Jaromír Funke, Composition](https://clevelandart.org/art/1986.38); [Raymond Jonson, Rock at Sea](https://clevelandart.org/art/2009.269). The prints in the browser are by Utagawa Hiroshige, shown on the Cleveland Museum of Art website.</sub>
+<sub>Artworks shown are public domain (CC0) from the [Cleveland Museum of Art](https://www.clevelandart.org/open-access): [Wearing Blanket](https://clevelandart.org/art/1921.560); [Charles Sheeler, Church Street El](https://clevelandart.org/art/1977.43); [Tōshūsai Sharaku, actor Ichikawa Ebizō IV](https://clevelandart.org/art/1930.205); [Odilon Redon, Vase of Flowers](https://clevelandart.org/art/1958.46); [Theo van Rysselberghe, Poster for the Lembrée Gallery](https://clevelandart.org/art/1968.257); [Piet Mondrian, Composition with Red, Yellow, and Blue](https://clevelandart.org/art/1967.215); [Henri de Toulouse-Lautrec, May Milton](https://clevelandart.org/art/1952.10); [Fourth-Phase Chief Blanket Style Rug](https://clevelandart.org/art/1937.903); [Pim van Os, Geometric Abstraction](https://clevelandart.org/art/1993.143); [Louis Comfort Tiffany, Vase](https://clevelandart.org/art/1997.304); [Utagawa Hiroshige, Evening Snow at Kambara](https://clevelandart.org/art/1985.317); [Tunic Fragments with Bird-Headed Creature](https://clevelandart.org/art/2005.53); [Georgia O'Keeffe, Morning Glory with Black](https://clevelandart.org/art/1958.42); [Paul Gustav Fischer, poster for an exhibition of posters](https://clevelandart.org/art/2009.581); [Jaromír Funke, Composition](https://clevelandart.org/art/1986.38); [Raymond Jonson, Rock at Sea](https://clevelandart.org/art/2009.269). The prints in the browser are by Utagawa Hiroshige, shown on the Cleveland Museum of Art website.</sub>
+</details>
 
 ## Getting started
 
 1. Open Frames. Click **New Project** in the sidebar and give it a name.
-2. A project starts with a moodboard. Press **+** to add a storyboard, colour palette or typography board.
+2. A project starts with a moodboard. Click **+** to add a storyboard, colour palette or typography board (or a mind map, on Mac).
 3. Drag images or videos from your computer onto a board.
-4. Press **Browse** to look through Are.na, Pinterest or any website beside your board, and drag what you like onto it.
-5. Press the share button to export.
+4. Open the browser to look through Are.na, Pinterest or any website beside your board, and drag in what you like.
+5. Use the share button to export.
 
 ## What you can do
 
 | | |
 |---|---|
-| **Browse for references** | Are.na and Pinterest are built in. **Add a website…** keeps any other site in the same menu |
-| **Moodboard** | Align, group, tidy, crop, rotate, annotate and sketch |
-| **Storyboard** | Drag to reorder, scene headings, blank frames to draw in, soundtrack, presentation |
+| **Find references** | Are.na and Pinterest built in, browser tabs <sub>Mac</sub>, and **Add Website…** keeps any other site in the same menu |
+| **Moodboard** | Align, group, tidy up, crop, rotate, annotate and sketch |
+| **Storyboard** | Drag to reorder, scene headings, blank frames to draw on, soundtrack, present |
+| **Mind map** <sub>Mac</sub> | Branch ideas out from the middle, hang pictures from them, frame groups, fold branches |
+| **Notes** <sub>Mac</sub> | Write in Markdown beside your boards, and link words to a picture, a section or another note |
+| **Your layout** <sub>Mac</sub> | Split the window into areas, choose what each one shows, and save layouts you like |
+| **Video** | Play videos on boards, crop them; YouTube links play in place and you can capture a frame <sub>Mac</sub> |
 | **Export** | Moodboard as PNG, storyboard as PDF or MP4, shot list as CSV, whole project as a pitch deck |
 | **Organise** | Search across projects, tags and sources, templates, copy or move between boards |
 | **Keep your work safe** | One automatic backup a day, and project files you can send to someone else |
-| **Make it yours** | Light or dark, your accent colour, a background picture, and English, French, Spanish, German or Italian |
+| **Make it yours** | Light or dark (and black <sub>Mac</sub>), your own accent colour, a background picture, keep the window on top <sub>Mac</sub>; in English, French, Spanish, German or Italian |
 
-## Handy shortcuts
+<sub>Mac</sub> marks what is on the Mac app only for now.
+
+## Shortcuts
 
 | | Mac | Windows |
 |---|---|---|
@@ -83,28 +128,136 @@ Compare fonts side by side with your own sample text.
 
 ## Your files
 
-Everything stays on your computer: `~/Library/Application Support/Frames` on Mac, `%APPDATA%\Frames` on Windows. Both apps use the same format ([details](docs/file-format.md)), so a `.framesproject` file made on one opens on the other.
+Everything stays on your computer: `~/Library/Application Support/Frames` on Mac, `%APPDATA%\Frames` on Windows. Frames only goes online when you browse a website or play an online video in it, and to check for a new version.
 
-## For developers
+Both apps use the same format ([details](docs/file-format.md)), so a `.framesproject` made on one opens on the other.
 
-- `mac/`: SwiftUI app. `./scripts/install.sh` ([notes](mac/README.md))
-- `windows/`: Electron app. `npm install`, then `npm run dev` ([notes](windows/README.md))
-- A push builds both apps, unless it only changes documentation, screenshots or the licence. Pushing a tag such as `v1.0.1` publishes them on the [Releases page](https://github.com/fuckofflee/frames/releases).
+Lost something? **File › Recover from Automatic Backups…** brings back a day's copy without replacing anything.
+
+## Tell us what you think
+
+Something broken, an idea, or just want to show what you made? Every message is read, and a lot of Frames came from them. English and French are both fine.
+
+| | |
+|---|---|
+| 🐛 **Something's wrong** | [Report a problem](https://github.com/fuckofflee/frames/issues/new?template=bug.yml) |
+| 💡 **I have an idea** | [Suggest something](https://github.com/fuckofflee/frames/issues/new?template=idea.yml) |
+| 👋 **Just saying hi** | [Leave a message](https://github.com/fuckofflee/frames/issues/new?template=hello.yml) |
+| ✉️ **No GitHub account?** | Use the email address on the [website](https://fuckofflee.github.io/frames/#guestbook) |
+
+The forms need a free GitHub account. You can also [read what others have written](https://github.com/fuckofflee/frames/issues).
+
+---
+
+# For developers
+
+Frames is two native-feeling apps that share one file format: a SwiftUI app for Mac and an Electron app for Windows. You're welcome to change anything, keep your own version, and send back what could help everyone.
+
+## Run it
+
+**Mac** (macOS 14+, Swift 5.9 or newer; Xcode recommended):
+
+```bash
+cd mac
+./scripts/install.sh && open /Applications/Frames.app   # build and install
+./scripts/build_app.sh                                  # only build mac/build/Frames.app
+swift test                                              # tests (needs Xcode for XCTest)
+open Package.swift                                      # work in Xcode
+```
+
+**Windows** (Node 22):
+
+```bash
+cd windows
+npm install
+npm run dev      # run in development
+npm test         # model and file-format tests
+npm run dist     # Windows installer in release/ (on Windows, or by the GitHub workflow)
+```
+
+**Don't touch your real library while testing.** Both apps read `FRAMES_DATA_DIR`: point it at a scratch folder and your own projects are never touched by an experimental build.
+
+```bash
+FRAMES_DATA_DIR=~/Library/Application\ Support/Frames-Dev mac/build/Frames.app/Contents/MacOS/Frames
+```
+
+More detail: [mac/README.md](mac/README.md) · [windows/README.md](windows/README.md)
+
+## How the code is laid out
+
+| Folder | What's in it |
+|---|---|
+| `mac/Sources/FramesCore` | Data model, saving, undo, image decoding, layout maths. No UI, fully tested |
+| `mac/Sources/Frames` | The Mac interface: sidebar, workspace, moodboard, storyboard, mind map, notes, browser, settings |
+| `mac/Tests` | `swift test` |
+| `windows/src/main` | Electron main process: windows, files, updates |
+| `windows/src/renderer` | The Windows interface, in React and TypeScript |
+| `windows/src/shared` | Model and translations shared by the Windows app |
+| `docs/file-format.md` | The `library.json` / `.framesproject` format both apps read and write |
+| `docs/translations.txt` | Every interface string in five languages, for both apps |
+| `site/` | The website ([how it's built and hosted](site/README.md)) |
+| `.github/workflows` | `build.yml` builds both apps; `pages.yml` publishes the website |
+
+### Builds and releases
+
+Every push and pull request builds both apps (except changes that only touch docs, screenshots, the website or the licence), and the Mac tests run. The built app is attached to the workflow run, so you can download and try it.
+
+Pushing a tag such as `v1.6.0` also publishes both apps on the [releases page](https://github.com/fuckofflee/frames/releases). Installed copies see the new version and offer to update.
+
+## Make your own changes
+
+1. **Fork** this repository ([fork it here](https://github.com/fuckofflee/frames/fork)), then clone your fork:
+   ```bash
+   git clone https://github.com/YOUR-NAME/frames
+   cd frames
+   git remote add upstream https://github.com/fuckofflee/frames
+   ```
+2. **One branch per change**, starting from an up-to-date `main`:
+   ```bash
+   git switch main && git pull upstream main
+   git switch -c my-change
+   ```
+3. **Change things and try them** with a scratch library (see above). Run the tests.
+4. **Push and open a pull request** against `fuckofflee/frames:main`:
+   ```bash
+   git push -u origin my-change
+   ```
+   On GitHub, press **Compare & pull request** and tick **Allow edits by maintainers**, so small fixes can be made on your branch before merging.
+
+Your fork is yours: keep changes there that only make sense for you. Not sure an idea is wanted? [Open an idea first](https://github.com/fuckofflee/frames/issues/new?template=idea.yml) and ask.
+
+## What goes into main
+
+`main` is what everyone downloads, so it stays calm, simple and working. A pull request is most likely to be merged when it:
+
+- **Does one thing.** One fix or one feature per pull request. Several small ones are easier to say yes to than one big one.
+- **Says what changed for the person using the app**, in plain words, with a before/after screenshot or a short video for anything visible.
+- **Keeps both apps in step.** A feature on one side should come to the other, or say clearly that it's Mac-only or Windows-only for now. See [windows/PARITY.md](windows/PARITY.md).
+- **Keeps old files opening.** Both apps must open projects made by older versions and by each other. Change `docs/file-format.md` with the format.
+- **Is translated.** New interface text goes in `docs/translations.txt` (all five languages; a rough translation is fine, it can be corrected later), then `node windows/scripts/translations.mjs`.
+- **Passes the build and tests.** First-time contributors' runs wait for a maintainer to approve them, that's normal.
+- **Fits the spirit.** Calm, minimal, offline-first, no accounts, no tracking. Changes that add clutter or send data somewhere are unlikely to go in, however useful.
+
+Bigger ideas, like a new section type or syncing, are best talked through in an issue before you build them.
+
+---
 
 ## Licence
 
-Frames is released under a [modified Anti-Capitalist Software License (v 1.4)](LICENSE): **nobody may sell it, including its author**. It is source-available, not open source in the official sense, because not everyone may use it.
+Frames is released under a [modified Anti-Capitalist Software License (v 1.4)](LICENSE): **nobody may sell it, including its author**. Its code is available, but it is not open source in the official sense, because not everyone is allowed to use it.
 
-In short, it is for individuals working for themselves, non-profits, educational institutions and organisations owned equally by their workers, and not for law enforcement or the military. The [licence text](LICENSE) is what counts.
+In short, it is for people working for themselves, non-profits, schools, and organisations owned equally by their workers, and not for law enforcement or the military. Only the [licence text](LICENSE) is binding.
 
-Copies already received under the MIT licence stay under MIT, and third-party software keeps its own licence.
+Copies already received under the MIT licence remain MIT, and third-party software keeps its own licence.
 
 ## Third-party software
 
-The **Windows** app includes [FFmpeg](https://ffmpeg.org) to make video exports. You don't need to install anything. The Mac app does not include it.
+The **Windows** app includes [FFmpeg](https://ffmpeg.org) to export videos. You don't need to install anything.
 
-- Build: 6.1.1 "essentials" by [gyan.dev](https://www.gyan.dev/ffmpeg/builds/), packaged by [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static)
-- Licence: [GNU General Public License, version 3](https://www.gnu.org/licenses/gpl-3.0.html). A copy is installed beside `ffmpeg.exe`
-- Source code: [FFmpeg at commit e38092ef93](https://github.com/FFmpeg/FFmpeg/commit/e38092ef93). The build's libraries are listed in `ffmpeg.exe.README`, also installed beside it
+- Build: 6.1.1 "essentials" by [gyan.dev](https://www.gyan.dev/ffmpeg/builds/), distributed through [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static)
+- Licence: [GNU General Public License, version 3](https://www.gnu.org/licenses/gpl-3.0.html). A copy is installed next to `ffmpeg.exe`
+- Source code: [FFmpeg at commit e38092ef93](https://github.com/FFmpeg/FFmpeg/commit/e38092ef93). This build's libraries are listed in `ffmpeg.exe.README`, installed in the same place
 
-Frames runs FFmpeg as a separate program. FFmpeg is the property of its authors, and Frames is not affiliated with them.
+Frames runs FFmpeg as a separate program. FFmpeg belongs to its authors, and Frames is not affiliated with them.
+
+The **Mac** app uses [jxl-coder-swift](https://github.com/awxkee/jxl-coder-swift) to store pictures as JPEG XL.
