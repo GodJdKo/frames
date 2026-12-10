@@ -3,6 +3,7 @@ import { AssetInfo, AssetRef, Library, setInfo } from '../shared/model'
 import { pinterestCandidates } from '../shared/web'
 import { thumbnailCandidates, watchURL, youTubeID, videoTitle, startSeconds } from '../shared/youtube'
 import { announce, edit, warn } from './store'
+import { setStage } from './pending'
 
 export const assetUrl = (fileName: string) => `frames-asset://asset/${encodeURIComponent(fileName)}`
 export const backgroundUrl = (fileName: string) => `frames-asset://background/${encodeURIComponent(fileName)}`
@@ -56,10 +57,14 @@ export async function importFiles(files: File[]): Promise<Imported[]> {
 }
 /** Addresses to try in order, with what is known about where they came from. */
 export interface WebPick { urls: string[]; info?: AssetInfo }
-export async function importWeb(picks: WebPick[]): Promise<Imported[]> {
+/** `pending` is a frame already on a board (pending.ts) that shows how a single import goes. */
+export async function importWeb(picks: WebPick[], pending?: string): Promise<Imported[]> {
   return finish(await Promise.allSettled(picks.map(async pick => {
-    const got = await window.studio.fetchMedia(pick.urls)
-    return { asset: await measure(got.fileName), info: pick.info ?? { source: got.url } }
+    const got = await window.studio.fetchMedia(pick.urls, undefined, pending)
+    if (pending) setStage(pending, { kind: 'storing', size: got.size })
+    const asset = await measure(got.fileName)
+    if (pending) setStage(pending, { kind: 'stored', size: got.size })
+    return { asset, info: pick.info ?? { source: got.url } }
   })))
 }
 

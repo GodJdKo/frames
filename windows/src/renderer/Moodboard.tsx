@@ -28,6 +28,7 @@ import type { NoteLink } from '../shared/notes'
 import { pickFromScreen } from './colours'
 import { exportSection } from './exporting'
 import { sendItems } from './transfer'
+import { Stage, sizeText, usePending } from './pending'
 
 type Gesture =
   | { kind: 'pan'; start: Point; offset: Point }
@@ -65,6 +66,7 @@ export function addFonts(projectID: UUID, sectionID: UUID, faces: { postScript: 
 }
 
 export function MoodboardView({ project, section, board }: { project: Project; section: BoardSection; board: Moodboard }) {
+  const arriving = usePending(section.id)
   const typography = board.purpose === 'typography'
   const root = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<Size>([800, 600])
@@ -800,6 +802,10 @@ export function MoodboardView({ project, section, board }: { project: Project; s
       </div>
 
       <div className="mood-over">
+        {arriving.map(p => {
+          const r = toScreen(view, p.frame)
+          return <PendingTile key={p.id} stage={p.stage} style={{ left: rx(r), top: ry(r), width: rw(r), height: rh(r) }} />
+        })}
         {guides.v !== undefined && <i className="guide v" style={{ left: guides.v * view.scale + view.offset[0] }} />}
         {guides.h !== undefined && <i className="guide h" style={{ top: guides.h * view.scale + view.offset[1] }} />}
         {selected.map(item => {
@@ -1056,6 +1062,23 @@ function SpecimenView({ specimen, scale }: { specimen: FontSpecimen; scale: numb
       {/* The name stops growing past 160%, as on the Mac. */}
       <small style={{ fontSize: (11 * Math.min(scale, 1.6)) / scale }}>{`${specimen.family} ${specimen.style}`.trim()}</small>
       <div style={{ fontFamily: family, fontSize: specimen.points }}>{specimen.sample}</div>
+    </div>
+  )
+}
+
+/** Something added from the browser and still arriving: a ring for the download, then what is done with it. */
+function PendingTile({ stage, style }: { stage: Stage; style: React.CSSProperties }) {
+  const fraction = stage.kind === 'downloading' && stage.total > 0 ? Math.min(1, stage.got / stage.total) : undefined
+  const label = stage.kind === 'waiting' ? tr('Connecting…')
+    : stage.kind === 'downloading' ? (stage.total > 0 ? `${sizeText(stage.got)} / ${sizeText(stage.total)}` : sizeText(stage.got))
+    : stage.kind === 'storing' ? tr('Importing…')
+    : sizeText(stage.size)
+  return (
+    <div className="mood-pending" style={style}>
+      {fraction !== undefined
+        ? <svg className="ring" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" className="track" /><circle cx="12" cy="12" r="10" className="done" pathLength={1} strokeDasharray={`${fraction} 1`} /></svg>
+        : stage.kind === 'stored' ? <span className="ring-done">✓</span> : <span className="spinner" />}
+      <span className="label">{label}</span>
     </div>
   )
 }

@@ -11,7 +11,8 @@ export interface FramesApi {
   snapshots(): Promise<{ date: string; library: Library }[]>
   storeFile(path: string): Promise<{ fileName: string; original: string }>
   storeBytes(bytes: ArrayBuffer, ext: string): Promise<{ fileName: string }>
-  fetchMedia(urls: string[]): Promise<{ fileName: string; url: string; mime: string }>
+  fetchMedia(urls: string[], arenaToken?: boolean, ticket?: string): Promise<{ fileName: string; url: string; mime: string; size: number }>
+  onMediaProgress(handler: (ticket: string, got: number, total: number) => void): void
   pathForFile(file: File): string
   chooseFiles(kind: 'media' | 'image' | 'audio' | 'font' | 'project'): Promise<string[]>
   chooseFolder(): Promise<string | null>

@@ -83,6 +83,8 @@ final class SiteBrowser: NSObject, WKUIDelegate, WKScriptMessageHandler {
             WKUserScript(source: Self.dragScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         configuration.userContentController.addUserScript(
             WKUserScript(source: Self.keyScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        configuration.userContentController.addUserScript(
+            WKUserScript(source: Self.pinterestScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         // Some sites, YouTube among them, offer less to browsers that don't name themselves.
         configuration.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15"
         configuration.preferences.isElementFullscreenEnabled = true
@@ -239,9 +241,65 @@ final class SiteBrowser: NSObject, WKUIDelegate, WKScriptMessageHandler {
 
     // MARK: The pin being viewed
 
+    /// Runs in the page: notes the video files Pinterest receives, by pin, since the page only
+    /// streams them. The MP4 addresses are in its data.
+    static let pinterestScript = """
+    (() => {
+      // Pinterest: notes the video files the page receives, by pin, so adding a video pin can take its MP4.
+      if (!/(^|[.])pinterest[.]/.test(location.hostname) || window.__framesPins) return;
+      const found = window.__framesPins = {};
+      const mp4s = root => {
+        const out = [];
+        const walk = v => {
+          if (!v || typeof v !== 'object') return;
+          const list = v.video_list;
+          if (list && typeof list === 'object') {
+            const keys = Object.keys(list).filter(k => list[k] && typeof list[k].url === 'string' && list[k].url.includes('.mp4'));
+            keys.sort((a, b) => (list[b].width || 0) - (list[a].width || 0));
+            for (const k of keys) if (!out.includes(list[k].url)) out.push(list[k].url);
+          }
+          for (const k in v) walk(v[k]);
+        };
+        walk(root);
+        return out;
+      };
+      const record = v => {
+        if (!v || typeof v !== 'object') return;
+        if (typeof v.id === 'string' && (v.videos || v.story_pin_data)) {
+          const list = mp4s(v);
+          if (list.length) found[v.id] = list;
+        }
+        for (const k in v) record(v[k]);
+      };
+      const scan = text => {
+        if (typeof text !== 'string' || !text.includes('video_list')) return;
+        try { record(JSON.parse(text)); } catch (e) { /* not data */ }
+      };
+      const isJSON = type => (type || '').includes('json');
+      const fetch0 = window.fetch;
+      window.fetch = function () {
+        return fetch0.apply(this, arguments).then(r => {
+          try { if (isJSON(r.headers.get('content-type'))) r.clone().text().then(scan, () => {}); } catch (e) { /* keep the page working */ }
+          return r;
+        });
+      };
+      const send0 = XMLHttpRequest.prototype.send;
+      XMLHttpRequest.prototype.send = function () {
+        this.addEventListener('load', () => {
+          try { if ((this.responseType === '' || this.responseType === 'text') && isJSON(this.getResponseHeader('content-type'))) scan(this.responseText); } catch (e) { /* keep the page working */ }
+        });
+        return send0.apply(this, arguments);
+      };
+      // The first page can carry its data inside itself.
+      document.addEventListener('DOMContentLoaded', () => {
+        for (const s of document.querySelectorAll('script[type="application/json"]')) scan(s.textContent || '');
+      });
+    })();
+    """
+
     /// What the open pin shows now: the slide on screen in a carousel, or the video, with its
     /// still as a fallback. Never a pin from the grid under it.
-    func currentPin() async -> [MediaSource] {
+    func currentPin() async -> (forms: [MediaSource], size: CGSize?) {
         let script = """
         (() => {
           const id = (location.pathname.split('/pin/')[1] || '').split('/')[0];
@@ -278,7 +336,7 @@ final class SiteBrowser: NSObject, WKUIDelegate, WKScriptMessageHandler {
             best = closeup.concat(all).filter(el => isMedia(el) && size(el) > 0).sort((a, b) => size(b) - size(a))[0] || null;
           }
           if (!best) return null;
-          if (best.tagName !== 'VIDEO') return [best.currentSrc || best.src, best.alt || ''];
+          if (best.tagName !== 'VIDEO') return [best.currentSrc || best.src, best.alt || '', String(best.naturalWidth || 0), String(best.naturalHeight || 0)];
 
           // A video. Its still: the poster, or the largest picture over it.
           const still = best.poster || ((onScreen.find(x => x.el.tagName === 'IMG') || {}).el || {}).src || '';
@@ -292,6 +350,8 @@ final class SiteBrowser: NSObject, WKUIDelegate, WKScriptMessageHandler {
             parts[parts.length - 1] = parts[parts.length - 1].split('.')[0].split('_')[0];
             return parts.join('/');
           };
+          // The videos the page itself received for this pin (see the hook added at page start).
+          const known = ((window.__framesPins || {})[id] || []).slice();
           const streams = [best.currentSrc || best.src || '', ...[...best.querySelectorAll('source')].map(s => s.src)]
             .concat(performance.getEntriesByType('resource').map(e => e.name).reverse())
             .filter(u => u.includes('pinimg.com/videos/') && u.includes('.m3u8'));
@@ -299,19 +359,23 @@ final class SiteBrowser: NSObject, WKUIDelegate, WKScriptMessageHandler {
           const stream = streams.find(u => fromStill && u.includes(fromStill)) || (streams[0] && streams[0].startsWith('http') && !fromStill ? streams[0] : '');
           const path = stream ? pathOf(stream, '/hls/') : fromStill;
           const heads = stream ? [stream.split('/hls/')[0]] : ['https://v1.pinimg.com/videos/mc', 'https://v1.pinimg.com/videos/iht'];
-          const videos = [];
+          const hash = path.split('/').pop();
+          const videos = known.filter(u => hash && u.includes(hash));
+          const shown = [...(main || document).querySelectorAll('video')].filter(v => !otherPin(v)).indexOf(best);
+          if (!videos.length && known.length) videos.push(known[Math.min(Math.max(shown, 0), known.length - 1)]);
           if (path) for (const head of heads) {
             videos.push(head + '/720p/' + path + '.mp4');
             for (const n of [4, 3, 2, 1]) videos.push(head + '/expMp4/' + path + '_t' + n + '.mp4');
           }
-          return [still, title].concat(videos);
+          return [still, title, String(best.videoWidth || best.clientWidth || 0), String(best.videoHeight || best.clientHeight || 0)].concat(videos);
         })()
         """
-        guard let found = try? await webView.evaluateJavaScript(script) as? [String], found.count >= 2 else { return [] }
+        guard let found = try? await webView.evaluateJavaScript(script) as? [String], found.count >= 4 else { return ([], nil) }
         let stills = Self.forms(site: .pinterest, link: url?.absoluteString, image: found[0], title: found[1], page: url)
         let info = AssetInfo(source: url, title: found[1].isEmpty ? nil : found[1])
-        let videos: [MediaSource] = found.dropFirst(2).compactMap(URL.init(string:)).map { .credited(.web($0), info) }
-        return videos + stills
+        let videos: [MediaSource] = found.dropFirst(4).compactMap(URL.init(string:)).map { .credited(.web($0), info) }
+        let size = CGSize(width: Double(found[2]) ?? 0, height: Double(found[3]) ?? 0)
+        return (videos + stills, size.width > 0 && size.height > 0 ? size : nil)
     }
 
     // MARK: The video being watched
@@ -461,17 +525,13 @@ struct SiteView: View {
     private func add(_ url: URL, _ browser: SiteBrowser) {
         let section = AreaStore.shared.addTarget(in: project)
         Task {
-            let source: MediaSource
             if site.id == "arena" {
-                source = .web(url)
-            } else {
-                let forms = await browser.currentPin()
-                guard !forms.isEmpty else { store.warning = String(localized: "No picture was found on this pin yet. Try again once it has loaded."); return }
-                source = .anyOf(forms)
+                ArenaImport.fetch([.web(url)], to: section, of: project.id, store: store)
+                return
             }
-            MediaImport.add([source], store: store) { refs in
-                ArenaImport.place(refs, in: section, of: project.id, store: store)
-            }
+            let pin = await browser.currentPin()
+            guard !pin.forms.isEmpty else { store.warning = String(localized: "No picture was found on this pin yet. Try again once it has loaded."); return }
+            ArenaImport.fetch([.anyOf(pin.forms)], to: section, of: project.id, store: store, size: pin.size)
         }
     }
 
@@ -483,9 +543,8 @@ struct SiteView: View {
                 return
             }
             let info = AssetInfo(source: YouTube.watchURL(for: id, at: frame.seconds), title: YouTube.videoTitle(fromPageTitle: browser.title))
-            MediaImport.add([.credited(.data(frame.data), info)], store: store) { refs in
-                ArenaImport.place(refs, in: section, of: project.id, store: store)
-            }
+            ArenaImport.fetch([.credited(.data(frame.data), info)], to: section, of: project.id, store: store,
+                              size: CGSize(width: 16, height: 9))
         }
     }
 
@@ -497,9 +556,8 @@ struct SiteView: View {
                 "(document.querySelector('video') || {}).currentTime || 0") as? Double) ?? 0
             let video = YouTube.watchURL(for: id, at: seconds)
             let info = AssetInfo(source: video, title: YouTube.videoTitle(fromPageTitle: browser.title), video: video)
-            MediaImport.add([.credited(.anyOf(YouTube.thumbnailCandidates(for: id).map { .web($0) }), info)], store: store) { refs in
-                ArenaImport.place(refs, in: section, of: project.id, store: store)
-            }
+            ArenaImport.fetch([.credited(.anyOf(YouTube.thumbnailCandidates(for: id).map { .web($0) }), info)],
+                              to: section, of: project.id, store: store, size: CGSize(width: 16, height: 9))
         }
     }
 

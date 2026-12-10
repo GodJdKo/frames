@@ -283,6 +283,14 @@ button.list-row:hover { background: var(--softer); }
 .mood-item .specimen div { white-space: pre-wrap; line-height: 1.2; }
 .mood-over { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
 .mood-over .outline { position: absolute; border: 1px solid var(--text3); }
+.mood-pending { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border-radius: 6px; border: 1px dashed var(--text3); background: color-mix(in srgb, var(--card) 85%, transparent); color: var(--text2); font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: center; overflow: hidden; animation: pending-in .22s ease-out; }
+.mood-pending .ring { width: 22px; height: 22px; transform: rotate(-90deg); }
+.mood-pending .ring circle { fill: none; stroke-width: 3; }
+.mood-pending .ring .track { stroke: var(--softer); }
+.mood-pending .ring .done { stroke: var(--accent); stroke-linecap: round; transition: stroke-dasharray .12s linear; }
+.mood-pending .ring-done { color: var(--accent); font-size: 18px; line-height: 22px; }
+.mood-pending .spinner { width: 18px; height: 18px; }
+@keyframes pending-in { from { opacity: 0; transform: scale(.96); } }
 .mood-over .outline.picked { border-color: var(--accent); box-shadow: 0 0 1px rgba(0,0,0,.4); }
 .mood-over .handle { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; background: #fff; border: 1.5px solid var(--accent); box-shadow: 0 0 1px rgba(0,0,0,.5); pointer-events: auto; }
 .mood-over .handle::after { content: ''; position: absolute; inset: -7px; }
