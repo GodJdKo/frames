@@ -11,6 +11,7 @@ import { Sheet, isTyping, modalOpen, setUI } from './ui'
 import { openProjectFile, backUp } from './files'
 import { exportSection } from './exporting'
 import { addSection, selectedProject, storyboardOf } from '../shared/model'
+import { inkOn } from './colours'
 
 /** Presents the project's first storyboard, as Ctrl+Enter does on the Mac. */
 function presentStoryboard() {
@@ -74,7 +75,9 @@ export function App() {
   const scheme = settings.theme === 'system' ? (system ? 'dark' : 'light') : settings.theme
   useEffect(() => {
     document.documentElement.dataset.scheme = scheme
-    document.documentElement.style.setProperty('--accent', /^#[0-9a-f]{6}$/i.test(settings.accent) ? settings.accent : systemAccent)
+    const accent = /^#[0-9a-f]{6}$/i.test(settings.accent) ? settings.accent : systemAccent
+    document.documentElement.style.setProperty('--accent', accent)
+    document.documentElement.style.setProperty('--accent-ink', inkOn(accent))
     void window.studio.setTitleBarColors(scheme === 'dark' ? '#ffffff' : '#000000')
   }, [scheme, settings.accent, systemAccent])
 

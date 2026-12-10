@@ -1,7 +1,7 @@
 import SwiftUI
 import FramesCore
 
-/// Chooses the website to show. Favourites carry a star. Accent text on black,
+/// Chooses the website to show. Favourites carry a star. Filled with the accent colour,
 /// like the other selected controls. As a "+", it opens a site in a new tab.
 struct SiteMenu: View {
     let siteID: String
@@ -22,7 +22,7 @@ struct SiteMenu: View {
             if newTab {
                 Image(systemName: "plus")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(accent)
+                    .foregroundStyle(.secondary)
                     .frame(width: 24, height: 26)
                     .contentShape(Rectangle())
             } else {
@@ -32,11 +32,9 @@ struct SiteMenu: View {
                 Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
             }
             .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(accent)
             .padding(.horizontal, 11)
             .frame(height: 26)
-            .background(Color.black, in: Theme.rounded(Theme.Radius.small))
-            .overlay(Theme.rounded(Theme.Radius.small).strokeBorder(accent.opacity(0.35)))
+            .accentSelection(true, radius: Theme.Radius.small)
             .contentShape(Rectangle())
             }
         }
@@ -204,7 +202,7 @@ extension BrowsePanel {
     }
 }
 
-/// A tab that isn't showing: its name in the accent colour, with a close button on hover.
+/// A tab that isn't showing: its name in grey like other unselected controls, with a close button on hover.
 private struct SiteTab: View {
     let name: String
     let select: () -> Void
@@ -232,7 +230,7 @@ private struct SiteTab: View {
             .accessibilityLabel("Close Tab")
         }
         .font(.system(size: 12, weight: .medium))
-        .foregroundStyle(accent.opacity(hovering ? 1 : 0.85))
+        .foregroundStyle(hovering ? Color.primary : Color.secondary)
         .padding(.trailing, 2)
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
