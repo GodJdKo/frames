@@ -4,7 +4,7 @@ export interface FontFace2 { path: string; family: string; style: string; postSc
 export interface FramesApi {
   platform: string
   popupMenu(): Promise<void>
-  setTheme(theme: 'system' | 'light' | 'dark'): Promise<void>
+  setTheme(theme: 'system' | 'light' | 'dark' | 'black'): Promise<void>
   systemAccent(): Promise<string>
   loadLibrary(): Promise<{ library: Library | null; warning?: string }>
   saveLibrary(lib: Library): Promise<void>

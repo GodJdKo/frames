@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { sameAddress } from '../shared/web'
 
 export interface Settings {
-  theme: 'system' | 'light' | 'dark'
+  theme: 'system' | 'light' | 'dark' | 'black' // black: dark on pure black, as on the Mac
   accent: string // "#RRGGBB", or "" to follow the Windows accent colour
   showTabs: boolean
   background: string // file name in the data folder, or ""
