@@ -26,11 +26,11 @@ struct WorkspaceView: View {
                         .foregroundStyle(.secondary)
                         .padding(.leading, 84)
                         .help("Show the sidebar (⌃⌘S)")
+                    // With the sidebar away, its pin and opacity slider come here.
+                    WindowFloatControl().padding(.leading, 4)
                 }
                 if showsTabs { SectionBar(project: project) } else { sectionTitle }
                 if showsTabs {} else { Spacer() }
-                WindowFloatControl()
-                    .padding(.trailing, 6)
                 Button { withAnimation(.snappy) { showsBrowser.toggle() } } label: {
                     Text("Browse")
                         .font(.system(size: 12, weight: showsBrowser ? .medium : .regular))

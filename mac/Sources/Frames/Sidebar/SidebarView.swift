@@ -15,8 +15,11 @@ struct SidebarView: View {
             // Level with the window buttons and the browse panel's header, with the same inset
             // from the edges as the other buttons.
             HStack(spacing: 0) {
-                LogoMark().frame(width: 26, height: 26)
-                Spacer()
+                // After the window buttons, which sit over this corner.
+                LogoMark().frame(width: 30, height: 22).padding(.leading, 62)
+                Spacer(minLength: 6)
+                WindowFloatControl()
+                Spacer(minLength: 2)
                 Button(action: toggleSidebar) { Image(systemName: "sidebar.left").frame(width: 28, height: 28).contentShape(Rectangle()) }
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)

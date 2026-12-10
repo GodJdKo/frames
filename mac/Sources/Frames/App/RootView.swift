@@ -14,7 +14,7 @@ struct RootView: View {
     var body: some View {
         NavigationSplitView(columnVisibility: $visibility) {
             SidebarView(toggleSidebar: toggleSidebar)
-                .navigationSplitViewColumnWidth(min: 170, ideal: 210, max: 300)
+                .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 300)
         } detail: {
             BrowseSplit(project: store.library.selectedProject) {
             ZStack {

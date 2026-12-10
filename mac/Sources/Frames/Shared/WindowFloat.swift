@@ -42,31 +42,33 @@ struct WindowFloatApplier: NSViewRepresentable {
     }
 }
 
-/// The pin in the top bar, and the opacity slider shown beside it while the window floats.
+/// The pin and the opacity slider. Moving the slider also keeps the window above other apps.
 struct WindowFloatControl: View {
     @AppStorage(WindowFloat.floatsKey) private var floats = false
     @AppStorage(WindowFloat.opacityKey) private var opacity = 1.0
+    var sliderWidth: CGFloat = 56
 
     var body: some View {
-        HStack(spacing: 6) {
-            if floats {
-                Slider(value: $opacity, in: WindowFloat.minimumOpacity...1)
-                    .controlSize(.mini)
-                    .frame(width: 80)
-                    .help("Window opacity")
-                    .transition(.opacity.combined(with: .move(edge: .trailing)))
-            }
+        HStack(spacing: 4) {
             Button { withAnimation(.snappy) { floats.toggle() } } label: {
                 Image(systemName: floats ? "pin.fill" : "pin")
                     .font(.system(size: 11, weight: .medium))
                     .rotationEffect(.degrees(45))
-                    .frame(width: 28, height: 24)
+                    .frame(width: 26, height: 24)
                     .accentSelection(floats)
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
             .foregroundStyle(floats ? .primary : .secondary)
             .help(floats ? LocalizedStringKey("Stop keeping Frames above other apps (⌥⌘P)") : LocalizedStringKey("Keep Frames above other apps (⌥⌘P)"))
+            Slider(value: Binding(get: { opacity }, set: { value in
+                opacity = value
+                if !floats { withAnimation(.snappy) { floats = true } }
+            }), in: WindowFloat.minimumOpacity...1)
+                .controlSize(.mini)
+                .frame(minWidth: 28, maxWidth: sliderWidth)
+                .opacity(floats ? 1 : 0.45)
+                .help("Window opacity")
         }
     }
 }
