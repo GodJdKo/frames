@@ -12,6 +12,13 @@ import { assetUrl } from './media'
 import { selectedProject } from '../shared/model'
 
 /** Starts a note in the open project and shows it. */
+/** Writes a note to a .md file, named after its first line. Pictures in it stay as Frames links. */
+async function saveMarkdown(n: Note) {
+  const name = (noteTitle(n) || tr('New Note')).replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) || 'Note'
+  const path = await window.studio.saveFile(`${name}.md`, new TextEncoder().encode(n.text).buffer as ArrayBuffer, [{ name: 'Markdown', extensions: ['md'] }])
+  if (path) announce(tr('Saved'))
+}
+
 export function newNote(text = '') {
   const p = selectedProject(getState().lib)
   if (!p) return
@@ -197,6 +204,7 @@ export function NotesArea({ project }: { project: Project }) {
   const menu = (n: Note): MenuItem[] => [
     { label: n.pinned ? tr('Unpin') : tr('Pin to Top'), onClick: () => togglePin(n.id) },
     { label: tr('Copy as Markdown'), onClick: () => copyText(n.text) },
+    { label: tr('Save as Markdown…'), onClick: () => void saveMarkdown(n) },
     divider,
     { label: tr('Delete Note'), danger: true, onClick: () => remove(n.id) },
   ]
