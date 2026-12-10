@@ -33,6 +33,9 @@ public enum SyncAssets {
                 for key in o.keys.sorted() {
                     if key == "fileName", let name = o[key]?.text { names.append(name) } else { walk(o[key]) }
                 }
+            case .string(let text)? where text.contains(NoteMarkup.imageScheme):
+                // Pictures shown in notes.
+                names += NoteMarkup.images(in: text).map(\.fileName)
             default: break
             }
         }
