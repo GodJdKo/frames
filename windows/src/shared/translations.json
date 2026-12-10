@@ -4036,5 +4036,17 @@
   "Quitar {0} fotogramas",
   "{0} Bilder entfernen",
   "Rimuovi {0} fotogrammi"
+ ],
+ "Save as Markdown…": [
+  "Enregistrer en Markdown…",
+  "Guardar como Markdown…",
+  "Als Markdown sichern…",
+  "Salva come Markdown…"
+ ],
+ "Saved": [
+  "Enregistré",
+  "Guardado",
+  "Gesichert",
+  "Salvato"
  ]
 }

@@ -668,3 +668,5 @@ Theme, accent colour, background picture, language, updates, storage and sync wi
 See this tour again any time from Help ▸ Show Tour, or from Settings.|Revoyez cette visite quand vous voulez depuis Aide ▸ Afficher la visite, ou depuis les Réglages.|Vuelve a ver esta visita cuando quieras desde Ayuda ▸ Mostrar la visita, o desde Ajustes.|Diesen Rundgang jederzeit wieder über Hilfe ▸ Tour anzeigen oder in den Einstellungen.|Rivedi questo tour quando vuoi da Aiuto ▸ Mostra il tour, oppure dalle Impostazioni.
 Pick several frames|Choisir plusieurs vignettes|Elegir varios fotogramas|Mehrere Bilder auswählen|Scegli più fotogrammi
 Remove {0} Frames|Retirer {0} vignettes|Quitar {0} fotogramas|{0} Bilder entfernen|Rimuovi {0} fotogrammi
+Save as Markdown…|Enregistrer en Markdown…|Guardar como Markdown…|Als Markdown sichern…|Salva come Markdown…
+Saved|Enregistré|Guardado|Gesichert|Salvato
