@@ -7,7 +7,7 @@ import {
 } from '../shared/notes'
 import { announce, edit, getState, navigate } from './store'
 import { Icon, IconButton, Menu, MenuButton, MenuItem, copyText, divider, getUI, sectionIcon, setUI, useUI } from './ui'
-import { reveal, showNotes } from './areas'
+import { reveal, showNotes } from './areaState'
 import { assetUrl } from './media'
 import { selectedProject } from '../shared/model'
 

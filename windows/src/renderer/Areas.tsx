@@ -6,7 +6,7 @@ import { edit } from './store'
 import {
   addPreset, closeArea, currentPreset, deletePreset, duplicatePreset, isSingle, movePreset, renamePreset, selectPreset, setActiveArea, setAreaKind,
   setAreaSection, setFraction, splitArea, toggleMaximized, useAreas,
-} from './areas'
+} from './areaState'
 import { Icon, IconButton, MenuButton, MenuItem, Rename, divider, endTextEditing, sectionIcon, useContextMenu } from './ui'
 import { setSettings, useSettings } from './settings'
 import { sectionKinds } from './Sidebar'

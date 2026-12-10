@@ -13,7 +13,7 @@ import { paintStrokes } from './strokes'
 import { exportSection, exportVideo } from './exporting'
 import { sendItems } from './transfer'
 import { AreaContext } from './Areas'
-import { isActiveArea } from './areas'
+import { isActiveArea } from './areaState'
 
 const margin = 28
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1)
