@@ -44,7 +44,9 @@ struct AssetImage: View {
                         // GIFs are pixel art more often than not: enlarged without smoothing.
                         .interpolation(isGIF ? .none : .high)
                         .aspectRatio(contentMode: fill ? .fill : .fit)
-                        // A GIF moves: played over its first frame.
+                        // A GIF moves: played in its place. The still stays only for its size, hidden,
+                        // or it would show through the transparent parts of later frames.
+                        .opacity(isGIF ? 0 : 1)
                         .overlay {
                             if isGIF {
                                 AnimatedPicture(url: store.assets.url(for: asset))
