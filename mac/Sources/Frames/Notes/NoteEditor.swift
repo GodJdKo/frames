@@ -112,6 +112,9 @@ struct NoteEditor: NSViewRepresentable {
 
         func load(_ markdown: String) {
             guard let textView, let storage = textView.textStorage else { return }
+            // The text is replaced, preview and all.
+            ghost = nil
+            highlighted = nil
             storage.setAttributedString(NoteStyler.attributed(markdown))
             lastText = markdown
             restyle()
@@ -121,6 +124,7 @@ struct NoteEditor: NSViewRepresentable {
             // Leave text being composed (an accent typed with a dead key) alone.
             guard let textView, !textView.hasMarkedText(), let storage = textView.textStorage, let parent else { return }
             NoteStyler.style(storage, accent: NSColor(parent.accent), describe: parent.describe)
+            if let ghost { storage.addAttributes(ghostAttributes, range: ghost) }
             textView.typingAttributes = NoteStyler.baseAttributes
         }
 
@@ -198,23 +202,98 @@ struct NoteEditor: NSViewRepresentable {
             if range.length > 0 {
                 applyLink(link.url, to: range)
             } else {
-                let words = title.isEmpty ? String(localized: "link") : title
-                // Kept apart from the words around it by a space, outside the link.
-                let string = textView.string as NSString
-                let isSpace = { (i: Int) -> Bool in
-                    guard i >= 0, i < string.length, let scalar = UnicodeScalar(string.character(at: i)) else { return true }
-                    return CharacterSet.whitespacesAndNewlines.contains(scalar)
-                }
-                let before = isSpace(range.location - 1) ? "" : " "
-                let after = isSpace(range.location) || (range.location < string.length
-                    && CharacterSet.punctuationCharacters.contains(UnicodeScalar(string.character(at: range.location)) ?? " ")) ? "" : " "
-                let text = NSMutableAttributedString(string: before + words + after, attributes: NoteStyler.baseAttributes)
-                text.addAttribute(.link, value: link.url, range: NSRange(location: (before as NSString).length, length: (words as NSString).length))
+                let text = linkText(link, title: title, at: range.location)
                 guard textView.shouldChangeText(in: range, replacementString: text.string) else { return }
                 textView.textStorage?.replaceCharacters(in: range, with: text)
                 textView.didChangeText()
                 textView.setSelectedRange(NSRange(location: range.location + text.length, length: 0))
             }
+        }
+
+        /// The target's name as a link, kept apart from the words around `location` by a space outside the link.
+        private func linkText(_ link: NoteLink, title: String, at location: Int) -> NSMutableAttributedString {
+            let words = title.isEmpty ? String(localized: "link") : title
+            let string = (textView?.string ?? "") as NSString
+            let isSpace = { (i: Int) -> Bool in
+                guard i >= 0, i < string.length, let scalar = UnicodeScalar(string.character(at: i)) else { return true }
+                return CharacterSet.whitespacesAndNewlines.contains(scalar)
+            }
+            let before = isSpace(location - 1) ? "" : " "
+            let after = isSpace(location) || (location < string.length
+                && CharacterSet.punctuationCharacters.contains(UnicodeScalar(string.character(at: location)) ?? " ")) ? "" : " "
+            let text = NSMutableAttributedString(string: before + words + after, attributes: NoteStyler.baseAttributes)
+            text.addAttribute(.link, value: link.url, range: NSRange(location: (before as NSString).length, length: (words as NSString).length))
+            return text
+        }
+
+        // MARK: Drop preview
+
+        /// The faded link shown where a dragged element would land, pushing the text aside. It is
+        /// in the text only while the drag hovers: not saved, not undoable.
+        private(set) var ghost: NSRange?
+        private var ghostKey: String?
+        private var savedSelection: NSRange?
+        /// Selected words a drop would link, lit up while the drag hovers.
+        private var highlighted: NSRange?
+
+        private var ghostAttributes: [NSAttributedString.Key: Any] {
+            let accent = NSColor(parent?.accent ?? .accentColor)
+            return [.foregroundColor: accent.withAlphaComponent(0.5),
+                    .underlineStyle: NSUnderlineStyle.single.rawValue,
+                    .underlineColor: accent.withAlphaComponent(0.35)]
+        }
+
+        /// Where a drop at `point` (in the text view) would land, as if the preview were not there.
+        func dropLocation(at point: NSPoint) -> Int {
+            guard let textView else { return 0 }
+            let index = textView.characterIndexForInsertion(at: point)
+            guard let ghost else { return index }
+            if index < ghost.location { return index }
+            if index <= NSMaxRange(ghost) { return ghost.location }
+            return index - ghost.length
+        }
+
+        /// Shows what a drop would do: the selected words lit up, or the link written in faded.
+        func preview(_ link: NoteLink, title: String, in range: NSRange) {
+            guard let textView, let storage = textView.textStorage, let layout = textView.layoutManager else { return }
+            if range.length > 0 {
+                guard highlighted != range else { return }
+                clearPreview()
+                let accent = NSColor(parent?.accent ?? .accentColor)
+                layout.addTemporaryAttributes([.backgroundColor: accent.withAlphaComponent(0.22),
+                                               .underlineStyle: NSUnderlineStyle.single.rawValue], forCharacterRange: range)
+                highlighted = range
+                return
+            }
+            let key = "\(range.location)|\(title)"
+            guard ghostKey != key else { return }
+            clearPreview()
+            savedSelection = textView.selectedRange()
+            let text = linkText(link, title: title, at: range.location)
+            text.removeAttribute(.link, range: NSRange(location: 0, length: text.length))
+            text.addAttributes(ghostAttributes, range: NSRange(location: 0, length: text.length))
+            storage.replaceCharacters(in: range, with: text)
+            ghost = NSRange(location: range.location, length: text.length)
+            ghostKey = key
+        }
+
+        /// Takes the preview away, leaving the note as it was.
+        func clearPreview() {
+            guard let textView else { return }
+            if let highlighted, let layout = textView.layoutManager {
+                let length = (textView.string as NSString).length
+                let range = NSIntersectionRange(highlighted, NSRange(location: 0, length: length))
+                layout.removeTemporaryAttribute(.backgroundColor, forCharacterRange: range)
+                layout.removeTemporaryAttribute(.underlineStyle, forCharacterRange: range)
+            }
+            highlighted = nil
+            if let ghost, let storage = textView.textStorage, NSMaxRange(ghost) <= storage.length {
+                storage.replaceCharacters(in: ghost, with: "")
+                if let savedSelection, NSMaxRange(savedSelection) <= storage.length { textView.setSelectedRange(savedSelection) }
+            }
+            ghost = nil
+            ghostKey = nil
+            savedSelection = nil
         }
 
         func applyLink(_ url: URL?, to range: NSRange) {
@@ -301,14 +380,47 @@ final class ClosureItem: NSMenuItem {
 final class NoteTextView: NSTextView {
     weak var coordinator: NoteEditor.Coordinator?
 
+    /// What a dragged section from the sidebar or colour from a palette would link to.
+    private func dropLink(_ sender: any NSDraggingInfo) -> (NoteLink, String)? {
+        sender.draggingPasteboard.string(forType: .string).flatMap { coordinator?.parent?.resolveDrop?($0) }
+    }
+
+    /// Where a drop would go: the selected words, or the point under the pointer.
+    private func dropRange(_ sender: any NSDraggingInfo) -> NSRange {
+        let selection = selectedRange()
+        if selection.length > 0 { return selection }
+        let point = convert(sender.draggingLocation, from: nil)
+        return NSRange(location: coordinator?.dropLocation(at: point) ?? characterIndexForInsertion(at: point), length: 0)
+    }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        guard let (link, title) = dropLink(sender) else { return super.draggingEntered(sender) }
+        coordinator?.preview(link, title: title, in: dropRange(sender))
+        return .copy
+    }
+
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        guard let (link, title) = dropLink(sender) else { return super.draggingUpdated(sender) }
+        coordinator?.preview(link, title: title, in: dropRange(sender))
+        return .copy
+    }
+
+    override func draggingExited(_ sender: (any NSDraggingInfo)?) {
+        coordinator?.clearPreview()
+        super.draggingExited(sender)
+    }
+
+    override func concludeDragOperation(_ sender: (any NSDraggingInfo)?) {
+        coordinator?.clearPreview()
+        super.concludeDragOperation(sender)
+    }
+
     /// A section from the sidebar or a colour from a palette dropped here becomes a link: on the
     /// selected words, or written out where it is dropped.
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
-        if let string = sender.draggingPasteboard.string(forType: .string),
-           let (link, title) = coordinator?.parent?.resolveDrop?(string) {
-            let selection = selectedRange()
-            let point = convert(sender.draggingLocation, from: nil)
-            let range = selection.length > 0 ? selection : NSRange(location: characterIndexForInsertion(at: point), length: 0)
+        if let (link, title) = dropLink(sender) {
+            let range = dropRange(sender)
+            coordinator?.clearPreview()
             coordinator?.insertLink(link, title: title, in: range)
             window?.makeFirstResponder(self)
             if range.length > 0 { showFindIndicator(for: range) }
@@ -316,6 +428,7 @@ final class NoteTextView: NSTextView {
         }
         return super.performDragOperation(sender)
     }
+
     /// Text keeps a readable width in a wide area.
     private static let readableWidth: CGFloat = 680
 

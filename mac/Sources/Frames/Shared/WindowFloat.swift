@@ -37,12 +37,13 @@ struct WindowFloatApplier: NSViewRepresentable {
             // Still floats when another app has a full-screen window in front.
             if floats { window.collectionBehavior.insert(.fullScreenAuxiliary) }
             else { window.collectionBehavior.remove(.fullScreenAuxiliary) }
-            window.alphaValue = floats ? max(WindowFloat.minimumOpacity, min(1, opacity)) : 1
+            // The opacity holds whether or not the window is pinned above other apps.
+            window.alphaValue = max(WindowFloat.minimumOpacity, min(1, opacity))
         }
     }
 }
 
-/// The pin and the opacity slider. Moving the slider also keeps the window above other apps.
+/// The pin and the opacity slider. They are separate: moving the slider never pins the window.
 struct WindowFloatControl: View {
     @AppStorage(WindowFloat.floatsKey) private var floats = false
     @AppStorage(WindowFloat.opacityKey) private var opacity = 1.0
@@ -59,15 +60,10 @@ struct WindowFloatControl: View {
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .foregroundStyle(floats ? .primary : .secondary)
             .help(floats ? LocalizedStringKey("Stop keeping Frames above other apps (⌥⌘P)") : LocalizedStringKey("Keep Frames above other apps (⌥⌘P)"))
-            Slider(value: Binding(get: { opacity }, set: { value in
-                opacity = value
-                if !floats { withAnimation(.snappy) { floats = true } }
-            }), in: WindowFloat.minimumOpacity...1)
+            Slider(value: $opacity, in: WindowFloat.minimumOpacity...1)
                 .controlSize(.mini)
                 .frame(minWidth: 28, maxWidth: sliderWidth)
-                .opacity(floats ? 1 : 0.45)
                 .help("Window opacity")
         }
         // Dragging the slider must not move the window, even inside a title-bar strip.

@@ -130,24 +130,29 @@ struct BarButton: View {
     }
 }
 
-/// The look of a selected tab, row or button, shared everywhere. In light mode it
-/// is the accent colour with black text; in dark mode the reverse: black with accent text.
+/// The look of a selected tab, row or button, shared everywhere and in both light and dark mode:
+/// the accent colour as the background, with black or white text, whichever reads better on it.
 struct AccentSelection: ViewModifier {
     @Environment(\.accent) private var accent
-    @Environment(\.colorScheme) private var scheme
     let selected: Bool
     var hovered = false
     var radius: CGFloat = Theme.Radius.medium
 
     func body(content: Content) -> some View {
-        let fill = scheme == .light ? accent : Color.black
-        let ink = scheme == .light ? Color.black : accent
         content
-            .foregroundStyle(selected ? ink : Color.secondary)
+            .foregroundStyle(selected ? accent.ink : Color.secondary)
             .background(RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(selected ? fill : Color.primary.opacity(hovered ? 0.06 : 0)))
-            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .strokeBorder(accent.opacity(selected && scheme == .dark ? 0.5 : 0), lineWidth: 1))
+                .fill(selected ? accent : Color.primary.opacity(hovered ? 0.06 : 0)))
+    }
+}
+
+extension Color {
+    /// Black or white, whichever is easier to read on this colour.
+    var ink: Color {
+        guard let c = NSColor(self).usingColorSpace(.sRGB) else { return .black }
+        let lin = { (v: CGFloat) -> CGFloat in v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+        let luminance = 0.2126 * lin(c.redComponent) + 0.7152 * lin(c.greenComponent) + 0.0722 * lin(c.blueComponent)
+        return luminance > 0.18 ? .black : .white
     }
 }
 
@@ -157,14 +162,14 @@ extension View {
     }
 }
 
-/// A call-to-action: accent background and black text.
+/// A call-to-action: accent background and black or white text, like selected controls.
 struct AccentButtonStyle: ButtonStyle {
     @Environment(\.accent) private var accent
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(.black)
+            .foregroundStyle(accent.ink)
             .padding(.horizontal, 18)
             .frame(minHeight: 38)
             .background(accent.opacity(configuration.isPressed ? 0.8 : 1), in: Theme.rounded(Theme.Radius.medium))
