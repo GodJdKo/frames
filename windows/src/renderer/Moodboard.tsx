@@ -10,7 +10,8 @@ import {
   transfer,
 } from '../shared/board'
 import { pinterestCandidates } from '../shared/web'
-import { announce, edit, endCoalescing, navigate, warn } from './store'
+import { announce, edit, endCoalescing, getState, navigate, warn } from './store'
+import { copiedElements, copyElements, pasteElements } from './elementClipboard'
 import { BarSep, ColorRow, FloatingBar, Icon, IconButton, MenuButton, MenuItem, SWATCHES, copyText, divider, getUI, isTyping, modalOpen, setUI, useContextMenu, useUI } from './ui'
 import { Imported, chooseAndImport, importDrop, importFiles, importWeb, youTubePick } from './media'
 import { MediaView } from './MediaView'
@@ -454,6 +455,16 @@ export function MoodboardView({ project, section, board }: { project: Project; s
   useEffect(() => {
     const paste = async (e: ClipboardEvent) => {
       if (isTyping(e.target) || modalOpen() || !isActiveArea(areaID)) return
+      const copied = copiedElements(e)
+      if (copied) {
+        e.preventDefault()
+        // Pasted on the board it came from, it lands just beside the original; elsewhere, in the middle of the view.
+        const own = copied.section === section.id && copied.items.length ? unionRects(copied.items.map(i => i.frame)) : undefined
+        const point: Point = own ? [midX(own) + 24, midY(own) + 24] : centre()
+        const added = pasteElements(copied, project.id, section.id, { point })
+        if (added.length) setSel(new Set(added))
+        return
+      }
       const files = [...(e.clipboardData?.files ?? [])]
       const text = e.clipboardData?.getData('text/plain')?.trim()
       if (files.length) { e.preventDefault(); addImported(await importFiles(files), centre()) }
@@ -489,8 +500,17 @@ export function MoodboardView({ project, section, board }: { project: Project; s
       } else return
       e.preventDefault()
     }
-    addEventListener('paste', paste); addEventListener('keydown', key)
-    return () => { removeEventListener('paste', paste); removeEventListener('keydown', key) }
+    // Ctrl+C and Ctrl+X: the selected elements, to paste on any board.
+    const copy = (cut: boolean) => (e: ClipboardEvent) => {
+      if (isTyping(e.target) || modalOpen() || !isActiveArea(areaID) || latest.current.drawing) return
+      const s = latest.current.sel
+      const current = getState().lib.projects.find(p => p.id === project.id)?.sections.find(x => x.id === section.id)
+      if (!current || !s.size || !copyElements(e, current, s)) return
+      if (cut) remove(s)
+    }
+    const onCopy = copy(false), onCut = copy(true)
+    addEventListener('paste', paste); addEventListener('keydown', key); addEventListener('copy', onCopy); addEventListener('cut', onCut)
+    return () => { removeEventListener('paste', paste); removeEventListener('keydown', key); removeEventListener('copy', onCopy); removeEventListener('cut', onCut) }
   })
 
   // MARK: Pointer gestures

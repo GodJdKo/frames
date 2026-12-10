@@ -14,7 +14,7 @@ import {
 import {
   align, autoArrange, boardLayout, distribute, drawStroke, eraseAt, expandGroups, group, gridMetrics, layoutFrameAt, layoutInsertion,
   layoutSlot, placement, rect, resizeTurned, rx, ry, rw, rh, snapRect, turnedBounds, ungroup, addSpecimens, arrangeLines, itemBounds, zoomed, toCanvas,
-  onScreen, toStored, transfer, scaleItems, clampScale,
+  onScreen, toStored, transfer, elementsOf, placeElements, scaleItems, clampScale,
 } from '../src/shared/board'
 import { arenaBlockID, arenaSlug, pinterestCandidates, isPinPage, arenaMedia } from '../src/shared/web'
 
@@ -271,6 +271,15 @@ describe('copying and moving between sections', () => {
     expect(added[0].groupID).toBeTruthy()
     expect(added[1].groupID).toBe(added[0].groupID)
     expect(storyboardOf(board)!.frames).toHaveLength(1)
+  })
+  it('pastes copied elements on the board they came from, as new copies kept together', () => {
+    const { mood, ids } = setup()
+    const copied = elementsOf(mood, ids)
+    moodboardOf(mood)!.items.length = 0 // cut: the originals are gone, the copy still pastes
+    expect(placeElements(mood, copied, { point: [100, 100] }).size).toBe(2)
+    const items = moodboardOf(mood)!.items
+    expect(items).toHaveLength(2)
+    expect(items.some(i => ids.has(i.id))).toBe(false)
   })
 })
 

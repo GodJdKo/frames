@@ -1,6 +1,6 @@
 import {
   AssetRef, CanvasItem, FontSpecimen, Moodboard, Point, Rect, Size, Storyboard, Stroke, UUID, Viewport,
-  Library, aspectRatio, aspectValue, boardRemove, fontScaleRange, moodboardOf, parseHex, storyboardOf, textPoints, uuid, StoryboardFrame,
+  Library, aspectRatio, aspectValue, boardRemove, fontScaleRange, moodboardOf, parseHex, storyboardOf, textPoints, uuid, StoryboardFrame, BoardSection, MindLink,
 } from './model'
 import { isMindMap, layoutMindMap, link, parentOf, place as placeUnder, pruneMindMap } from './mindmap'
 
@@ -425,8 +425,30 @@ export function transfer(lib: Library, ids: Set<UUID>, from: SectionAddress, to:
   const at = (a: SectionAddress) => lib.projects.find(p => p.id === a.project)?.sections.find(s => s.id === a.section)
   const source = at(from), target = at(to)
   if (!source || !target || source === target) return 0
-  const frames = storyboardOf(source)?.frames.filter(f => ids.has(f.id)) ?? []
-  const items = moodboardOf(source)?.items.filter(i => ids.has(i.id)) ?? []
+  const arrived = placeElements(target, elementsOf(source, ids), spot)
+  if (move) {
+    const b = storyboardOf(source), m = moodboardOf(source)
+    if (b) boardRemove(b, arrived)
+    if (m) removeItems(m, arrived)
+  }
+  return arrived.size
+}
+
+/** Frames or canvas items taken from a section, with the branches between them: what is copied. */
+export interface Elements { frames: StoryboardFrame[]; items: CanvasItem[]; links: MindLink[] }
+
+export function elementsOf(section: BoardSection, ids: Set<UUID>): Elements {
+  const items = moodboardOf(section)?.items.filter(i => ids.has(i.id)) ?? []
+  return {
+    frames: structuredClone(storyboardOf(section)?.frames.filter(f => ids.has(f.id)) ?? []),
+    items: structuredClone(items),
+    links: structuredClone(moodboardOf(section)?.links?.filter(l => ids.has(l.parent) && ids.has(l.child)) ?? []),
+  }
+}
+
+/** Adds copies of elements to a section, converting between frames and canvas items.
+ *  Returns the ids, among the elements, of those that arrived. */
+export function placeElements(target: BoardSection, { frames, items, links }: Elements, spot?: TransferSpot): Set<UUID> {
   const arrived = new Set<UUID>()
   const board = storyboardOf(target), mood = moodboardOf(target)
   if (board) {
@@ -469,8 +491,7 @@ export function transfer(lib: Library, ids: Set<UUID>, from: SectionAddress, to:
     }
     if (isMindMap(mood)) {
       // Branches between items that came together stay.
-      const old = moodboardOf(source)
-      for (const l of old?.links ?? []) {
+      for (const l of links) {
         const p = renamed.get(l.parent), c = renamed.get(l.child)
         if (p && c) (mood.links ??= []).push({ parent: p, child: c })
       }
@@ -480,13 +501,8 @@ export function transfer(lib: Library, ids: Set<UUID>, from: SectionAddress, to:
         layoutMindMap(mood)
       }
     }
-  } else return 0
-  if (move) {
-    const b = storyboardOf(source), m = moodboardOf(source)
-    if (b) boardRemove(b, arrived)
-    if (m) removeItems(m, arrived)
   }
-  return arrived.size
+  return arrived
 }
 
 /** A copy with a new identifier; items copied together stay grouped with each other. */

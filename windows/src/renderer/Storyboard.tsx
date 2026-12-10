@@ -5,7 +5,8 @@ import {
   shotIsEmpty, shotSummary, storyboardOf,
 } from '../shared/model'
 import { BoardLayout, boardLayout, frameAspectValue, gridMetrics, headerHeight, layoutFrameAt, layoutInsertion, layoutSlot, noteHeight, transfer } from '../shared/board'
-import { edit, endCoalescing } from './store'
+import { edit, endCoalescing, getState, warn } from './store'
+import { copiedElements, copyElements, pasteElements } from './elementClipboard'
 import { BarSep, FloatingBar, Icon, IconButton, MenuButton, divider, endTextEditing, isTyping, modalOpen, setUI, useContextMenu, useUI } from './ui'
 import { Imported, chooseAndImport, importDrop, importFiles, measure } from './media'
 import { MediaView } from './MediaView'
@@ -113,14 +114,32 @@ export function StoryboardView({ project, section, board }: { project: Project; 
       e.preventDefault()
     }
     const paste = async (e: ClipboardEvent) => {
-      const files = [...(e.clipboardData?.files ?? [])]
-      if (isTyping(e.target) || modalOpen() || !files.length || !isActiveArea(areaID)) return
-      e.preventDefault()
+      if (isTyping(e.target) || modalOpen() || !isActiveArea(areaID)) return
       const index = board.frames.findIndex(f => f.id === selected)
+      // Frames or pictures copied from a board go in after the selected frame, or at the end.
+      const copied = copiedElements(e)
+      if (copied) {
+        e.preventDefault()
+        const added = pasteElements(copied, project.id, section.id, { index: index >= 0 ? index + 1 : board.frames.length })
+        if (added.length) setSelected(added[0])
+        else warn(tr('Text and colour chips can only go on moodboards, so they stayed here.'))
+        return
+      }
+      const files = [...(e.clipboardData?.files ?? [])]
+      if (!files.length) return
+      e.preventDefault()
       insert(await importFiles(files), index >= 0 ? index + 1 : undefined)
     }
-    addEventListener('keydown', key); addEventListener('paste', paste)
-    return () => { removeEventListener('keydown', key); removeEventListener('paste', paste) }
+    // Ctrl+C and Ctrl+X: the selected frame, to paste on any board.
+    const copy = (cut: boolean) => (e: ClipboardEvent) => {
+      if (isTyping(e.target) || modalOpen() || !isActiveArea(areaID) || !selected) return
+      const current = getState().lib.projects.find(p => p.id === project.id)?.sections.find(x => x.id === section.id)
+      if (!current || !copyElements(e, current, new Set([selected]))) return
+      if (cut) remove(selected)
+    }
+    const onCopy = copy(false), onCut = copy(true)
+    addEventListener('keydown', key); addEventListener('paste', paste); addEventListener('copy', onCopy); addEventListener('cut', onCut)
+    return () => { removeEventListener('keydown', key); removeEventListener('paste', paste); removeEventListener('copy', onCopy); removeEventListener('cut', onCut) }
   })
 
   const gridPoint = (e: { clientX: number; clientY: number }): [number, number] => {
