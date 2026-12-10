@@ -10,9 +10,10 @@ struct SiteRef: Hashable, Identifiable {
 
     static let arena = SiteRef(id: "arena", name: "Are.na", home: URL(string: "https://www.are.na")!)
     static let pinterest = SiteRef(id: "pinterest", name: "Pinterest", home: URL(string: "https://www.pinterest.com")!)
+    static let youtube = SiteRef(id: "youtube", name: "YouTube", home: URL(string: "https://www.youtube.com")!)
     static let web = SiteRef(id: "web", name: "Web", home: URL(string: "https://duckduckgo.com/?ia=images&iax=images")!)
 
-    var isBuiltIn: Bool { id == "arena" || id == "pinterest" || id == "web" }
+    var isBuiltIn: Bool { ["arena", "pinterest", "youtube", "web"].contains(id) }
 }
 
 struct Favourite: Codable, Identifiable, Hashable {
@@ -21,7 +22,7 @@ struct Favourite: Codable, Identifiable, Hashable {
     var url: URL
 }
 
-/// Starred sites. Are.na and Pinterest are always among them.
+/// Starred sites. Are.na, Pinterest and YouTube are always among them.
 @MainActor @Observable
 final class Favourites {
     static let shared = Favourites()
@@ -34,7 +35,7 @@ final class Favourites {
     }
 
     var all: [SiteRef] {
-        [.arena, .pinterest] + added.map { SiteRef(id: $0.id, name: $0.name, home: $0.url) }
+        [.arena, .pinterest, .youtube] + added.filter { !sameAddress($0.url, SiteRef.youtube.home) }.map { SiteRef(id: $0.id, name: $0.name, home: $0.url) }
     }
 
     func site(_ id: String) -> SiteRef { all.first { $0.id == id } ?? (id == "web" ? .web : .arena) }
@@ -82,6 +83,9 @@ final class SiteBrowser: NSObject, WKUIDelegate, WKScriptMessageHandler {
             WKUserScript(source: Self.dragScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         configuration.userContentController.addUserScript(
             WKUserScript(source: Self.keyScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        // Some sites, YouTube among them, offer less to browsers that don't name themselves.
+        configuration.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15"
+        configuration.preferences.isElementFullscreenEnabled = true
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
         webView.configuration.userContentController.add(self, name: "drag")
@@ -151,7 +155,7 @@ final class SiteBrowser: NSObject, WKUIDelegate, WKScriptMessageHandler {
     document.addEventListener('dragstart', event => {
       let node = event.target.nodeType === 1 ? event.target : event.target.parentElement;
       if (!node) return;
-      const pages = 'a[href*="/block/"], a[href*="/pin/"]';
+      const pages = 'a[href*="/block/"], a[href*="/pin/"], a[href*="/watch?v="], a[href*="/shorts/"]';
       let link = node.closest(pages);
       let image = node.tagName === 'IMG' ? node : node.querySelector('img');
       // The link and picture are often neighbours inside one card.
@@ -207,6 +211,12 @@ final class SiteBrowser: NSObject, WKUIDelegate, WKScriptMessageHandler {
             let block = secure(link).flatMap { ArenaClient.blockID(from: $0) != nil ? $0 : nil }
             return [block, secure(image)].compactMap { $0.map { .web($0) } }
         }
+        // A YouTube video: it plays on the board, shown by its largest thumbnail until then.
+        if let id = [secure(link), secure(image)].compactMap({ $0 }).lazy.compactMap(YouTube.videoID).first {
+            let pictures = YouTube.thumbnailCandidates(for: id) + [secure(image)].compactMap { $0 }
+            let info = AssetInfo(source: YouTube.watchURL(for: id), title: name, video: YouTube.watchURL(for: id))
+            return [.credited(.anyOf(pictures.map { .web($0) }), info)]
+        }
         guard let picture = secure(image) else { return [] }
         if site.id == "pinterest" || Pinterest.isSite(picture) || picture.host()?.lowercased() == "i.pinimg.com" {
             let origin = secure(link).flatMap { Pinterest.isPin($0) ? $0 : nil } ?? page
@@ -218,7 +228,7 @@ final class SiteBrowser: NSObject, WKUIDelegate, WKScriptMessageHandler {
     }
 
     /// What a page last said was being dragged, if that was moments ago. Pictures
-    /// from Pinterest are listed first, since the page knows a larger copy.
+    /// from Pinterest and YouTube are listed first, since the page knows a larger copy.
     static func takeDraggedItem() -> (forms: [MediaSource], preferred: Bool)? {
         let recent = open.values.compactMap { browser in browser.dragged.map { (browser, $0) } }
             .filter { Date().timeIntervalSince($0.1.at) < 60 }
@@ -241,6 +251,81 @@ final class SiteBrowser: NSObject, WKUIDelegate, WKScriptMessageHandler {
         """
         guard let found = try? await webView.evaluateJavaScript(script) as? [String], found.count == 2 else { return [] }
         return Self.forms(site: .pinterest, link: url?.absoluteString, image: found[0], title: found[1], page: url)
+    }
+
+    // MARK: The video being watched
+
+    /// The YouTube video on screen, if the page is one.
+    var videoID: String? { url.flatMap(YouTube.videoID) }
+
+    /// The frame the largest video on the page is showing, at its own size, and
+    /// the moment it was taken. WebKit hands over a black picture until it has
+    /// decoded a frame for drawing, so this asks again for a moment before
+    /// falling back to a picture of the screen.
+    func currentFrame() async -> (data: Data, seconds: Double)? {
+        let script = """
+        const found = [...document.querySelectorAll('video')].filter(v => v.videoWidth > 0)
+          .map(v => ({ v, r: v.getBoundingClientRect() }))
+          .sort((a, b) => b.r.width * b.r.height - a.r.width * a.r.height)[0];
+        if (!found) return null;
+        const v = found.v;
+        const result = { x: found.r.x, y: found.r.y, width: found.r.width, height: found.r.height };
+        const wait = ms => new Promise(done => setTimeout(done, ms));
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = v.videoWidth; canvas.height = v.videoHeight;
+          const context = canvas.getContext('2d', { willReadFrequently: true });
+          const probe = document.createElement('canvas');
+          probe.width = 32; probe.height = 18;
+          const small = probe.getContext('2d', { willReadFrequently: true });
+          const dark = () => {
+            small.drawImage(canvas, 0, 0, 32, 18);
+            const d = small.getImageData(0, 0, 32, 18).data;
+            for (let i = 0; i < d.length; i += 4) if (d[i] > 16 || d[i + 1] > 16 || d[i + 2] > 16) return false;
+            return true;
+          };
+          for (let attempt = 0; attempt < 15; attempt++) {
+            context.drawImage(v, 0, 0, canvas.width, canvas.height);
+            if (!dark()) { result.data = canvas.toDataURL('image/jpeg', 0.95); break; }
+            // A paused video may need its frame decoded again.
+            if (attempt === 4 && v.paused) v.currentTime = v.currentTime;
+            await wait(120);
+          }
+        } catch (e) {}
+        result.time = v.currentTime;
+        return result;
+        """
+        guard let found = try? await webView.callAsyncJavaScript(script, contentWorld: .page) as? [String: Any] else { return nil }
+        let seconds = (found["time"] as? Double) ?? 0
+        if let text = found["data"] as? String, let comma = text.firstIndex(of: ","),
+           let data = Data(base64Encoded: String(text[text.index(after: comma)...])) {
+            return (data, seconds)
+        }
+        guard let x = found["x"] as? Double, let y = found["y"] as? Double,
+              let width = found["width"] as? Double, let height = found["height"] as? Double, width > 1, height > 1 else { return nil }
+        let configuration = WKSnapshotConfiguration()
+        configuration.rect = CGRect(x: x, y: y, width: width, height: height)
+        let snapshot: NSImage? = await withCheckedContinuation { done in
+            webView.takeSnapshot(with: configuration) { image, _ in done.resume(returning: image) }
+        }
+        guard let image = snapshot?.cgImage(forProposedRect: nil, context: nil, hints: nil), !Self.isDark(image) else { return nil }
+        let data = NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [.compressionFactor: 0.95])
+        return data.map { ($0, seconds) }
+    }
+
+    /// Whether a picture is black all over, as a video that couldn't be captured comes out.
+    private static func isDark(_ image: CGImage) -> Bool {
+        let width = 32, height = 18
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                          bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard drawn else { return false }
+        return !stride(from: 0, to: pixels.count, by: 4).contains { i in pixels[i] > 16 || pixels[i + 1] > 16 || pixels[i + 2] > 16 }
     }
 }
 
@@ -286,7 +371,17 @@ struct SiteView: View {
                 .id(site)
                 .padding(.horizontal, 6)
                 .padding(.bottom, 6)
-            if let url = browser.url, canAdd(url) {
+            if let id = browser.videoID {
+                HStack(spacing: 8) {
+                    Button(String(localized: "Add this video to \(project.selectedSection.name)")) { addVideo(id, browser) }
+                        .buttonStyle(AccentButtonStyle())
+                        .help("The video plays on the board, from where it is now. Only its address and thumbnail are stored.")
+                    Button("Still frame") { addFrame(of: id, browser) }
+                        .help("Adds the picture the video is showing now, at the video's own size")
+                }
+                .lineLimit(1)
+                .padding(.bottom, 10)
+            } else if let url = browser.url, canAdd(url) {
                 Button(site.id == "arena" ? String(localized: "Add this block to \(project.selectedSection.name)")
                                           : String(localized: "Add this pin to \(project.selectedSection.name)")) { add(url, browser) }
                     .buttonStyle(AccentButtonStyle())
@@ -314,6 +409,34 @@ struct SiteView: View {
                 source = .anyOf(forms)
             }
             MediaImport.add([source], store: store) { refs in
+                ArenaImport.place(refs, in: section, of: project.id, store: store)
+            }
+        }
+    }
+
+    private func addFrame(of id: String, _ browser: SiteBrowser) {
+        let section = project.selectedSection
+        Task {
+            guard let frame = await browser.currentFrame() else {
+                store.warning = String(localized: "This frame couldn't be captured. Pause the video and try again.")
+                return
+            }
+            let info = AssetInfo(source: YouTube.watchURL(for: id, at: frame.seconds), title: YouTube.videoTitle(fromPageTitle: browser.title))
+            MediaImport.add([.credited(.data(frame.data), info)], store: store) { refs in
+                ArenaImport.place(refs, in: section, of: project.id, store: store)
+            }
+        }
+    }
+
+    private func addVideo(_ id: String, _ browser: SiteBrowser) {
+        let section = project.selectedSection
+        Task {
+            // Starts where it was being watched.
+            let seconds = (try? await browser.webView.evaluateJavaScript(
+                "(document.querySelector('video') || {}).currentTime || 0") as? Double) ?? 0
+            let video = YouTube.watchURL(for: id, at: seconds)
+            let info = AssetInfo(source: video, title: YouTube.videoTitle(fromPageTitle: browser.title), video: video)
+            MediaImport.add([.credited(.anyOf(YouTube.thumbnailCandidates(for: id).map { .web($0) }), info)], store: store) { refs in
                 ArenaImport.place(refs, in: section, of: project.id, store: store)
             }
         }

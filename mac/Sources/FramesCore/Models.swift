@@ -31,15 +31,19 @@ public struct AssetInfo: Codable, Equatable, Sendable {
     public var author: String?
     public var title: String?
     public var tags: [String]?
+    /// An online video the file stands in for, such as a YouTube video whose
+    /// thumbnail is stored. Boards play the video in its place.
+    public var video: URL?
 
-    public init(source: URL? = nil, author: String? = nil, title: String? = nil, tags: [String]? = nil) {
+    public init(source: URL? = nil, author: String? = nil, title: String? = nil, tags: [String]? = nil, video: URL? = nil) {
         self.source = source
         self.author = author
         self.title = title
         self.tags = tags
+        self.video = video
     }
 
-    public var isEmpty: Bool { source == nil && author == nil && title == nil && (tags ?? []).isEmpty }
+    public var isEmpty: Bool { source == nil && author == nil && title == nil && (tags ?? []).isEmpty && video == nil }
 
     public static func tags(from text: String) -> [String] {
         var seen: Set<String> = []
@@ -683,6 +687,38 @@ public struct Library: Codable, Equatable, Sendable {
     public mutating func updateProject(_ id: UUID, _ change: (inout Project) -> Void) {
         guard let i = projects.firstIndex(where: { $0.id == id }) else { return }
         change(&projects[i])
+    }
+
+    /// Puts another file in place of one everywhere it is used, keeping its
+    /// credit. Used when an online video gets a copy on this Mac.
+    public mutating func replaceAsset(named old: String, with new: AssetRef) {
+        for project in projects {
+            updateProject(project.id) { project in
+                for section in project.sections {
+                    project.updateSection(section.id) { section in
+                        switch section.content {
+                        case .storyboard(var board):
+                            for i in board.frames.indices where board.frames[i].asset.fileName == old { board.frames[i].asset = new }
+                            section.content = .storyboard(board)
+                        case .moodboard(var board):
+                            for i in board.items.indices {
+                                guard case .image(let asset) = board.items[i].content, asset.fileName == old else { continue }
+                                board.items[i].content = .image(new)
+                                // A different shape: same width, and the old crop no longer fits.
+                                if abs(asset.aspectRatio - new.aspectRatio) > 0.01 {
+                                    board.items[i].crop = nil
+                                    board.items[i].frame.size.height = board.items[i].frame.width / new.aspectRatio
+                                }
+                            }
+                            section.content = .moodboard(board)
+                        case .palette:
+                            break
+                        }
+                    }
+                }
+            }
+        }
+        if let credit = info?[old] { setInfo(credit, for: new.fileName) }
     }
 
     public var referencedAssetNames: Set<String> {

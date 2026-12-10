@@ -304,7 +304,10 @@ struct MoodboardView: View {
         }
         if let asset = item.asset {
             Button("Replace…") { replace(item.id) }
-            if !asset.isVideo { Button("Crop…") { sheet = .crop(item: item.id) } }
+            Button("Crop…") { sheet = .crop(item: item.id) }
+            if OfflineCopies.canKeep(asset, store: store) {
+                Button("Keep a Copy on This Mac") { OfflineCopies.keep(asset, store: store) }
+            }
             Button("Colour Palette…") { sheet = .palette(asset, item: item.id) }
             Button("Details & Tags…") { sheet = .info(asset) }
         }
@@ -686,7 +689,7 @@ struct MoodboardView: View {
         switch sheet {
         case .info(let asset): InfoSheet(asset: asset)
         case .palette(let asset, let id):
-            PaletteSheet(asset: asset) { colors in
+            PaletteSheet(asset: asset, crop: board.items.first { $0.id == id }?.crop) { colors in
                 // Chips beside the picture show where they came from; the palette keeps them.
                 let below = board.items.first { $0.id == id }?.visibleBounds
                 let point = below.map { CGPoint(x: $0.midX, y: $0.maxY + 80) } ?? viewport.toCanvas(center)
