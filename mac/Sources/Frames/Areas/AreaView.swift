@@ -117,6 +117,8 @@ private struct PresetBar: View {
             Button("Delete Preset", role: .destructive) { areas.deletePreset(preset.id) }.disabled(areas.presets.count < 2)
         }
         .help("Layout preset: double-click to rename, drag to reorder")
+        // While renaming, its text field stays reachable on its own.
+        .accessibilityElement(children: renaming == preset.id ? .contain : .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { areas.select(preset.id) }
     }

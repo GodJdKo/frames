@@ -91,6 +91,15 @@ struct FloatingBar<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
+        // In a narrow area the strip scrolls sideways instead of running past the edges.
+        ViewThatFits(in: .horizontal) {
+            strip
+            ScrollView(.horizontal, showsIndicators: false) { strip }
+                .scrollClipDisabled(false)
+        }
+    }
+
+    private var strip: some View {
         HStack(spacing: 14) { content }
             .buttonStyle(.plain)
             .menuStyle(.borderlessButton)
