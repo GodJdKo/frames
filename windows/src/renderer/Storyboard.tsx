@@ -4,7 +4,7 @@ import {
   BoardSection, FrameAspect, FrameSize, Project, Storyboard, StoryboardFrame, UUID, aspectLabel, boardInsert, boardMove, boardRemove, frameWidth, scenes,
   shotIsEmpty, shotSummary, storyboardOf,
 } from '../shared/model'
-import { BoardLayout, boardLayout, frameAspectValue, gridMetrics, headerHeight, layoutFrameAt, layoutInsertion, layoutSlot, noteHeight } from '../shared/board'
+import { BoardLayout, boardLayout, frameAspectValue, gridMetrics, headerHeight, layoutFrameAt, layoutInsertion, layoutSlot, noteHeight, transfer } from '../shared/board'
 import { edit, endCoalescing } from './store'
 import { BarSep, FloatingBar, Icon, IconButton, MenuButton, divider, endTextEditing, isTyping, modalOpen, setUI, useContextMenu, useUI } from './ui'
 import { Imported, chooseAndImport, importDrop, importFiles, measure } from './media'
@@ -12,13 +12,16 @@ import { MediaView } from './MediaView'
 import { paintStrokes } from './strokes'
 import { exportSection, exportVideo } from './exporting'
 import { sendItems } from './transfer'
+import { BoardDragPayload, boardDrops } from './boardDrops'
+import { noteDrops } from './Notes'
+import { NoteLink } from '../shared/notes'
 import { AreaContext } from './Areas'
 import { isActiveArea } from './areaState'
 
 const margin = 28
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1)
 
-type Reorder = { id: UUID; start: number; target: number; dx: number; dy: number }
+type Reorder = { id: UUID; start: number; target: number; dx: number; dy: number; away?: boolean }
 type DropTarget = { insert: number } | { replace: number }
 
 /** A plain white picture for a frame that is going to be sketched. */
@@ -142,15 +145,42 @@ export function StoryboardView({ project, section, board }: { project: Project; 
     else if ('insert' in target) insert(list, target.insert)
   }
 
-  // Dragging a frame reorders it; the others make room as it moves.
+  const address = { project: project.id, section: section.id }
+  const payload = (id: UUID): BoardDragPayload => ({ from: address, ids: [id], hasMedia: true })
+  /** What a note links to when a frame is dropped on it, and the words to write. */
+  const noteLink = (id: UUID) => {
+    const i = board.frames.findIndex(f => f.id === id)
+    const words = board.frames[i]?.note.split('\n')[0].slice(0, 60)
+    return { link: { kind: 'element', section: section.id, element: id } as NoteLink, title: words || tr('Frame {0}', i + 1) }
+  }
+  // Frames dragged from a board in another area land here, copied, where the mark shows.
+  const liveLayout = useRef(layout)
+  liveLayout.current = layout
+  useEffect(() => boardDrops.register({
+    el: scroller.current!, section: section.id, accepts: p => p.hasMedia,
+    hover: (x, y) => setDrop(x === undefined ? undefined : { insert: layoutInsertion(liveLayout.current, gridPoint({ clientX: x, clientY: y! })) }),
+    drop: (p, x, y) => {
+      const index = layoutInsertion(liveLayout.current, gridPoint({ clientX: x, clientY: y }))
+      setDrop(undefined)
+      edit(l => { transfer(l, new Set(p.ids), p.from, { project: project.id, section: section.id }, false, { index }) })
+    },
+  }), [project.id, section.id])
+
+  // Dragging a frame reorders it; the others make room as it moves. Out over a note or another board, it is linked or copied there.
   const startReorder = (e: React.PointerEvent, id: UUID, index: number) => {
     if (e.button !== 0 || (e.target as HTMLElement).closest('button')) return
     const x = e.clientX, y = e.clientY
+    let last: [number, number] = [x, y]
+    let away = false
     const move = (m: PointerEvent) => {
       const dx = m.clientX - x, dy = m.clientY - y
       if (!reorderRef.current && Math.hypot(dx, dy) < 5) return
       if (!reorderRef.current) select(id)
-      reorderRef.current = { id, start: index, target: layoutSlot(layout, gridPoint(m)), dx, dy }
+      last = [m.clientX, m.clientY]
+      const toNote = noteDrops.hover(m.clientX, m.clientY, noteLink(id))
+      if (toNote) boardDrops.end()
+      away = toNote || boardDrops.hover(m.clientX, m.clientY, payload(id))
+      reorderRef.current = { id, start: index, target: away ? index : layoutSlot(layout, gridPoint(m)), dx, dy, away }
       setReorder(reorderRef.current)
     }
     const up = () => {
@@ -158,6 +188,14 @@ export function StoryboardView({ project, section, board }: { project: Project; 
       const done = reorderRef.current
       reorderRef.current = undefined
       setReorder(undefined)
+      if (done && away) {
+        const { link, title } = noteLink(id)
+        const asset = board.frames.find(f => f.id === id)?.asset
+        if (!noteDrops.drop(last[0], last[1], link, title, asset)) boardDrops.drop(payload(id), last[0], last[1])
+        boardDrops.end()
+        return
+      }
+      noteDrops.end(); boardDrops.end()
       if (done) mutate(b => boardMove(b, done.id, done.target))
       else select(id)
     }
@@ -219,7 +257,7 @@ export function StoryboardView({ project, section, board }: { project: Project; 
             return (
               <Cell key={frame.id} frame={frame} number={slot + 1} grid={grid} showsNotes={board.showsNotes}
                 picked={selected === frame.id} replacing={!!drop && 'replace' in drop && drop.replace === index} dragged={dragged}
-                transform={dragged ? `translate(${x + reorder.dx}px, ${y + reorder.dy}px) scale(1.03)` : `translate(${x}px, ${y}px)`}
+                transform={dragged ? `translate(${x + reorder.dx}px, ${y + reorder.dy}px) scale(${reorder.away ? 0.9 : 1.03})` : `translate(${x}px, ${y}px)`}
                 onPointerDown={e => startReorder(e, frame.id, index)} onContext={e => { select(frame.id); context(e, frame) }}
                 onNote={note => frameEdit(frame.id, f => { f.note = note }, `note-${frame.id}`)}
                 onShot={() => setUI({ shot: { sectionID: section.id, frameID: frame.id } })}

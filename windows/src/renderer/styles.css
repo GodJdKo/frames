@@ -551,3 +551,4 @@ button.list-row:hover { background: var(--softer); }
 .media .scrubber i { position: relative; height: 3px; border-radius: 2px; background: #fff; }
 .add-row { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 10px 10px; flex: none; }
 .add-row .add-this { margin: 0; }
+.note-editor .nimg { display: inline-block; width: min(100%, 420px); vertical-align: top; margin: 4px 0; border-radius: 6px; color: transparent; background: var(--hover, rgba(127,127,127,.12)) center / contain no-repeat; caret-color: var(--text); }

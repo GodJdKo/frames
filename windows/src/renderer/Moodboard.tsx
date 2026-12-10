@@ -7,6 +7,7 @@ import {
   Alignment, Corner, addSpecimens, addSwatches, align, arrangeLines, autoArrange, bringForward, bringToFront, corners, distribute, drawStroke, duplicateItem, eraseAt, expandGroups,
   clampScale, fitting, group, intersects, itemAsset, itemBounds, itemRotation, offsetRect, onScreen, openSpot, placement, recolor, rect, removeItems, resizeFromCorner, resizeTurned,
   rh, rw, rx, ry, scaleItems, sendBackward, sendToBack, setFontScale, snapRect, specimenHeight, toCanvas, toScreen, toStored, ungroup, unionRects, updateItem, zoomed, midX, midY,
+  transfer,
 } from '../shared/board'
 import { pinterestCandidates } from '../shared/web'
 import { announce, edit, endCoalescing, navigate, warn } from './store'
@@ -28,12 +29,13 @@ import type { NoteLink } from '../shared/notes'
 import { pickFromScreen } from './colours'
 import { exportSection } from './exporting'
 import { sendItems } from './transfer'
+import { BoardDragPayload, boardDrops } from './boardDrops'
 import { Stage, sizeText, usePending } from './pending'
 
 type Gesture =
   | { kind: 'pan'; start: Point; offset: Point }
   | { kind: 'marquee'; start: Point; base: Set<UUID> }
-  | { kind: 'move'; start: Point; ids: UUID[]; frames: Map<UUID, Rect>; moved: boolean; toggle?: UUID; delta?: Point; target?: UUID; toNote?: boolean }
+  | { kind: 'move'; start: Point; ids: UUID[]; frames: Map<UUID, Rect>; moved: boolean; toggle?: UUID; delta?: Point; target?: UUID; toNote?: boolean; toBoard?: boolean }
   | { kind: 'branch'; from: UUID; start: Point; moved: boolean }
   | { kind: 'resize'; id: UUID; corner: Corner; start: Point; frame: Rect }
   | { kind: 'rotate'; id: UUID }
@@ -293,6 +295,31 @@ export function MoodboardView({ project, section, board }: { project: Project; s
       for (const id of tops) if (link(m, id, target)) place(m, id, target)
     } else if (keepsLayout(m)) settle(m, moving)
   }
+  const dragPayload = (ids: UUID[]): BoardDragPayload => ({
+    from: { project: project.id, section: section.id }, ids, hasMedia: items.some(i => ids.includes(i.id) && 'image' in i.content),
+  })
+  /** The picture a note can show when one picture is dropped on it. */
+  const droppedPicture = (ids: UUID[]) => {
+    const chosen = items.filter(i => ids.includes(i.id))
+    return chosen.length === 1 && 'image' in chosen[0].content ? chosen[0].content.image._0 : undefined
+  }
+  // Elements dragged from a board in another area land here, copied.
+  const dropLive = useRef({ nodeAt: (_: Point): UUID | undefined => undefined, toCanvas: (p: { clientX: number; clientY: number }): Point => [0, 0] })
+  dropLive.current = { nodeAt: cp => (mind ? nodeAt(cp, new Set()) : undefined), toCanvas: canvasPoint }
+  useEffect(() => boardDrops.register({
+    el: root.current!, section: section.id,
+    hover: (x, y) => {
+      setDropping(x !== undefined)
+      setDropTarget(x !== undefined ? dropLive.current.nodeAt(dropLive.current.toCanvas({ clientX: x, clientY: y! })) : undefined)
+    },
+    drop: (p, x, y) => {
+      const point = dropLive.current.toCanvas({ clientX: x, clientY: y })
+      const parent = dropLive.current.nodeAt(point)
+      setDropping(false); setDropTarget(undefined); glide()
+      edit(l => { transfer(l, new Set(p.ids), p.from, { project: project.id, section: section.id }, false, { point, parent }) })
+    },
+  }), [project.id, section.id])
+
   /** What a note links to when these are dropped on it, and the words to write. */
   const noteLinkFor = (ids: UUID[]): { link: NoteLink; title: string } | undefined => {
     const chosen = items.filter(i => ids.includes(i.id))
@@ -478,7 +505,7 @@ export function MoodboardView({ project, section, board }: { project: Project; s
   const dropGesture = () => {
     gesture.current = undefined
     setOver(new Map()); setMarquee(undefined); setGuides({}); setLive(undefined); setLifted(false); setLayeredDrag(false)
-    setToNote(false); setDropTarget(undefined); setGhosts(new Map()); setPull(undefined); noteDrops.end()
+    setToNote(false); setDropTarget(undefined); setGhosts(new Map()); setPull(undefined); noteDrops.end(); boardDrops.end()
   }
 
   const onPointerDown = (e: React.PointerEvent) => {
@@ -586,7 +613,10 @@ export function MoodboardView({ project, section, board }: { project: Project; s
       }
       const link = noteLinkFor(g.ids)
       g.toNote = noteDrops.hover(e.clientX, e.clientY, link)
-      setToNote(g.toNote)
+      // Or over another board in another area: letting go copies it there.
+      if (g.toNote) boardDrops.end()
+      g.toBoard = !g.toNote && boardDrops.hover(e.clientX, e.clientY, dragPayload(g.ids))
+      setToNote(g.toNote || g.toBoard)
     } else if (g.kind === 'branch') {
       if (!g.moved && Math.hypot(p[0] - g.start[0], p[1] - g.start[1]) <= 3) return
       g.moved = true
@@ -635,10 +665,13 @@ export function MoodboardView({ project, section, board }: { project: Project; s
     if (g.kind === 'move') {
       const o = overRef.current
       const link = g.moved && g.toNote ? noteLinkFor(g.ids) : undefined
-      noteDrops.end()
+      const [px, py] = lastPointer.current
+      noteDrops.end(); boardDrops.end()
       setLifted(false); setLayeredDrag(false); setToNote(false); setDropTarget(undefined); setGhosts(new Map())
       // Dropped on a note: the note links to it, and it goes back where it was.
-      if (link && noteDrops.drop(lastPointer.current[0], lastPointer.current[1], link.link, link.title)) { glide() }
+      if (link && noteDrops.drop(px, py, link.link, link.title, droppedPicture(g.ids))) { glide() }
+      // Copied to another board: it goes back where it was.
+      else if (g.moved && g.toBoard && boardDrops.drop(dragPayload(g.ids), px, py)) { glide() }
       else if (g.moved && mind && g.delta) {
         const [dx, dy] = g.delta, target = g.target
         glide()

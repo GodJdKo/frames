@@ -48,6 +48,22 @@ export function findLinks(text: string): FoundLink[] {
   return out
 }
 
+/** A picture from the library shown in a note: `![caption](frames-asset:<file> "<width>x<height>")`. */
+export const imageScheme = 'frames-asset'
+export const imagePattern = /!\[([^\]\n]*)\]\(frames-asset:([A-Za-z0-9][A-Za-z0-9._-]*)(?: "(\d+)x(\d+)")?\)/g
+export interface FoundImage { start: number; end: number; markdown: string; caption: string; fileName: string; width?: number; height?: number }
+export function findImages(text: string): FoundImage[] {
+  if (!text.includes(imageScheme)) return []
+  return [...text.matchAll(imagePattern)].map(m => ({
+    start: m.index!, end: m.index! + m[0].length, markdown: m[0], caption: m[1], fileName: m[2],
+    width: m[3] ? Number(m[3]) : undefined, height: m[4] ? Number(m[4]) : undefined,
+  }))
+}
+/** How a picture is written in a note. */
+export const imageMarkdown = (asset: { fileName: string; pixelWidth: number; pixelHeight: number }, caption: string) =>
+  `![${caption.replace(/]/g, '').replace(/\n/g, ' ')}](${imageScheme}:${asset.fileName} "${asset.pixelWidth}x${asset.pixelHeight}")`
+export const noteAssetNames = (n: Note) => findImages(n.text).map(i => i.fileName)
+
 /** "#FFAA00" is a colour, not a tag. */
 const isColour = (word: string) => (word.length === 3 || word.length === 6) && /^[0-9a-f]+$/i.test(word)
 
@@ -72,7 +88,7 @@ export function plainLine(line: string): string {
     if (s.startsWith(prefix)) { s = s.slice(prefix.length); break }
   }
   if (s === '---' || s === '```') return ''
-  let out = s.replace(linkPattern, '$1')
+  let out = s.replace(imagePattern, '$1').replace(linkPattern, '$1')
   for (const mark of ['**', '__', '~~', '==', '`']) out = out.split(mark).join('')
   return out.trim()
 }

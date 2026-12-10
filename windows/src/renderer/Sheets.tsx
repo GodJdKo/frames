@@ -2,7 +2,7 @@ import { languages, tr } from '../shared/i18n'
 import { flush } from './store'
 import { useEffect, useMemo, useState } from 'react'
 import {
-  Library, Project, SectionKind, TemplateSection, UUID, deleteTemplate, kindOf, kindTitle, moveItem, renewIdentifiers, saveTemplate, search, sectionAssets, sectionFiles,
+  Library, Project, SectionKind, TemplateSection, UUID, deleteTemplate, kindOf, kindTitle, moveItem, renewIdentifiers, saveTemplate, search, sectionAssets, projectFiles,
   selectSection, setInfo, setTemplate,
 } from '../shared/model'
 import { edit, navigate, useApp } from './store'
@@ -297,7 +297,7 @@ function recover(project: Project, from: Library, label: string) {
   edit(lib => {
     lib.projects.push(copy)
     lib.selectedProjectID = copy.id
-    for (const name of copy.sections.flatMap(sectionFiles)) {
+    for (const name of projectFiles(copy)) {
       const info = from.info?.[name]
       if (info && !lib.info?.[name]) setInfo(lib, name, info)
     }
