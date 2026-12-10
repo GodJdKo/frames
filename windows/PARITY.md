@@ -45,5 +45,18 @@ Original code is kept in `parity/original-src/`, screenshots in `parity/before/`
 - [~] Language setting on the Mac: written without a Swift compiler, never built or run
 - [~] Section names, shot presets, CSV headings and the text inside exports stay in English
 
+## Mac features brought over (December 2026)
+Checked in the running app under Linux (Xvfb, hidden window) with the test harness; not yet on a Windows PC.
+- [x] Mind map sections: branches, Tab / Enter, fold buttons, + handle (click or drag to a spot), drag an idea onto another to hang it, Ctrl+A then Ctrl+G frames a named group
+- [~] Mind map: landing outlines, lift and glide animations, arrows walking the map, auto spacing toggle, fold all, PNG export of branches and frames, pictures dropped on an idea
+- [x] Notes: Notes area, sidebar row, Markdown styling while typing (headings, lists, bold, highlight, tags), Link button and Ctrl+K menu
+- [~] Notes: "/" block menu, drag a board item onto selected words or drop it with a ghost, links followed from a note, Ctrl+Alt+N, Ctrl+Shift+N
+- [x] Areas: layout preset tabs (Board, Research, Writing), +, area type menu, split, maximize, close; Research is an area now
+- [~] Ctrl+1 to Ctrl+9 switch presets (Ctrl+1 no longer fits a moodboard; the zoom-to-fit button does)
+- [x] Keep Frames above other apps: pin in the top-left bar, opacity slider beside it (the slider never pins and never drags the window)
+- [~] Video tiles: speed (1×, 2×, 0.5×), loop, mute and scrubber on hover
+- [~] YouTube: "Add this video" and "Still frame" on a YouTube page in Research; the board plays the video in YouTube's embedded player (could not be tried here: YouTube is blocked in the test machine)
+- [x] Selected and active controls filled with the accent colour, black or white text
+
 ## Not possible on Windows
 - AirDrop (Back Up makes the same file to send another way)

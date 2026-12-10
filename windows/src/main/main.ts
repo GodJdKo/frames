@@ -485,11 +485,17 @@ ipcMain.handle('window:titleColors', (_e, symbol: string) => { if (process.platf
 // The page decides the language; the menus and dialogs follow it.
 ipcMain.handle('language:set', (_e, code: string) => { setLanguage(code); buildMenu() })
 ipcMain.handle('window:reload', () => mainWindow?.webContents.reload())
+// Keeping the window above other apps, and how see-through it is: two separate settings.
+ipcMain.handle('window:float', (_e, on: boolean) => mainWindow?.setAlwaysOnTop(!!on, 'floating'))
+ipcMain.handle('window:opacity', (_e, value: number) => mainWindow?.setOpacity(Math.min(1, Math.max(0.2, Number(value) || 1))))
 ipcMain.handle('app:version', () => app.getVersion())
 ipcMain.handle('update:check', () => checkForUpdates(mainWindow, true))
 ipcMain.handle('menu:popup', () => { if (mainWindow) Menu.getApplicationMenu()?.popup({ window: mainWindow }) })
 ipcMain.handle('theme:set', (_e, theme: string) => { if (theme === 'system' || theme === 'light' || theme === 'dark') nativeTheme.themeSource = theme })
-ipcMain.handle('system:accent', () => { try { return '#' + systemPreferences.getAccentColor().slice(0, 6).toUpperCase() } catch { return '#0A84FF' } })
+ipcMain.handle('system:accent', () => {
+  // Linux and older systems may have no accent colour to give.
+  try { const hex = systemPreferences.getAccentColor().slice(0, 6).toUpperCase(); return /^[0-9A-F]{6}$/.test(hex) ? '#' + hex : '#0A84FF' } catch { return '#0A84FF' }
+})
 
 // Windows 11 rounds every window itself; Windows 10 is given the shape.
 // shortcut: a shaped corner has no smoothing and loses the Windows 10 shadow, drop this once on Windows 11.
@@ -522,6 +528,13 @@ function createWindow() {
   win.webContents.on('will-navigate', e => e.preventDefault())
   // Websites in the browse panel get no Node access, and only the preload that reports drags.
   win.webContents.on('will-attach-webview', (e, prefs, params) => {
+    // YouTube videos on a board play in YouTube's own player, with nothing of Frames inside it.
+    if (params.partition === 'persist:youtube' && /^https:\/\/www\.youtube-nocookie\.com\/embed\//.test(params.src)) {
+      delete prefs.preload
+      prefs.nodeIntegration = false; prefs.contextIsolation = true; prefs.sandbox = true; prefs.webSecurity = true
+      prefs.autoplayPolicy = 'no-user-gesture-required'
+      return
+    }
     if (params.partition !== 'persist:browse') return e.preventDefault()
     prefs.preload = join(__dirname, 'webview-preload.js')
     prefs.nodeIntegration = false; prefs.contextIsolation = true; prefs.sandbox = true; prefs.webSecurity = true
@@ -546,6 +559,7 @@ function buildMenu() {
     { label: tr('File'), submenu: [
       { label: tr('New Project'), accelerator: 'CmdOrCtrl+N', click: () => send('new-project') },
       { label: tr('New Section'), accelerator: 'CmdOrCtrl+T', click: () => send('new-section') },
+      { label: tr('New Note'), accelerator: 'CmdOrCtrl+Alt+N', click: () => send('new-note') },
       { type: 'separator' },
       { label: tr('Export Section…'), accelerator: 'CmdOrCtrl+E', click: () => send('export') },
       { label: tr('Present Storyboard'), accelerator: 'CmdOrCtrl+Enter', click: () => send('present') },
@@ -570,8 +584,14 @@ function buildMenu() {
     ] },
     { label: tr('View'), submenu: [
       { label: tr('Find in All Projects…'), accelerator: 'CmdOrCtrl+F', click: () => send('find') },
-      { label: tr('Show or Hide Browser'), accelerator: 'CmdOrCtrl+Shift+A', click: () => send('browser') },
+      { label: tr('Show or Hide Research'), accelerator: 'CmdOrCtrl+Shift+A', click: () => send('browser') },
+      { label: tr('Show or Hide Notes'), accelerator: 'CmdOrCtrl+Shift+N', click: () => send('notes') },
       { label: tr('Hide or Show Sidebar'), accelerator: 'CmdOrCtrl+Alt+S', click: () => send('sidebar') },
+      { type: 'separator' },
+      // Ctrl+1 to Ctrl+9 switch presets; the page takes those keys, since the presets change.
+      { label: tr('New Layout Preset'), click: () => send('new-preset') },
+      { type: 'separator' },
+      { label: tr('Keep Above Other Apps'), accelerator: 'CmdOrCtrl+Alt+P', click: () => send('float') },
       { type: 'separator' },
       { role: 'togglefullscreen' as const },
       { role: 'toggleDevTools' as const },

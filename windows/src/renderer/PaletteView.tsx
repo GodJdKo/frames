@@ -121,7 +121,7 @@ export function PaletteView({ project, section, palette }: { project: Project; s
         <IconButton name="photo" title={tr('Take the colours of a picture')} onClick={() => picker.current?.click()} />
         <BarSep />
         <IconButton name="categoryPlus" title={tr('Add a category')} onClick={addCategory} />
-        <IconButton name="share" title={tr('Export as image (Ctrl+E)')} onClick={() => void exportSection()} />
+        <IconButton name="share" title={tr('Export as image (Ctrl+E)')} onClick={() => void exportSection(undefined, section.id)} />
         <span className="target">→ {current?.name ?? tr('Colours')}</span>
       </FloatingBar>
       <input ref={picker} type="file" accept="image/*" multiple hidden onChange={e => { const files = [...(e.target.files ?? [])]; e.target.value = ''; if (files.length) void addFrom(files, current?.id) }} />

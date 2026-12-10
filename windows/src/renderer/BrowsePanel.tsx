@@ -1,12 +1,14 @@
 import { tr } from '../shared/i18n'
 import { useEffect, useRef, useState } from 'react'
+import { videoTitle } from '../shared/youtube'
 import { ArenaBlock, arenaBlockID, arenaCredit, arenaMedia, arenaSlug, isPinPage, websiteFrom, sameAddress } from '../shared/web'
-import { Project, boardInsert, moodboardOf, selectedSection, storyboardOf, uuid } from '../shared/model'
+import { Project, setInfo, boardInsert, moodboardOf, selectedSection, storyboardOf, uuid } from '../shared/model'
 import { openSpot, placement, rect } from '../shared/board'
 import { announce, edit, getState, setActivity, useProject, warn } from './store'
 import { Anchor, Icon, IconButton, Popover, anchorOf, setUI, useUI } from './ui'
 import { setSettings, toggleFavourite, useFavourites, useSettings } from './settings'
-import { Imported, importWeb, rememberWebDrag, resolveArena, webPickFrom } from './media'
+import { Imported, importFiles, importWeb, rememberWebDrag, resolveArena, webPickFrom, youTubePick } from './media'
+import { youTubeID } from '../shared/youtube'
 import { measureText } from './fonts'
 import type { WebviewElement } from './webview.d'
 
@@ -62,14 +64,13 @@ async function addBlock(block: ArenaBlock) {
   } else place(await importWeb([{ urls: [media.url], info: arenaCredit(block) }]), to)
 }
 
-export function BrowsePanel() {
+export function BrowsePanel({ areaMenu, areaButtons }: { areaMenu?: React.ReactNode; areaButtons?: React.ReactNode }) {
   const settings = useSettings()
   const favourites = useFavourites()
   const project = useProject()
   const [sites, setSites] = useState<Anchor>()
   const [adding, setAdding] = useState<string>()
-  const [resizing, setResizing] = useState(false)
-  const aside = useRef<HTMLElement>(null)
+  const resizing = false
 
   const all = [
     ...Object.entries(builtIn).map(([id, s]) => ({ id, ...s })),
@@ -78,18 +79,6 @@ export function BrowsePanel() {
   const isWeb = settings.browseSite === 'web'
   const site = isWeb ? { id: 'web', ...web } : all.find(s => s.id === settings.browseSite) ?? all[0]
 
-  // The board always keeps room beside the panel.
-  const taken = (settings.sidebarHidden ? 0 : 222) + 340 + 18
-  const shown = settings.browseExpanded ? `max(280px, calc(100vw - ${taken}px))` : `max(280px, min(${settings.browseWidth}px, calc(100vw - ${taken}px)))`
-
-  const startResize = (e: React.PointerEvent) => {
-    e.preventDefault()
-    const x = e.clientX, start = aside.current!.querySelector<HTMLElement>('.browse-card')!.offsetWidth
-    setResizing(true)
-    const move = (m: PointerEvent) => setSettings({ browseExpanded: false, browseWidth: Math.round(Math.min(Math.max(start - (m.clientX - x), 280), innerWidth - taken)) })
-    const up = () => { setResizing(false); removeEventListener('pointermove', move); removeEventListener('pointerup', up) }
-    addEventListener('pointermove', move); addEventListener('pointerup', up)
-  }
   const closeSites = () => { setSites(undefined); setAdding(undefined) }
   const choose = (id: string) => { setSettings({ browseSite: id }); closeSites() }
   const addSite = () => {
@@ -106,16 +95,15 @@ export function BrowsePanel() {
   )
 
   return (
-    <aside ref={aside} className="browse">
-      <div className={`browse-handle no-drag ${resizing ? 'live' : ''}`} title={tr('Drag to resize')} onPointerDown={startResize}><i /></div>
-      <div className="browse-card" style={{ width: shown, flex: 'none' }}>
-        <div className="browse-head drag">
+    <div className="browse">
+      <div className="browse-card">
+        <div className="area-head browse-head">
+          {areaMenu}
           <button className="site-btn no-drag" title={tr('Choose a website. Starred sites are favourites; star any page you visit to keep it.')} onClick={e => sites ? closeSites() : setSites(anchorOf(e))}>
             <Icon name={isWeb ? 'globe' : 'starFill'} size={11} /><span className="ellipsis">{site.name}</span><Icon name="down" size={9} />
           </button>
           <div className="push" />
-          <IconButton name={settings.browseExpanded ? 'shrink' : 'expand'} title={settings.browseExpanded ? tr('Restore width') : tr('Expand')} size={14} onClick={() => setSettings({ browseExpanded: !settings.browseExpanded })} />
-          <IconButton name="sidebarRight" title={tr('Close panel (Ctrl+Shift+A)')} size={15} onClick={() => setSettings({ showsBrowser: false })} />
+          {areaButtons}
         </div>
         {project && (site.id === 'arena'
           ? <ArenaPanel project={project} resizing={resizing} />
@@ -137,7 +125,7 @@ export function BrowsePanel() {
           : <input className="site-add" autoFocus placeholder="cosmos.so" aria-label={tr('Website address')} spellCheck={false} value={adding}
               onChange={e => setAdding(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') addSite() }} />}
       </Popover>}
-    </aside>
+    </div>
   )
 }
 
@@ -226,6 +214,37 @@ function SiteView({ site, project, resizing }: { site: { id: string; name: strin
     } catch (e) { warn(message(e)) } finally { setActivity(undefined) }
   }
 
+  const video = youTubeID(nav.url)
+  const addVideo = async () => {
+    const el = view.current, to = openTarget()
+    if (!el || !to || !video) return
+    setActivity(tr('Adding…'))
+    try {
+      const seconds = await el.executeJavaScript(`(document.querySelector('video')?.currentTime) || 0`).catch(() => 0) as number
+      const pick = youTubePick(nav.url, nav.title, seconds)
+      if (pick) place(await importWeb([pick]), to)
+    } catch (e) { warn(message(e)) } finally { setActivity(undefined) }
+  }
+  /** The picture on screen now, as a still. */
+  const addStill = async () => {
+    const el = view.current, to = openTarget()
+    if (!el || !to || !video) return
+    try {
+      const data = await el.executeJavaScript(`(() => {
+        const v = document.querySelector('video')
+        if (!v || !v.videoWidth) return null
+        const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight
+        c.getContext('2d').drawImage(v, 0, 0)
+        try { return c.toDataURL('image/png') } catch { return null }
+      })()`) as string | null
+      if (!data) return warn(tr('The video’s picture can’t be captured yet. Play it for a moment, then try again.'))
+      const blob = await (await fetch(data)).blob()
+      const list = await importFiles([new File([blob], `${video}.png`, { type: 'image/png' })])
+      edit(l => { for (const i of list) setInfo(l, i.asset.fileName, { source: nav.url, title: videoTitle(nav.title) }) })
+      place(list, to)
+    } catch (e) { warn(message(e)) }
+  }
+
   const starrable = site.id !== 'arena' && site.id !== 'pinterest' && !!nav.url
   const starred = favourites.some(f => sameAddress(f.url, nav.url))
   let host = 'Site'
@@ -249,6 +268,10 @@ function SiteView({ site, project, resizing }: { site: { id: string; name: strin
         {/* A web page would otherwise swallow the pointer while the panel is being resized. */}
         {(resizing || dragging) && <div className="shield" />}
       </div>
+      {video && <div className="add-row">
+        <button className="cta add-this ellipsis" onClick={() => void addVideo()}>{tr('Add this video to {0}', section.name)}</button>
+        <button className="btn" title={tr('Add the picture on screen as a still')} onClick={() => void addStill()}>{tr('Still frame')}</button>
+      </div>}
       {canAdd && <button className="cta add-this ellipsis" onClick={() => void add()}>{tr(site.id === 'arena' ? 'Add this block to {0}' : 'Add this pin to {0}', section.name)}</button>}
     </>
   )

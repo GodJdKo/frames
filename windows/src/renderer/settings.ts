@@ -15,11 +15,13 @@ export interface Settings {
   arenaShowsWebsite: boolean
   language: string // "system" or a code such as "fr"
   autoUpdate: boolean // look for a newer Frames when it starts
+  floats: boolean // keep the window above other apps
+  opacity: number // how see-through the window is, 0.2 to 1, pinned or not
 }
 const defaults: Settings = {
   theme: 'system', accent: '', showTabs: true, background: '', dim: 0.35,
   showsBrowser: false, browseWidth: 440, browseExpanded: false, browseSite: 'arena', sidebarHidden: false,
-  arenaShowsWebsite: true, language: 'system', autoUpdate: true,
+  arenaShowsWebsite: true, language: 'system', autoUpdate: true, floats: false, opacity: 1,
 }
 let current: Settings = { ...defaults, ...JSON.parse(localStorage.getItem('frames.settings') ?? '{}') }
 const listeners = new Set<() => void>()

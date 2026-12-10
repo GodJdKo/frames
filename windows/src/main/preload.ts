@@ -45,6 +45,8 @@ contextBridge.exposeInMainWorld('studio', {
   onOpenFile: (handler: (path: string) => void) => { ipcRenderer.on('open-file', (_e, p) => handler(p)) },
   setLanguage: (code: string) => ipcRenderer.invoke('language:set', code),
   reload: () => ipcRenderer.invoke('window:reload'),
+  setFloating: (on: boolean) => call('window:float', on),
+  setOpacity: (value: number) => call('window:opacity', value),
   appVersion: () => call('app:version'),
   checkForUpdates: () => call('update:check'),
   onUpdateAvailable: (handler: (version: string | null) => void) => { ipcRenderer.on('update-available', (_e, v) => handler(v)) },

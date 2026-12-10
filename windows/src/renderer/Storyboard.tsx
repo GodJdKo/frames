@@ -1,5 +1,5 @@
 import { tr } from '../shared/i18n'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   BoardSection, FrameAspect, FrameSize, Project, Storyboard, StoryboardFrame, UUID, aspectLabel, boardInsert, boardMove, boardRemove, frameWidth, scenes,
   shotIsEmpty, shotSummary, storyboardOf,
@@ -12,6 +12,8 @@ import { MediaView } from './MediaView'
 import { paintStrokes } from './strokes'
 import { exportSection, exportVideo } from './exporting'
 import { sendItems } from './transfer'
+import { AreaContext } from './Areas'
+import { isActiveArea } from './areas'
 
 const margin = 28
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1)
@@ -33,6 +35,7 @@ async function blankFrame(aspect: number) {
 }
 
 export function StoryboardView({ project, section, board }: { project: Project; section: BoardSection; board: Storyboard }) {
+  const areaID = useContext(AreaContext)
   const scroller = useRef<HTMLDivElement>(null)
   const gridRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(900)
@@ -96,7 +99,7 @@ export function StoryboardView({ project, section, board }: { project: Project; 
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (isTyping(e.target) || modalOpen() || e.ctrlKey || e.metaKey) return
+      if (isTyping(e.target) || modalOpen() || e.ctrlKey || e.metaKey || !isActiveArea(areaID)) return
       const index = board.frames.findIndex(f => f.id === selected)
       if ((e.key === 'Delete' || e.key === 'Backspace') && selected) remove(selected)
       else if (e.key === 'Escape') setSelected(undefined)
@@ -107,7 +110,7 @@ export function StoryboardView({ project, section, board }: { project: Project; 
     }
     const paste = async (e: ClipboardEvent) => {
       const files = [...(e.clipboardData?.files ?? [])]
-      if (isTyping(e.target) || modalOpen() || !files.length) return
+      if (isTyping(e.target) || modalOpen() || !files.length || !isActiveArea(areaID)) return
       e.preventDefault()
       const index = board.frames.findIndex(f => f.id === selected)
       insert(await importFiles(files), index >= 0 ? index + 1 : undefined)
@@ -253,9 +256,9 @@ export function StoryboardView({ project, section, board }: { project: Project; 
           ? [{ label: board.soundtrack.title, disabled: true }, { label: tr('Remove Soundtrack'), onClick: () => mutate(b => { delete b.soundtrack }) }, { label: tr('Replace Soundtrack…'), onClick: () => void chooseSoundtrack() }]
           : [{ label: tr('Add Soundtrack…'), onClick: () => void chooseSoundtrack() }]}><Icon name={board.soundtrack ? 'musicList' : 'music'} /></MenuButton>
         <MenuButton className="icon-btn" title={tr('Export')} items={[
-          { label: tr('Storyboard PDF…'), onClick: () => void exportSection() },
+          { label: tr('Storyboard PDF…'), onClick: () => void exportSection(undefined, section.id) },
           { label: tr('Animatic Video (MP4)…'), onClick: () => void exportVideo() },
-          { label: tr('Shot List (CSV)…'), onClick: () => void exportSection('csv') },
+          { label: tr('Shot List (CSV)…'), onClick: () => void exportSection('csv', section.id) },
           { label: tr('Pitch Deck…'), onClick: () => setUI({ deck: true }) },
         ]}><Icon name="share" /></MenuButton>
         <BarSep />
