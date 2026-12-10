@@ -10,7 +10,9 @@ import JSZip from 'jszip'
 import { runTestSteps } from './testHarness'
 import { roundedShape } from '../shared/shape'
 import { Op, deviceState, fromTree } from '../shared/sync/tree'
-import { SyncDoc, SyncFiles, absorb, applyOps, newDoc, readTree } from './syncDoc'
+import { SyncDoc, SyncFiles, absorb, applyOps, joinLibrary, newDoc, readTree } from './syncDoc'
+import { SyncService } from './sync/service'
+import { hostname } from 'node:os'
 
 // The test steps run scripts from a file, so installed copies never read them.
 if (app.isPackaged) delete process.env.FRAMES_TEST_OUT
@@ -111,6 +113,7 @@ ipcMain.handle('library:load', () => {
     files.saveDoc(syncDoc)
     const device = library ? deviceState(library, files.loadDevice()) : files.loadDevice()
     const tree = readTree(syncDoc)
+    startSync()
     return library ? { library: fromTree(tree, device), tree } : { library: null, tree }
   } catch (e) {
     syncDoc = undefined
@@ -125,9 +128,48 @@ ipcMain.handle('library:save', (_e, library: unknown, ops?: Op[]) => {
   if (ops?.length) {
     syncDoc = applyOps(syncDoc, ops)
     files.saveDoc(syncDoc)
+    sync?.localChange()
   }
   writeLibraryFile(fromTree(readTree(syncDoc), device))
 })
+
+// MARK: Sync with other devices
+
+let sync: SyncService | undefined
+
+/** The document changed because of another device: keep it, write library.json and show it. */
+function remoteChange(doc: SyncDoc) {
+  syncDoc = doc
+  const files = syncFiles()
+  files.saveDoc(doc)
+  const tree = readTree(doc)
+  writeLibraryFile(fromTree(tree, files.loadDevice()))
+  mainWindow?.webContents.send('library:changed', tree)
+}
+
+function startSync() {
+  if (sync || !syncDoc) return
+  try {
+    sync = new SyncService(join(dir(), 'Sync'), hostname(), {
+      seal: data => (safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(data.toString('base64')) : undefined),
+      open: data => { try { return Buffer.from(safeStorage.decryptString(data), 'base64') } catch { return undefined } },
+    }, {
+      doc: () => syncDoc!,
+      update: (doc, changed) => { if (changed) remoteChange(doc); else syncDoc = doc },
+      join: theirs => remoteChange(joinLibrary(theirs, fromTree(readTree(syncDoc!), syncFiles().loadDevice()))),
+    }, {
+      status: status => mainWindow?.webContents.send('sync:status', status),
+      pairing: request => mainWindow?.webContents.send('sync:pairing', request),
+      pairingEnded: (id, paired) => mainWindow?.webContents.send('sync:pairingEnded', id, paired),
+    })
+    sync.start().catch(() => { sync?.stop(); sync = undefined })
+  } catch { sync = undefined }
+}
+ipcMain.handle('sync:status', () => sync?.status() ?? null)
+ipcMain.handle('sync:pair', (_e, id: string) => sync?.pair(id))
+ipcMain.handle('sync:confirm', (_e, id: string, yes: boolean) => sync?.confirm(id, yes))
+ipcMain.handle('sync:forget', (_e, id: string) => sync?.forget(id))
+app.on('will-quit', () => sync?.stop())
 ipcMain.handle('library:snapshots', () => {
   if (!existsSync(snapshotsDir())) return []
   return readdirSync(snapshotsDir()).filter(f => f.endsWith('.json')).sort().reverse().flatMap(f => {

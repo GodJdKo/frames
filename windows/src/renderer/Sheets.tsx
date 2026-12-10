@@ -13,6 +13,7 @@ import { addFonts } from './Moodboard'
 import { exportDeck } from './exporting'
 import { sectionKinds } from './Sidebar'
 import { CropSheet, InfoSheet, PaletteSheet, PresentView, ShotSheet, SketchSheet } from './MediaSheets'
+import { PairingSheet, SyncSettings } from './sync'
 
 export function Sheets() {
   const ui = useUI(u => u)
@@ -31,6 +32,7 @@ export function Sheets() {
       {ui.crop && <CropSheet {...ui.crop} />}
       {ui.sketch && <SketchSheet {...ui.sketch} />}
       {ui.present && <PresentView {...ui.present} />}
+      <PairingSheet />
     </>
   )
 }
@@ -134,6 +136,7 @@ function SettingsSheet() {
         <div className="setting"><span className={`caption ${problem ? 'problem' : ''}`}>{problem ?? tr('Shown behind the sidebar and around the workspace, never inside it.')}</span></div>
       </div>
 
+      <SyncSettings />
       <ArenaSettings />
     </Sheet>
   )

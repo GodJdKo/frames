@@ -4,7 +4,7 @@
 import * as A from '@automerge/automerge'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { DeviceState, Json, Op, Tree, diff, emptyDevice, isTextPath, toTree } from '../shared/sync/tree'
+import { DeviceState, Json, Op, Tree, diff, emptyDevice, fromTree, isTextPath, toTree } from '../shared/sync/tree'
 
 export type SyncDoc = A.Doc<Tree>
 
@@ -88,3 +88,26 @@ export class SyncFiles {
 
 export const newDoc = (): SyncDoc => A.init<Tree>()
 export const mergeDocs = (a: SyncDoc, b: SyncDoc): SyncDoc => A.merge(A.clone(a), b)
+
+/**
+ * This device joins another device's library: `theirs` is that library's document. What this device had
+ * is added to it, never taken away from it: projects, templates and file details that the other library
+ * lacks are added, and where both have the same project this device's version is written over theirs.
+ */
+export function joinLibrary(theirs: SyncDoc, mine: any): SyncDoc {
+  const combined = fromTree(readTree(theirs)) as any
+  const byID = <T extends { id: string }>(list: T[] | undefined, extra: T[] | undefined) => {
+    const out = [...(list ?? [])]
+    for (const item of extra ?? []) {
+      const i = out.findIndex(x => x.id === item.id)
+      if (i >= 0) out[i] = item; else out.push(item)
+    }
+    return out
+  }
+  combined.projects = byID(combined.projects, mine?.projects)
+  const templates = byID(combined.templates, mine?.templates)
+  if (templates.length) combined.templates = templates
+  const info = { ...(combined.info ?? {}), ...(mine?.info ?? {}) }
+  if (Object.keys(info).length) combined.info = info
+  return absorb(theirs, combined)
+}

@@ -1,0 +1,111 @@
+import * as A from '@automerge/automerge'
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { Sealer, deviceID, identityFrom, newIdentity, sessionKeys } from '../src/main/sync/channel'
+import { PairingRequest, Peer, SyncEngine } from '../src/main/sync/engine'
+import { SyncDoc, absorb, applyOps, joinLibrary, newDoc, readTree } from '../src/main/syncDoc'
+import { deviceState, diff, fromTree, toTree } from '../src/shared/sync/tree'
+import { generateKeyPairSync } from 'node:crypto'
+
+const library = () => JSON.parse(readFileSync('tests/fixtures/mac-library.json', 'utf8'))
+const until = async (test: () => boolean, ms = 3000) => {
+  const end = Date.now() + ms
+  while (!test()) { if (Date.now() > end) throw new Error('timed out'); await new Promise(r => setTimeout(r, 10)) }
+}
+
+/** One device: its document, its engine, and what it was asked. */
+function device(name: string, lib: any) {
+  const { identity } = newIdentity(name)
+  const d = {
+    doc: absorb(newDoc(), lib) as SyncDoc,
+    lib,
+    requests: [] as PairingRequest[],
+    peers: [] as Peer[],
+    engine: undefined as unknown as SyncEngine,
+    edit(change: (lib: any) => void) {
+      const base = readTree(d.doc)
+      const next = fromTree(base, deviceState(d.lib))
+      change(next)
+      d.doc = applyOps(d.doc, diff(base, toTree(next, base)))
+      d.engine.localChange()
+    },
+    names: () => fromTree(readTree(d.doc)).projects.map((p: any) => p.name),
+  }
+  d.engine = new SyncEngine(identity, {
+    doc: () => d.doc,
+    update: doc => { d.doc = doc },
+    join: theirs => { d.doc = joinLibrary(theirs, fromTree(readTree(d.doc))) },
+  }, [], {
+    pairing: r => d.requests.push(r),
+    pairingEnded: () => {},
+    connections: () => {},
+    peers: p => { d.peers = p },
+  })
+  return { d, identity }
+}
+
+describe('sync protocol', () => {
+  it('keeps a device key across launches', () => {
+    const { identity, secret } = newIdentity('Mac')
+    expect(identityFrom(secret, 'Mac').publicKey.equals(identity.publicKey)).toBe(true)
+    expect(identity.id).toBe(deviceID(identity.publicKey))
+  })
+  it('agrees on keys and on the pairing code from both ends', () => {
+    const a = generateKeyPairSync('x25519'), b = generateKeyPairSync('x25519')
+    const raw = (k: any) => (k.export({ format: 'der', type: 'spki' }) as Buffer).subarray(12)
+    const ka = sessionKeys(a.privateKey, raw(a.publicKey), raw(b.publicKey))
+    const kb = sessionKeys(b.privateKey, raw(b.publicKey), raw(a.publicKey))
+    expect(ka.code).toBe(kb.code)
+    expect(ka.code).toMatch(/^\d{6}$/)
+    const sealed = new Sealer(ka.send).seal(Buffer.from('hello'))
+    expect(new Sealer(kb.receive).open(sealed).toString()).toBe('hello')
+    expect(() => new Sealer(kb.send).open(sealed)).toThrow()
+  })
+})
+
+describe('two devices on one network', () => {
+  it('pair, join one library, then follow each other', async () => {
+    const lib = library()
+    const mac = device('Mac', lib).d
+    const other = structuredClone(lib)
+    other.projects = [{ ...other.projects[0], id: 'C0FFEE00-0000-4000-8000-000000000001', name: 'Only on the PC' }]
+    const pc = device('PC', other).d
+    const port = await mac.engine.listen()
+    await pc.engine.listen()
+    try {
+      // The PC asks to pair with the Mac; both people see the same code and confirm.
+      pc.engine.connect('127.0.0.1', port, 'unknown', true)
+      await until(() => mac.requests.length === 1 && pc.requests.length === 1)
+      expect(mac.requests[0].code).toBe(pc.requests[0].code)
+      mac.engine.confirm(mac.requests[0].id, true)
+      pc.engine.confirm(pc.requests[0].id, true)
+      await until(() => mac.peers.length === 1 && pc.peers.length === 1)
+
+      // The PC joined the Mac's library and brought its own project; the Mac gets it too.
+      await until(() => mac.names().includes('Only on the PC'))
+      expect(pc.names()).toEqual(mac.names())
+      expect(mac.names().length).toBe(lib.projects.length + 1)
+
+      // From now on, edits go both ways.
+      mac.edit(l => { l.projects[0].name = 'Renamed on the Mac' })
+      pc.edit(l => { l.projects[1].color = '#123456' })
+      await until(() => pc.names()[0] === 'Renamed on the Mac' && fromTree(readTree(mac.doc)).projects[1].color === '#123456')
+      expect(A.getHeads(mac.doc).sort()).toEqual(A.getHeads(pc.doc).sort())
+    } finally {
+      mac.engine.stop(); pc.engine.stop()
+    }
+  })
+  it('refuses a device that was not paired', async () => {
+    const mac = device('Mac', library()).d
+    const stranger = device('Stranger', library()).d
+    const port = await mac.engine.listen()
+    try {
+      stranger.engine.connect('127.0.0.1', port, 'x', true)
+      await until(() => mac.requests.length === 1)
+      mac.engine.confirm(mac.requests[0].id, false)
+      await until(() => mac.engine.connected.length === 0 && stranger.requests.length === 1)
+      expect(mac.peers).toEqual([])
+    } finally { mac.engine.stop(); stranger.engine.stop() }
+  })
+})
+

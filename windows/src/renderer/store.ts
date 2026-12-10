@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 import {
   Library, Project, BoardSection, addProject, edit as editCopy, emptyLibrary, selectedProject, selectedSection,
 } from '../shared/model'
-import { Tree, deviceState, diff, fromTree, rebase, toTree } from '../shared/sync/tree'
+import { Tree, apply, deviceState, diff, fromTree, rebase, toTree } from '../shared/sync/tree'
 
 /** One undoable change: the library just before and just after it. */
 interface Step { before: Library; after: Library }
@@ -106,6 +106,19 @@ export function redo() {
   const lib = replay(step.before, step.after)
   set({ lib, future: state.future.slice(0, -1), past: [...state.past, step] })
   scheduleSave()
+}
+
+/**
+ * Another device changed the library. Changes made here and not yet saved are replayed on top, so
+ * nothing typed in the last moment is lost; undo history stays and only ever touches its own changes.
+ */
+export function receiveRemote(remote: Tree) {
+  if (!state.ready) return
+  const pending = diff(savedTree, toTree(state.lib, savedTree))
+  savedTree = remote
+  const lib = fromTree(apply(remote, pending), deviceState(state.lib)) as Library
+  set({ lib })
+  if (pending.length) scheduleSave()
 }
 
 export const warn = (text?: string) => set({ warning: text })
