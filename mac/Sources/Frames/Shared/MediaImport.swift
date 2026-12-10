@@ -12,6 +12,8 @@ indirect enum MediaSource: Sendable {
     case web(URL)
     /// Several routes to one item, tried in order until one works.
     case anyOf([MediaSource])
+    /// A page with a video that only streams, such as a Pinterest pin: yt-dlp fetches it.
+    case onlineVideo(URL)
     /// A source whose origin is already known.
     case credited(MediaSource, AssetInfo)
 }
@@ -139,6 +141,9 @@ enum MediaImport {
         case .temporary(let url):
             defer { try? FileManager.default.removeItem(at: url) }
             return (try await store(url, in: assets, report: report), nil)
+        case .web(let url) where Pinterest.isPin(url):
+            // A pin's own page, such as a video pin dragged with no picture: its video, through yt-dlp.
+            return try await resolve(.onlineVideo(url), assets: assets, arena: arena, report: report)
         case .web(let url):
             let found = try await arena.mediaFile(for: url, progress: report.map { report in { report(.downloading($0, $1)) } })
             defer { try? FileManager.default.removeItem(at: found.file) }
@@ -149,6 +154,12 @@ enum MediaImport {
             let ref = try assets.importImage(data: data)
             report?(.stored(storedSize(ref, in: assets)))
             return (ref, nil)
+        case .onlineVideo(let page):
+            report?(.fetchingVideo)
+            let work = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            defer { try? FileManager.default.removeItem(at: work) }
+            let file = try await VideoDownload.download(page, into: work)
+            return (try await store(file, in: assets, report: report), AssetInfo(source: page))
         case .credited(let inner, var info):
             let result = try await resolve(inner, assets: assets, arena: arena, report: report)
             info.original = info.original ?? result.info?.original
@@ -161,7 +172,10 @@ enum MediaImport {
                     // A picture that arrived beside a web address still came from there.
                     let page = forms.lazy.compactMap { if case .web(let url) = $0 { url } else { nil } }.first
                     return (result.asset, result.info ?? page.map { AssetInfo(source: $0) })
-                } catch { last = error }
+                } catch {
+                    NSLog("[Frames import] %@ failed: %@", describe(form), "\(error)")
+                    last = error
+                }
             }
             throw last
         }
@@ -187,6 +201,7 @@ enum MediaImport {
         case .file(let url): "file \(url.lastPathComponent)"
         case .temporary: "temporary file"
         case .web(let url): "address \(url.absoluteString)"
+        case .onlineVideo(let url): "online video \(url.absoluteString)"
         case .data(let data): "image data (\(data.count) bytes)"
         case .anyOf(let forms): forms.map(describe).joined(separator: " | ")
         case .credited(let inner, _): describe(inner)

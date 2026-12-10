@@ -132,7 +132,9 @@ public enum VideoDownload {
         // The real length, since the Mac misreads it in these files (often twice as long).
         common += ["--print-to-file", "%(duration)s", work.appendingPathComponent("duration.txt").path]
         try await fetch("bv*[vcodec^=avc1][height<=1080]/bv*[vcodec^=avc1]/b[ext=mp4]", as: "picture")
-        try? await fetch("ba[ext=m4a]/ba[acodec^=mp4a]", as: "sound")
+        // Pinterest streams its sound apart, as MP4 audio yt-dlp can't name: any sound will do there.
+        let pinterest = page.host()?.lowercased().split(separator: ".").contains("pinterest") == true
+        try? await fetch(pinterest ? "ba[ext=m4a]/ba[acodec^=mp4a]/ba[ext=mp4]/ba" : "ba[ext=m4a]/ba[acodec^=mp4a]", as: "sound")
         let files = (try? FileManager.default.contentsOfDirectory(at: work, includingPropertiesForKeys: nil)) ?? []
         func file(_ name: String) -> URL? {
             files.first { $0.lastPathComponent.hasPrefix(name + ".") && !["part", "log", "ytdl"].contains($0.pathExtension) }
