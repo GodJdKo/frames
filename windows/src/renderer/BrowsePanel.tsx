@@ -5,7 +5,7 @@ import { ArenaBlock, arenaBlockID, arenaCredit, arenaMedia, arenaSlug, isPinPage
 import { AssetRef, Point, Project, setInfo, boardInsert, moodboardOf, storyboardOf, uuid } from '../shared/model'
 import { openSpot, placement, rect } from '../shared/board'
 import { announce, edit, getState, setActivity, useProject, warn } from './store'
-import { Anchor, Icon, IconButton, Popover, anchorOf, setUI, useUI } from './ui'
+import { Anchor, Icon, IconButton, Popover, anchorOf, setUI, useContextMenu, useUI } from './ui'
 import { setSettings, toggleFavourite, useFavourites, useSettings } from './settings'
 import { Imported, WebPick, importFiles, importWeb, rememberWebDrag, resolveArena, webPickFrom, youTubePick } from './media'
 import { finishPending, startPending } from './pending'
@@ -88,18 +88,46 @@ export function BrowsePanel({ areaMenu, areaButtons }: { areaMenu?: React.ReactN
   const favourites = useFavourites()
   const project = useProject()
   const [sites, setSites] = useState<Anchor>()
+  // The site menu either shows another site in the current tab, or, from the +, opens one in a new tab.
+  const [newTab, setNewTab] = useState(false)
   const [adding, setAdding] = useState<string>()
+  const menu = useContextMenu()
   const resizing = false
 
   const all = [
     ...Object.entries(builtIn).map(([id, s]) => ({ id, ...s })),
     ...favourites.map(f => ({ id: f.url, name: f.name, url: f.url })),
   ]
+  const exists = (id: string) => id === 'web' || all.some(s => s.id === id)
   const isWeb = settings.browseSite === 'web'
   const site = isWeb ? { id: 'web', ...web } : all.find(s => s.id === settings.browseSite) ?? all[0]
+  const nameOf = (id: string) => id === 'web' ? web.name : all.find(s => s.id === id)?.name ?? id
+  // Every open tab, the current one always among them, as on the Mac.
+  const tabs: string[] = []
+  for (const id of settings.browseTabs ?? []) if (exists(id) && !tabs.includes(id)) tabs.push(id)
+  if (!tabs.includes(site.id)) tabs.unshift(site.id)
 
   const closeSites = () => { setSites(undefined); setAdding(undefined) }
-  const choose = (id: string) => { setSettings({ browseSite: id }); closeSites() }
+  const choose = (id: string) => {
+    const list = [...tabs]
+    if (!list.includes(id)) {
+      if (newTab) list.splice(list.indexOf(site.id) + 1, 0, id)
+      else list[list.indexOf(site.id)] = id
+    }
+    setSettings({ browseSite: id, browseTabs: list })
+    closeSites()
+  }
+  const closeTab = (id: string) => {
+    const i = tabs.indexOf(id)
+    if (i < 0) return
+    const list = tabs.filter(t => t !== id)
+    if (!list.length) list.push('arena')
+    setSettings({ browseTabs: list, ...(id === site.id ? { browseSite: list[Math.min(i, list.length - 1)] } : {}) })
+  }
+  const openMenu = (e: React.MouseEvent, asNewTab: boolean) => {
+    if (sites && newTab === asNewTab) return closeSites()
+    setNewTab(asNewTab); setAdding(undefined); setSites(anchorOf(e))
+  }
   const addSite = () => {
     const found = websiteFrom(adding ?? '')
     if (!found) return warn(tr('Type a website address, such as cosmos.so.'))
@@ -109,7 +137,7 @@ export function BrowsePanel({ areaMenu, areaButtons }: { areaMenu?: React.ReactN
   }
   const row = (id: string, name: string, icon: string) => (
     <button key={id} className="site-row" onClick={() => choose(id)}>
-      <Icon name={icon} size={11} /><span className="ellipsis">{name}</span>{site.id === id && <span className="check"><Icon name="check" size={11} /></span>}
+      <Icon name={icon} size={11} /><span className="ellipsis">{name}</span>{!newTab && site.id === id && <span className="check"><Icon name="check" size={11} /></span>}
     </button>
   )
 
@@ -118,9 +146,19 @@ export function BrowsePanel({ areaMenu, areaButtons }: { areaMenu?: React.ReactN
       <div className="browse-card">
         <div className="area-head browse-head">
           {areaMenu}
-          <button className="site-btn no-drag" title={tr('Choose a website. Starred sites are favourites; star any page you visit to keep it.')} onClick={e => sites ? closeSites() : setSites(anchorOf(e))}>
-            <Icon name={isWeb ? 'globe' : 'starFill'} size={11} /><span className="ellipsis">{site.name}</span><Icon name="down" size={9} />
-          </button>
+          <div className="site-tabs no-drag">
+            {tabs.map(id => id === site.id
+              ? <button key={id} className="site-btn" title={tr('Choose a website. Starred sites are favourites; star any page you visit to keep it.')} onClick={e => openMenu(e, false)}
+                  onContextMenu={e => { if (tabs.length > 1) menu.open(e, [{ label: tr('Close Tab'), onClick: () => closeTab(id) }]) }}>
+                  <Icon name={isWeb ? 'globe' : 'starFill'} size={11} /><span className="ellipsis">{site.name}</span><Icon name="down" size={9} />
+                </button>
+              : <div key={id} className="site-tab" onAuxClick={e => { if (e.button === 1) closeTab(id) }}
+                  onContextMenu={e => menu.open(e, [{ label: tr('Close Tab'), onClick: () => closeTab(id) }])}>
+                  <button className="ellipsis" onClick={() => setSettings({ browseSite: id })}>{nameOf(id)}</button>
+                  <button className="x" title={tr('Close Tab')} aria-label={tr('Close Tab')} onClick={() => closeTab(id)}><Icon name="x" size={8} /></button>
+                </div>)}
+            <button className="site-new" title={tr('New tab')} aria-label={tr('New tab')} onClick={e => openMenu(e, true)}><Icon name="plus" size={12} /></button>
+          </div>
           <div className="push" />
           {areaButtons}
         </div>
@@ -134,7 +172,7 @@ export function BrowsePanel({ areaMenu, areaButtons }: { areaMenu?: React.ReactN
           <div key={f.id} className="site-fav">
             {row(f.url, f.name, 'starFill')}
             <button className="remove" title={tr('Remove {0} from favourites', f.name)} aria-label={tr('Remove {0} from favourites', f.name)}
-              onClick={() => { toggleFavourite(f.url, f.name); if (site.id === f.url) setSettings({ browseSite: 'web' }) }}><Icon name="x" size={9} /></button>
+              onClick={() => { toggleFavourite(f.url, f.name); if (tabs.includes(f.url)) closeTab(f.url) }}><Icon name="x" size={9} /></button>
           </div>
         ))}
         <div className="menu-divider" />
@@ -144,6 +182,7 @@ export function BrowsePanel({ areaMenu, areaButtons }: { areaMenu?: React.ReactN
           : <input className="site-add" autoFocus placeholder="cosmos.so" aria-label={tr('Website address')} spellCheck={false} value={adding}
               onChange={e => setAdding(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') addSite() }} />}
       </Popover>}
+      {menu.element}
     </div>
   )
 }

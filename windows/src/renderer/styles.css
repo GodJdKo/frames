@@ -115,6 +115,15 @@ input.rename { background: transparent; border: 0; border-radius: 0; padding: 0;
 .browse-card { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
 .browse-head .push { flex: 1; align-self: stretch; }
 .site-btn { height: 26px; padding: 0 11px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); border: 0; font-weight: 600; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.site-tabs { display: flex; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.site-tabs::-webkit-scrollbar { display: none; }
+.site-tabs .site-btn { flex: none; max-width: 180px; }
+.site-tab { flex: none; height: 26px; display: flex; align-items: center; gap: 2px; padding: 0 2px 0 10px; border-radius: 9px; color: var(--text2); font-size: 12px; font-weight: 500; max-width: 150px; }
+.site-tab:hover { color: var(--text); background: var(--soft); }
+.site-tab .x { width: 14px; height: 26px; display: grid; place-items: center; opacity: 0; flex: none; }
+.site-tab:hover .x { opacity: .8; }
+.site-new { flex: none; width: 24px; height: 26px; display: grid; place-items: center; color: var(--text2); border-radius: 8px; }
+.site-new:hover { background: var(--soft); color: var(--text); }
 .site-row { width: 100%; height: 26px; padding: 0 8px; display: flex; align-items: center; gap: 8px; font-size: 12px; border-radius: 6px; text-align: left; }
 .site-row:hover { background: var(--softer); }
 .site-row .check { margin-left: auto; display: flex; }

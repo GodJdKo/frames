@@ -11,6 +11,7 @@ export interface Settings {
   browseWidth: number
   browseExpanded: boolean
   browseSite: string
+  browseTabs: string[] // the sites open as tabs in the browse panel, in order
   sidebarHidden: boolean
   arenaShowsWebsite: boolean
   language: string // "system" or a code such as "fr"
@@ -20,7 +21,7 @@ export interface Settings {
 }
 const defaults: Settings = {
   theme: 'system', accent: '', showTabs: true, background: '', dim: 0.35,
-  showsBrowser: false, browseWidth: 440, browseExpanded: false, browseSite: 'arena', sidebarHidden: false,
+  showsBrowser: false, browseWidth: 440, browseExpanded: false, browseSite: 'arena', browseTabs: [], sidebarHidden: false,
   arenaShowsWebsite: true, language: 'system', autoUpdate: true, floats: false, opacity: 1,
 }
 let current: Settings = { ...defaults, ...JSON.parse(localStorage.getItem('frames.settings') ?? '{}') }
