@@ -1,274 +1,209 @@
-/* Frames — a small website in the spirit of the old web.
+/* Frames — a loud, dark little website in the spirit of the old web.
    Plain CSS, no frameworks, no web fonts, no scripts. */
 
 :root {
   --lime: #c4ff00;
-  --ink: #111;
-  --paper: #fffdf5;
-  --line: #000;
-  --link: #0000ee;
-  --visited: #551a8b;
-  --soft: #f2eedc;
+  --blood: #c00000;
+  --hot: #ff7a00;
+  --text: #ececec;
+  --dim: #a8a8a8;
+  --panel: rgba(0, 0, 0, 0.8);
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
 
-html { background: #faf7ec url("img/bg-tile.png") repeat; }
+html { background: #111 url("img/tex-grunge.png"); }
 
 body {
   margin: 0;
-  padding: 18px 10px 40px;
-  color: var(--ink);
+  color: var(--text);
   font: 16px/1.55 Verdana, Geneva, Tahoma, sans-serif;
 }
 
-a { color: var(--link); }
-a:visited { color: var(--visited); }
-a:hover { background: var(--lime); color: #000; }
+a { color: var(--lime); font-weight: bold; }
+a:visited { color: #ff66cc; }
+a:hover { color: #000; background: var(--lime); }
 
 img { max-width: 100%; height: auto; }
 
-/* The page sits in one framed "window", like a 1999 homepage. */
-.page {
-  max-width: 780px;
-  margin: 0 auto;
-  background: var(--paper);
-  border: 3px solid var(--line);
-  box-shadow: 8px 8px 0 var(--line);
-}
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 10px; top: 30px; background: var(--lime); color: #000; padding: 6px; z-index: 5; }
 
-.titlebar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 8px;
-  background: #000;
-  color: var(--lime);
-  font: bold 13px/1.4 "Courier New", Courier, monospace;
-}
-.titlebar a, .titlebar a:visited { color: #fff; }
-.titlebar a:hover { color: #000; }
-.titlebar .lang strong { color: var(--lime); }
+/* String of lights along the top and bottom */
+.lights { height: 22px; background: #000 url("img/lights.gif") repeat-x; }
 
-header.hero {
+/* ---------- header ---------- */
+.hero {
+  position: relative;
   text-align: center;
-  padding: 22px 16px 10px;
-  border-bottom: 3px double var(--line);
+  padding: 18px 12px 20px;
+  background: #000 url("img/tex-stars.gif");
 }
-header.hero h1 {
-  margin: 4px 0 0;
-  font: bold 46px/1.1 Georgia, "Times New Roman", serif;
-  letter-spacing: 2px;
+.hero .row { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.hero .logo { display: block; width: 560px; }
+.hero .skull { flex: none; }
+.hero .tagline {
+  margin: 4px auto 8px;
+  max-width: 640px;
+  color: #ff3030;
+  font: bold 17px/1.5 "Courier New", Courier, monospace;
+  text-shadow: 0 0 6px #800;
 }
-header.hero h1 .tag {
-  display: inline-block;
-  background: var(--lime);
-  padding: 0 10px;
-  border: 2px solid #000;
-  transform: rotate(-2deg);
+.hero .tagline b { color: var(--lime); text-shadow: none; }
+.hero .facts { color: var(--dim); font-size: 13px; margin: 6px 0 10px; }
+.hero .mini { position: absolute; left: 14px; top: 14px; width: 64px; }
+.lang {
+  position: absolute; right: 12px; top: 10px;
+  font: bold 13px "Courier New", monospace;
+  background: #000; padding: 2px 8px; border: 1px solid #444;
 }
-header.hero p.lead {
-  margin: 12px auto 4px;
-  max-width: 560px;
-  font-size: 17px;
+.lang strong { color: var(--lime); }
+
+/* ---------- navigation on fire ---------- */
+nav.menu {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px;
+  padding: 12px 10px 34px;
+  background: #000 url("img/flames.gif") repeat-x bottom;
+}
+nav.menu a {
+  color: #fff;
+  font: bold 15px/1.6 Verdana, sans-serif;
+  text-shadow: 2px 2px 0 #000, 0 0 6px #f00;
+}
+nav.menu a:hover { color: #000; background: var(--lime); text-shadow: none; }
+
+/* ---------- bands ---------- */
+.band { position: relative; padding: 0 12px 34px; overflow: hidden; }
+.band.lava   { background: #300 url("img/tex-lava.png"); }
+.band.knit   { background: #013 url("img/tex-knit.png"); }
+.band.slime  { background: #020 url("img/tex-slime.png"); }
+.band.grunge { background: #111 url("img/tex-grunge.png"); }
+.band.purple { background: #203 url("img/tex-purple.png"); }
+.band.stars  { background: #000 url("img/tex-stars.gif"); }
+
+/* Blood dripping from the top edge of each band */
+.band::before {
+  content: "";
+  display: block;
+  height: 46px;
+  margin: 0 -12px 6px;
+  background: url("img/drip-divider.gif") repeat-x top left;
 }
 
-/* A gentle scrolling banner. It stops for people who ask for less motion. */
-.ticker {
-  overflow: hidden;
-  white-space: nowrap;
+.wrap { position: relative; max-width: 900px; margin: 0 auto; }
+
+.panel {
+  position: relative;
+  z-index: 1;
+  padding: 14px 20px;
+  background: var(--panel);
+  border: 3px ridge #555;
+}
+
+h2 {
+  margin: 0 0 12px;
+  font: 40px/1.05 Impact, "Arial Black", "Helvetica Neue", sans-serif;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--lime);
+  text-shadow: 3px 3px 0 #000, 0 0 12px #f00;
+}
+h2 img { vertical-align: middle; margin-left: 8px; }
+
+.center { text-align: center; }
+.small { font-size: 13px; }
+.muted { color: var(--dim); }
+
+/* Floating critters, purely for decoration */
+.critter { position: absolute; z-index: 2; pointer-events: none; }
+@media (max-width: 1150px) { .critter.side { display: none; } }
+
+/* ---------- download ---------- */
+.downloads { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 12px 0; }
+.dl {
+  display: block; padding: 16px 10px; text-align: center; text-decoration: none;
+  color: #000 !important;
   background: var(--lime);
-  border-bottom: 3px solid var(--line);
-  font: bold 14px/28px "Courier New", Courier, monospace;
+  border: 3px solid #000;
+  box-shadow: 0 0 0 3px var(--blood), 6px 6px 0 3px #000;
 }
-.ticker span {
-  display: inline-block;
-  padding-left: 100%;
-  animation: ticker 28s linear infinite;
-  animation-delay: -7s; /* text is already on screen when the page opens */
+.dl:hover { background: #fff; }
+.dl:active { transform: translate(3px, 3px); }
+.dl b { display: block; font: 30px/1.1 Impact, "Arial Black", sans-serif; text-transform: uppercase; }
+.dl small { display: block; font-size: 13px; font-weight: normal; }
+
+.note { margin: 14px 0 6px; padding: 10px 14px; border: 2px dashed var(--hot); background: rgba(60, 20, 0, 0.6); }
+.note p { margin: 5px 0; }
+.note i { color: #ffd27a; }
+
+/* ---------- tour ---------- */
+.tour { display: block; margin: 6px auto 14px; border: 4px solid #000; box-shadow: 0 0 0 3px var(--lime), 0 0 30px #0f0; }
+ul.skulls { list-style: none; padding-left: 0; }
+ul.skulls li { position: relative; padding-left: 28px; margin: 8px 0; }
+ul.skulls li::before { content: "☠"; position: absolute; left: 0; top: -3px; color: var(--lime); font-size: 19px; }
+ul.skulls b { color: #fff; }
+
+.pile { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px 18px; margin: 18px 6px 8px; }
+.pile figure { margin: 0; padding: 8px 8px 4px; background: #f4efe1; color: #111; box-shadow: 6px 8px 0 rgba(0,0,0,.7); }
+.pile figure:nth-child(1) { transform: rotate(-3deg); }
+.pile figure:nth-child(2) { transform: rotate(2.5deg); }
+.pile figure:nth-child(3) { transform: rotate(1.5deg); }
+.pile figure:nth-child(4) { transform: rotate(-2deg); }
+.pile figure:hover { transform: rotate(0) scale(1.04); z-index: 3; position: relative; }
+.pile figcaption { font: bold 14px "Comic Sans MS", "Chalkboard SE", "Marker Felt", cursive; padding: 4px 2px 2px; }
+
+/* ---------- what's new ---------- */
+.mac { color: #ff66cc; font-style: italic; font-weight: normal; }
+
+/* ---------- FAQ ---------- */
+details { margin: 8px 0; padding: 8px 12px; background: #000; border: 2px solid #400; }
+details[open] { border-color: var(--blood); }
+summary { cursor: pointer; font-weight: bold; color: #fff; }
+summary::marker { color: var(--blood); }
+details[open] summary { margin-bottom: 6px; color: var(--lime); }
+
+table.keys { border-collapse: collapse; width: 100%; font-size: 14px; }
+table.keys th, table.keys td { border: 1px solid #444; padding: 4px 8px; text-align: left; }
+table.keys th { background: #300; }
+kbd { padding: 0 5px; border: 1px solid #888; border-bottom-width: 3px; background: #222; color: #fff; font: 13px "Courier New", monospace; }
+code { font: 14px "Courier New", monospace; background: #222; color: var(--lime); padding: 0 4px; }
+
+/* ---------- guestbook ---------- */
+.choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 12px 0; }
+.choices a {
+  display: block; padding: 12px 8px; text-align: center; text-decoration: none;
+  color: #fff !important; background: #1a001f; border: 3px outset #a040c0;
 }
+.choices a span { display: block; font-size: 30px; line-height: 1.2; }
+.choices a small { display: block; font-weight: normal; font-size: 12px; color: var(--dim); }
+.choices a:hover { background: var(--lime); color: #000 !important; }
+.choices a:hover small { color: #000; }
+.choices a:active { border-style: inset; }
+
+.mailbox { display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 12px; border: 2px dotted var(--lime); background: #000; }
+.mailbox p { margin: 0; }
+.mailbox a { font-size: 18px; word-break: break-all; }
+
+/* ---------- footer ---------- */
+footer { background: #000; text-align: center; font-size: 13px; color: var(--dim); border-top: 3px solid var(--blood); }
+footer .inner { padding: 14px 12px 12px; }
+.badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 4px 0 10px; }
+.badges img { width: 88px; height: 31px; image-rendering: pixelated; }
+
+/* The scrolling banner, stopped for people who ask for less motion */
+.ticker { overflow: hidden; white-space: nowrap; background: var(--blood); color: #fff; border-top: 2px solid #000; border-bottom: 2px solid #000;
+  font: bold 14px/26px "Courier New", Courier, monospace; }
+.ticker span { display: inline-block; padding-left: 100%; animation: ticker 30s linear infinite; animation-delay: -8s; }
 @keyframes ticker { to { transform: translateX(-100%); } }
 @media (prefers-reduced-motion: reduce) {
   .ticker span { animation: none; padding-left: 12px; }
 }
 
-nav.menu {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  padding: 10px;
-  background: var(--soft);
-  border-bottom: 3px solid var(--line);
-}
-nav.menu a {
-  display: inline-block;
-  padding: 3px 10px;
-  background: #e8e8e8;
-  border: 2px outset #fff;
-  color: #000;
-  text-decoration: none;
-  font: bold 13px/1.5 Verdana, sans-serif;
-}
-nav.menu a:hover { background: var(--lime); }
-nav.menu a:active { border-style: inset; }
-
-main { padding: 6px 24px 10px; }
-
-section { padding: 10px 0 4px; }
-
-h2 {
-  margin: 18px 0 10px;
-  padding: 3px 10px;
-  background: #000;
-  color: var(--lime);
-  font: bold 20px/1.4 Georgia, "Times New Roman", serif;
-}
-h2 img { vertical-align: -3px; margin-right: 4px; }
-h3 { font: bold 17px/1.4 Georgia, serif; margin: 16px 0 4px; }
-
-.divider { display: block; margin: 18px auto; width: 100%; height: 6px; }
-
-.center { text-align: center; }
-.small { font-size: 13px; }
-.muted { color: #555; }
-
-/* Download */
-.downloads {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-}
-.dl {
-  display: block;
-  padding: 14px 10px;
-  text-align: center;
-  text-decoration: none;
-  color: #000 !important;
-  background: var(--lime);
-  border: 3px solid #000;
-  box-shadow: 4px 4px 0 #000;
-}
-.dl:hover { background: #fff; }
-.dl:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 #000; }
-.dl b { display: block; font: bold 22px/1.3 Georgia, serif; }
-.dl small { display: block; font-size: 13px; }
-.dl img { vertical-align: middle; }
-
-.note {
-  margin: 14px 0;
-  padding: 10px 14px;
-  background: #fff8c4;
-  border: 2px dashed #000;
-}
-.note p { margin: 4px 0; }
-
-/* Tour */
-.tour {
-  display: block;
-  margin: 8px auto;
-  border: 3px solid #000;
-  box-shadow: 5px 5px 0 #000;
-  image-rendering: auto;
-}
-ul.stars { list-style: none; padding-left: 4px; }
-ul.stars li {
-  padding-left: 24px;
-  margin: 6px 0;
-  background: url("img/sparkle.gif") no-repeat 0 4px;
-}
-
-.gallery {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 14px;
-}
-.gallery figure {
-  margin: 0;
-  padding: 6px;
-  background: #fff;
-  border: 2px solid #000;
-}
-.gallery figcaption { font-size: 13px; padding: 4px 2px 0; }
-
-/* Guestbook / feedback */
-.guestbook {
-  padding: 12px 16px;
-  background: #fff;
-  border: 3px ridge #c0c0c0;
-}
-.choices {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-  margin: 10px 0;
-}
-.choices a {
-  display: block;
-  padding: 10px;
-  text-align: center;
-  text-decoration: none;
-  color: #000 !important;
-  background: #e8e8e8;
-  border: 3px outset #fff;
-  font-weight: bold;
-}
-.choices a span { display: block; font-size: 26px; line-height: 1.2; }
-.choices a small { display: block; font-weight: normal; font-size: 12px; }
-.choices a:hover { background: var(--lime); }
-.choices a:active { border-style: inset; }
-
-.mailbox {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 12px;
-  padding: 10px;
-  background: var(--soft);
-  border: 2px dotted #000;
-}
-
-/* FAQ */
-details {
-  margin: 8px 0;
-  padding: 6px 10px;
-  background: #fff;
-  border: 2px solid #000;
-}
-summary { cursor: pointer; font-weight: bold; }
-details[open] summary { margin-bottom: 6px; }
-
-table.keys { border-collapse: collapse; width: 100%; font-size: 14px; background: #fff; }
-table.keys th, table.keys td { border: 1px solid #000; padding: 4px 8px; text-align: left; }
-table.keys th { background: var(--soft); }
-kbd {
-  padding: 0 4px;
-  border: 1px solid #000;
-  border-bottom-width: 2px;
-  background: #fff;
-  font: 13px "Courier New", monospace;
-}
-
-code { font: 14px "Courier New", monospace; background: var(--soft); padding: 0 3px; }
-
-/* Footer */
-footer {
-  padding: 14px 16px 18px;
-  text-align: center;
-  border-top: 3px double #000;
-  background: var(--soft);
-  font-size: 13px;
-}
-.badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 8px 0 10px; }
-.badges img { width: 88px; height: 31px; image-rendering: pixelated; }
-
-.skip { position: absolute; left: -999px; }
-.skip:focus { left: 10px; top: 10px; background: var(--lime); padding: 6px; z-index: 2; }
-
-@media (max-width: 620px) {
-  main { padding: 4px 12px 8px; }
-  header.hero h1 { font-size: 34px; }
-  .downloads, .gallery, .choices { grid-template-columns: 1fr; }
-  .page { box-shadow: 4px 4px 0 #000; }
+@media (max-width: 700px) {
+  .hero .skull, .hero .mini, .critter { display: none; }
+  .lang { position: static; display: inline-block; margin-bottom: 8px; }
+  h2 { font-size: 30px; }
+  .downloads, .pile, .choices { grid-template-columns: 1fr; }
+  .panel { padding: 12px; }
 }
