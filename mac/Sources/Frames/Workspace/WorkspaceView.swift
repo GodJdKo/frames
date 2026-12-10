@@ -5,7 +5,9 @@ struct WorkspaceView: View {
     let project: Project
     var sidebarHidden = false
     var showSidebar: () -> Void = {}
-    @AppStorage("showsArena") private var showsBrowser = false
+    /// The menu of the area this board fills.
+    var areaMenu: AnyView?
+    private let areas = AreaStore.shared
     @AppStorage("showsTabs") private var showsTabs = true
 
     /// Stands in for the tab bar when it is switched off in Settings.
@@ -31,7 +33,9 @@ struct WorkspaceView: View {
                 }
                 if showsTabs { SectionBar(project: project) } else { sectionTitle }
                 if showsTabs {} else { Spacer() }
-                Button { withAnimation(.snappy) { showsBrowser.toggle() } } label: {
+                if let areaMenu { areaMenu.padding(.trailing, 4) }
+                let showsBrowser = areas.hasBrowse
+                Button { withAnimation(.snappy) { areas.toggleBrowse() } } label: {
                     Text("Browse")
                         .font(.system(size: 12, weight: showsBrowser ? .medium : .regular))
                         .padding(.horizontal, 12)
@@ -47,20 +51,8 @@ struct WorkspaceView: View {
             .background(WindowDragHandle())
             Divider().opacity(0.6)
             ZStack {
-                let section = project.selectedSection
-                // The only place that maps a section type to its workspace.
-                Group {
-                    switch section.content {
-                    case .storyboard(let board):
-                        StoryboardView(projectID: project.id, sectionID: section.id, board: board)
-                    case .moodboard(let board):
-                        MoodboardView(projectID: project.id, sectionID: section.id, board: board)
-                    case .palette(let palette):
-                        PaletteView(projectID: project.id, sectionID: section.id, palette: palette)
-                    }
-                }
-                .id(section.id)
-                .transition(.opacity)
+                SectionBoardView(project: project, section: project.selectedSection)
+                    .transition(.opacity)
             }
             .animation(.easeInOut(duration: 0.15), value: project.selectedSectionID)
             // Only the board itself is solid: the bar above it lets the background picture through.

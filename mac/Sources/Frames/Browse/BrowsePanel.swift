@@ -108,6 +108,8 @@ struct BrowsePanel: View {
     let project: Project
     @Binding var expanded: Bool
     let close: () -> Void
+    /// The menu of the area the panel fills.
+    var areaMenu: AnyView?
 
     @AppStorage("browseSite") private var siteID = "arena"
     /// The sites open as tabs, in order, separated by commas.
@@ -143,6 +145,7 @@ struct BrowsePanel: View {
                     }
                 }
                 Spacer(minLength: 0)
+                if let areaMenu { areaMenu }
                 BarButton(symbol: expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
                           help: expanded ? "Restore width" : "Expand") { withAnimation(.snappy) { expanded.toggle() } }
                 BarButton(symbol: "sidebar.right", help: "Close panel (⇧⌘A)", action: close)
@@ -228,59 +231,5 @@ private struct SiteTab: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .contextMenu { Button("Close Tab", action: close) }
-    }
-}
-
-/// Puts the panel beside the workspace, with a draggable left edge.
-struct BrowseSplit<Content: View>: View {
-    let project: Project?
-    @ViewBuilder var content: Content
-
-    @AppStorage("showsArena") private var shows = false
-    @AppStorage("browseWidth") private var width = 440.0
-    @AppStorage("browseExpanded") private var expanded = false
-    @State private var dragStart: Double?
-
-    static var minimum: Double { 280 }
-    /// Room always left for the board, so there is somewhere to drop onto.
-    static var boardMinimum: Double { 340 }
-
-    var body: some View {
-        GeometryReader { geo in
-            let largest = max(Self.minimum, geo.size.width - Self.boardMinimum)
-            let shown = expanded ? largest : min(max(width, Self.minimum), largest)
-            HStack(spacing: 0) {
-                content.frame(maxWidth: .infinity, maxHeight: .infinity)
-                if shows, let project {
-                    handle(shown: shown, largest: largest)
-                    BrowsePanel(project: project, expanded: $expanded,
-                                close: { withAnimation(.snappy) { shows = false } })
-                        .frame(width: shown)
-                        .padding(.vertical, 8)
-                        .padding(.trailing, 8)
-                        // Reaches the top of the window, level with the sidebar.
-                        .ignoresSafeArea(.container, edges: .top)
-                        .transition(.move(edge: .trailing))
-                }
-            }
-        }
-        .toolbar(.hidden, for: .windowToolbar)
-    }
-
-    private func handle(shown: Double, largest: Double) -> some View {
-        Color.clear
-            .frame(width: 10)
-            .overlay(Capsule().fill(Color.primary.opacity(dragStart == nil ? 0.12 : 0.35)).frame(width: 4, height: 40))
-            .contentShape(Rectangle())
-            .onHover { inside in if inside { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() } }
-            .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                .onChanged { value in
-                    let start = dragStart ?? shown
-                    dragStart = start
-                    expanded = false
-                    width = min(max(start - value.translation.width, Self.minimum), largest)
-                }
-                .onEnded { _ in dragStart = nil })
-            .help("Drag to resize")
     }
 }
