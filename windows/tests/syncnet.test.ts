@@ -11,6 +11,10 @@ import { mkdirSync, mkdtempSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { AssetFiles, listOwnFiles } from '../src/main/sync/files'
+import { BluetoothStream } from '../src/main/sync/bluetooth'
+
+/** A JPEG as far as a device checks: it starts FF D8 FF. */
+const fakeJPEG = (path: string) => Promise.resolve(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.from(path)]))
 
 const library = () => JSON.parse(readFileSync('tests/fixtures/mac-library.json', 'utf8'))
 const until = async (test: () => boolean, ms = 3000) => {
@@ -25,6 +29,7 @@ function device(name: string, lib: any) {
   const assets = join(root, 'Assets')
   mkdirSync(assets)
   const d = {
+    root,
     assets,
     arrived: [] as string[],
     doc: absorb(newDoc(), lib) as SyncDoc,
@@ -51,7 +56,7 @@ function device(name: string, lib: any) {
     connections: () => {},
     peers: p => { d.peers = p },
     fileArrived: n => d.arrived.push(n),
-  }, new AssetFiles(assets, join(root, 'incoming'), () => readTree(d.doc), () => undefined))
+  }, new AssetFiles(assets, join(root, 'incoming'), () => readTree(d.doc), () => undefined, join(root, 'thumbnails'), fakeJPEG))
   return { d, identity }
 }
 
@@ -188,5 +193,65 @@ describe('file pieces', () => {
     expect(files.write('A.png', 300, 1000, good.subarray(300))).toBe('done')
     expect(files.wanted()).toEqual([])
     expect(files.read('A.png', 0, 10)?.total).toBe(1000)
+  })
+})
+
+/** Two ends of a Bluetooth link: bytes go across in pieces of 20, later, like over the air. */
+function bluetoothLink(): [BluetoothStream, BluetoothStream] {
+  const ends: BluetoothStream[] = []
+  const across = (to: number) => (data: Buffer) => {
+    for (let i = 0; i < data.length; i += 20) {
+      const piece = data.subarray(i, i + 20)
+      setImmediate(() => ends[to].push(piece))
+    }
+  }
+  ends.push(new BluetoothStream(across(1), () => setImmediate(() => ends[1].destroy())))
+  ends.push(new BluetoothStream(across(0), () => setImmediate(() => ends[0].destroy())))
+  return [ends[0], ends[1]]
+}
+
+describe('two devices over Bluetooth', () => {
+  it('pair and sync changes and thumbnails, then fetch the files once on the same network', async () => {
+    const lib = library()
+    const { d: mac, identity: macIdentity } = device('Mac', lib)
+    const pc = device('PC', lib).d
+    const names = [...new Set(lib.projects.flatMap((p: any) => p.sections.flatMap((s: any) =>
+      (s.content.storyboard?._0.frames ?? []).map((f: any) => f.asset.fileName))))] as string[]
+    expect(names.length).toBeGreaterThan(1)
+    names.forEach(n => writeFileSync(join(mac.assets, n), randomBytes(3000)))
+    mac.doc = applyOps(mac.doc, await listOwnFiles(readTree(mac.doc), mac.assets))
+    const [macEnd, pcEnd] = bluetoothLink()
+    try {
+      mac.engine.incoming(macEnd)
+      pc.engine.connectStream(pcEnd, macIdentity.id, true)
+      await until(() => mac.requests.length === 1 && pc.requests.length === 1)
+      expect(mac.requests[0].code).toBe(pc.requests[0].code)
+      mac.engine.confirm(mac.requests[0].id, true)
+      pc.engine.confirm(pc.requests[0].id, true)
+      await until(() => mac.peers.length === 1 && pc.peers.length === 1)
+      expect(pc.engine.overBluetooth(macIdentity.id)).toBe(true)
+
+      mac.edit(l => { l.projects[0].name = 'Renamed over Bluetooth' })
+      await until(() => pc.names()[0] === 'Renamed over Bluetooth')
+
+      // Files wait for the network; their thumbnails come over Bluetooth.
+      await until(() => names.every(n => existsSync(join(pc.root, 'thumbnails', n + '.jpg'))), 8000)
+      expect(names.filter(n => existsSync(join(pc.assets, n)))).toEqual([])
+
+      // Now on the same network: the network connection takes over, and the files come.
+      const port = await mac.engine.listen()
+      pc.engine.connect('127.0.0.1', port, macIdentity.id)
+      await until(() => names.every(n => existsSync(join(pc.assets, n))), 8000)
+      expect(pc.engine.overBluetooth(macIdentity.id)).toBe(false)
+      expect(names.filter(n => existsSync(join(pc.root, 'thumbnails', n + '.jpg')))).toEqual([])
+    } finally { mac.engine.stop(); pc.engine.stop() }
+  }, 20000)
+
+  it('closes on the empty frame a Bluetooth server sends to hang up', async () => {
+    const [a, b] = bluetoothLink()
+    const closed = new Promise<boolean>(r => a.on('close', () => r(true)))
+    void handshake(a, newIdentity('Left').identity).catch(() => {})
+    b.write(Buffer.alloc(4))
+    expect(await closed).toBe(true)
   })
 })

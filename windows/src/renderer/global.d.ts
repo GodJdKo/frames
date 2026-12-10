@@ -18,6 +18,8 @@ export interface FramesApi {
   syncPair(id: string): Promise<void>
   syncConfirm(id: string, yes: boolean): Promise<void>
   syncForget(id: string): Promise<void>
+  /** The small picture another device sent of a file that hasn't arrived yet, as a data URL. */
+  syncThumbnail(name: string): Promise<string | null>
   onAssetArrived(handler: (name: string) => void): void
   onSyncStatus(handler: (status: SyncStatus) => void): void
   onSyncPairing(handler: (request: PairingRequest) => void): void

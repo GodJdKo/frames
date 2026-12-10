@@ -1,8 +1,9 @@
-// Keeps the synced document in step with paired devices over the local network (docs/sync.md).
+// Keeps the synced document in step with paired devices, over the local network or Bluetooth (docs/sync.md).
 // It knows nothing of Electron: main.ts gives it the document and is told when another device changed it.
 
 import * as A from '@automerge/automerge'
-import { Server, Socket, createServer, connect } from 'node:net'
+import { Server, createServer, connect } from 'node:net'
+import type { Duplex } from 'node:stream'
 import { Channel, Control, Identity, Kind, filePart, handshake, readFilePart } from './channel'
 import type { SyncDoc } from '../syncDoc'
 
@@ -27,10 +28,17 @@ export interface FileStore {
   received(name: string): number
   /** Stores a piece. 'done' once the whole file is in and matches its hash; 'bad' when it doesn't (it is thrown away). */
   write(name: string, offset: number, total: number, data: Buffer): 'more' | 'done' | 'bad'
+  /** A small JPEG of a file this device has, for a device that can't fetch the file yet (over Bluetooth). */
+  thumbnail?(name: string): Promise<Buffer | undefined>
+  hasThumbnail?(name: string): boolean
+  /** Keeps a thumbnail from another device until the file arrives. False if it isn't a picture. */
+  saveThumbnail?(name: string, data: Buffer): boolean
 }
 
 /** Each request asks for this much of a file. */
 export const FILE_PART = 512 * 1024
+/** Thumbnails are about 5 KB; larger ones are refused. */
+export const THUMBNAIL_LIMIT = 64 * 1024
 
 export interface PairingRequest { id: string; name: string; code: string; outgoing: boolean }
 
@@ -43,7 +51,7 @@ export interface EngineEvents {
   connections(ids: string[]): void
   /** The list of paired devices changed: save it. */
   peers(peers: Peer[]): void
-  /** A file arrived whole. */
+  /** A file, or its thumbnail, arrived. */
   fileArrived?(name: string): void
 }
 
@@ -60,6 +68,9 @@ interface Link {
   /** The file being fetched from this device, and those it said it doesn't have. */
   fetching?: string
   lacks: Set<string>
+  /** The same for thumbnails, asked over Bluetooth while the files can't come. */
+  fetchingThumbnail?: string
+  noThumbnail: Set<string>
   timer?: ReturnType<typeof setTimeout>
 }
 
@@ -75,19 +86,49 @@ export class SyncEngine {
     this.peers = peers
   }
 
-  /** Asks connected devices for the files this one lacks, one file per device at a time. */
+  /**
+   * Asks connected devices for the files this one lacks, one file per device at a time: whole files over the
+   * local network, thumbnails over Bluetooth.
+   */
   fetchFiles() {
     if (!this.files) return
+    const all = this.files.wanted()
+    this.fetchThumbnails(all)
     const busy = new Set([...this.links.values()].map(l => l.fetching).filter(Boolean))
-    const wanted = this.files.wanted().filter(name => !busy.has(name))
+    const wanted = all.filter(name => !busy.has(name))
     for (const link of this.links.values()) {
-      if (!link.trusted || link.joining || link.fetching) continue
+      if (!link.trusted || link.joining || link.fetching || !link.channel.carriesFiles) continue
       const name = wanted.find(n => !link.lacks.has(n))
       if (!name) continue
       wanted.splice(wanted.indexOf(name), 1)
       link.fetching = name
       link.channel.control({ type: 'want', name, offset: this.files.received(name) })
     }
+  }
+
+  private fetchThumbnails(all: string[]) {
+    const files = this.files
+    if (!files?.hasThumbnail) return
+    const busy = new Set([...this.links.values()].map(l => l.fetchingThumbnail).filter(Boolean))
+    const wanted = all.filter(name => !files.hasThumbnail!(name))
+    for (const link of this.links.values()) {
+      if (!link.trusted || link.joining || link.fetchingThumbnail || link.channel.carriesFiles) continue
+      const name = wanted.find(n => !busy.has(n) && !link.noThumbnail.has(n))
+      if (!name) continue
+      busy.add(name)
+      link.fetchingThumbnail = name
+      link.channel.control({ type: 'want-thumbnail', name })
+    }
+  }
+
+  /** Whether the link to a device is over Bluetooth (so files wait). */
+  overBluetooth(id: string) { const link = this.links.get(id); return !!link && !link.channel.carriesFiles }
+  /** Whether a device is connected, and whether that link may be replaced by a network one. */
+  linkState(id: string): 'none' | 'network' | 'bluetooth' | 'busy' {
+    const link = this.links.get(id)
+    if (!link) return this.dialing.has(id) ? 'busy' : 'none'
+    if (link.channel.carriesFiles) return 'network'
+    return link.joining || !link.trusted || this.dialing.has(id) ? 'busy' : 'bluetooth'
   }
 
   get port() { const a = this.server?.address(); return typeof a === 'object' && a ? a.port : 0 }
@@ -110,14 +151,31 @@ export class SyncEngine {
     this.links.clear()
   }
 
-  /** Connects to a device seen on the network. `pairing` asks to pair with it; otherwise it must be paired already. */
+  /**
+   * Connects to a device seen on the network. `pairing` asks to pair with it; otherwise it must be paired
+   * already. A network connection may replace a Bluetooth one.
+   */
   connect(host: string, port: number, id: string, pairing = false) {
-    if (this.links.has(id) || this.dialing.has(id)) return
+    const state = this.linkState(id)
+    if (state !== 'none' && state !== 'bluetooth') return
     if (!pairing && !this.isPaired(id)) return
     const socket = connect({ host, port })
     socket.on('error', () => socket.destroy())
+    this.dial(socket, id, pairing)
+  }
+
+  /** Connects over another kind of link, such as Bluetooth, opened by the caller. */
+  connectStream(stream: Duplex, id: string, pairing = false) {
+    if (this.links.has(id) || this.dialing.has(id) || (!pairing && !this.isPaired(id))) return void stream.destroy()
+    this.dial(stream, id, pairing)
+  }
+
+  /** A connection another device opened (for TCP, the server does this). */
+  incoming(stream: Duplex) { void this.accept(stream, false) }
+
+  private dial(stream: Duplex, id: string, pairing: boolean) {
     this.dialing.add(id)
-    void this.accept(socket, pairing).finally(() => this.dialing.delete(id))
+    void this.accept(stream, pairing).finally(() => this.dialing.delete(id))
   }
 
   /** The person confirmed (or refused) the code shown for a pairing. */
@@ -143,13 +201,22 @@ export class SyncEngine {
 
   // MARK: Connections
 
-  private async accept(socket: Socket, pairing: boolean) {
+  private async accept(socket: Duplex, pairing: boolean) {
     let channel: Channel
-    try { channel = await handshake(socket, this.identity) } catch { return }
+    // A connection that never gets through the hellos is closed.
+    const timeout = setTimeout(() => socket.destroy(), 30_000)
+    try { channel = await handshake(socket, this.identity) } catch { return } finally { clearTimeout(timeout) }
     const id = channel.peer.id
     const known = this.peers.find(p => p.id === id)
-    if (this.links.has(id) || (known && known.key !== channel.peer.key.toString('base64'))) return channel.close()
-    const link: Link = { channel, state: A.initSyncState(), trusted: !!known, lacks: new Set() }
+    if (known && known.key !== channel.peer.key.toString('base64')) return channel.close()
+    const existing = this.links.get(id)
+    if (existing) {
+      // Only a network connection replacing a Bluetooth one, once both devices are on the same network.
+      if (!known || !existing.trusted || existing.joining || !channel.carriesFiles || existing.channel.carriesFiles) return channel.close()
+      this.links.delete(id)
+      existing.channel.close()
+    }
+    const link: Link = { channel, state: A.initSyncState(), trusted: !!known, lacks: new Set(), noThumbnail: new Set() }
     this.links.set(id, link)
     channel.onClose = () => {
       if (this.links.get(id) !== link) return
@@ -177,9 +244,15 @@ export class SyncEngine {
         link.confirmedThere = true
         this.maybePaired(id, link)
       } else if (message.type === 'want' && link.trusted) {
-        const part = this.files?.read(message.name, message.offset, FILE_PART)
+        const part = link.channel.carriesFiles ? this.files?.read(message.name, message.offset, FILE_PART) : undefined
         if (part) link.channel.send(Kind.File, filePart(message.name, message.offset, part.total, part.data))
         else link.channel.control({ type: 'missing', name: message.name })
+      } else if (message.type === 'want-thumbnail' && link.trusted) {
+        const name = message.name
+        void (this.files?.thumbnail?.(name) ?? Promise.resolve(undefined)).catch(() => undefined).then(data => {
+          const bytes = data ?? Buffer.alloc(0)
+          link.channel.send(Kind.Thumbnail, filePart(name, 0, bytes.length, bytes))
+        })
       } else if (message.type === 'missing' && link.fetching === message.name) {
         link.lacks.add(message.name)
         link.fetching = undefined
@@ -199,6 +272,13 @@ export class SyncEngine {
       link.fetching = undefined
       if (result === 'done') this.events.fileArrived?.(part.name)
       else link.lacks.add(part.name)
+      this.fetchFiles()
+    } else if (kind === Kind.Thumbnail) {
+      const part = readFilePart(body)
+      if (part.name !== link.fetchingThumbnail) return
+      link.fetchingThumbnail = undefined
+      if (!part.data.length || part.data.length > THUMBNAIL_LIMIT || !this.files?.saveThumbnail?.(part.name, part.data)) link.noThumbnail.add(part.name)
+      else this.events.fileArrived?.(part.name)
       this.fetchFiles()
     } else if (kind === Kind.Document) {
       if (!link.joining) return

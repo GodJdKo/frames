@@ -3,7 +3,7 @@
 // device that has it, a piece at a time, and keeps it only if it matches.
 
 import { createHash } from 'node:crypto'
-import { closeSync, createReadStream, existsSync, mkdirSync, openSync, readSync, renameSync, rmSync, statSync, writeSync } from 'node:fs'
+import { closeSync, createReadStream, existsSync, mkdirSync, openSync, readSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FileStore } from './engine'
 import type { Json, Op, Tree } from '../../shared/sync/tree'
@@ -67,10 +67,36 @@ export async function listOwnFiles(tree: Tree, assetsDir: string): Promise<Op[]>
   return ops
 }
 
-/** Files in Assets/, pieces still arriving in Sync/incoming/. */
+/** Where the thumbnail of a file still to come is kept, in Sync/thumbnails/. */
+export const thumbnailPath = (thumbnailsDir: string, name: string) => (plainName(name) ? join(thumbnailsDir, name + '.jpg') : undefined)
+
+/**
+ * Files in Assets/, pieces still arriving in Sync/incoming/, thumbnails of files still to come in
+ * Sync/thumbnails/ (sent over Bluetooth). `makeThumbnail` makes a small JPEG of a file, when it can.
+ */
 export class AssetFiles implements FileStore {
   constructor(private readonly assetsDir: string, private readonly incomingDir: string, private readonly tree: () => Tree,
-    private readonly selectedProject: () => string | undefined) {}
+    private readonly selectedProject: () => string | undefined, private readonly thumbnailsDir?: string,
+    private readonly makeThumbnail?: (path: string) => Promise<Buffer | undefined>) {}
+
+  async thumbnail(name: string) {
+    if (!this.has(name) || !this.makeThumbnail) return undefined
+    return this.makeThumbnail(join(this.assetsDir, name))
+  }
+
+  hasThumbnail(name: string) {
+    const path = this.thumbnailsDir && thumbnailPath(this.thumbnailsDir, name)
+    return !path || existsSync(path)
+  }
+
+  saveThumbnail(name: string, data: Buffer) {
+    const path = this.thumbnailsDir && thumbnailPath(this.thumbnailsDir, name)
+    // A JPEG starts FF D8 FF.
+    if (!path || data.length < 3 || data[0] !== 0xff || data[1] !== 0xd8 || data[2] !== 0xff) return false
+    mkdirSync(this.thumbnailsDir!, { recursive: true })
+    writeFileSync(path, data)
+    return true
+  }
 
   has(name: string) { return plainName(name) && existsSync(join(this.assetsDir, name)) }
 
@@ -115,6 +141,8 @@ export class AssetFiles implements FileStore {
     } finally { closeSync(fd2) }
     if (size !== total || hash.digest('hex') !== entry.sha256) { rmSync(path, { force: true }); return 'bad' }
     renameSync(path, join(this.assetsDir, name))
+    const thumbnail = this.thumbnailsDir && thumbnailPath(this.thumbnailsDir, name)
+    if (thumbnail) rmSync(thumbnail, { force: true })
     return 'done'
   }
 }

@@ -30,6 +30,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <key>LSApplicationCategoryType</key><string>public.app-category.graphics-design</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSLocalNetworkUsageDescription</key><string>Frames finds your other devices on this network to keep your library in sync.</string>
+  <key>NSBluetoothAlwaysUsageDescription</key><string>Frames finds your other devices nearby to keep your library in sync, even without Wi-Fi.</string>
   <key>NSBonjourServices</key><array><string>_frames-sync._tcp</string></array>
   <key>UTExportedTypeDeclarations</key><array><dict>
     <key>UTTypeIdentifier</key><string>local.frames.project</string>

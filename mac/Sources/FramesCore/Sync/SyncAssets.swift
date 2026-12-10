@@ -1,5 +1,6 @@
 import Foundation
 import CryptoKit
+import ImageIO
 
 /// Picture, video, sound and font files between devices (docs/sync.md, "Files"). The document lists each
 /// file the library uses with its SHA-256 and size; a device that lacks one fetches it from any paired
@@ -7,6 +8,10 @@ import CryptoKit
 public enum SyncAssets {
     /// Each request asks for this much of a file.
     public static let part = 512 * 1024
+    /// Thumbnails sent over Bluetooth are about 5 KB; larger ones are refused.
+    public static let thumbnailLimit = 64 * 1024
+    /// The long side of a thumbnail, in pixels.
+    public static let thumbnailSide = 160
 
     public struct Entry: Equatable, Sendable {
         public var sha256: String
@@ -86,23 +91,58 @@ public protocol SyncFileStore: AnyObject {
     func received(_ name: String) -> Int
     /// Stores a piece: .done once the whole file is in and matches its hash, .bad when it doesn't (it is thrown away).
     func write(_ name: String, offset: Int, total: Int, data: Data) -> SyncPieceResult
+    /// A small JPEG of a file this device has, for a device that can't fetch the file yet. Nil if it can't make one.
+    func thumbnail(_ name: String) async -> Data?
+    func hasThumbnail(_ name: String) -> Bool
+    /// Keeps a thumbnail from another device until the file arrives. False if it isn't a picture.
+    func saveThumbnail(_ name: String, _ data: Data) -> Bool
 }
 
 public enum SyncPieceResult { case more, done, bad }
 
-/// Files in Assets/, pieces still arriving in Sync/incoming/.
+/// Files in Assets/, pieces still arriving in Sync/incoming/, thumbnails of files still to come in Sync/thumbnails/.
 @MainActor
 public final class SyncAssetFiles: SyncFileStore {
     let assets: URL
     let incoming: URL
+    let thumbnails: URL
     let tree: () -> Json
     let selectedProject: () -> String?
+    let makeThumbnail: (String) async -> Data?
 
-    public init(assets: URL, incoming: URL, tree: @escaping () -> Json, selectedProject: @escaping () -> String?) {
+    public init(assets: URL, sync: URL, tree: @escaping () -> Json, selectedProject: @escaping () -> String?,
+                makeThumbnail: @escaping (String) async -> Data?) {
         self.assets = assets
-        self.incoming = incoming
+        self.incoming = sync.appendingPathComponent("incoming")
+        self.thumbnails = sync.appendingPathComponent("thumbnails")
         self.tree = tree
         self.selectedProject = selectedProject
+        self.makeThumbnail = makeThumbnail
+    }
+
+    /// Where the thumbnail of a file still to come is kept.
+    public static func thumbnailURL(_ name: String, sync: URL) -> URL? {
+        SyncAssets.plain(name) ? sync.appendingPathComponent("thumbnails").appendingPathComponent(name + ".jpg") : nil
+    }
+
+    public func thumbnail(_ name: String) async -> Data? {
+        guard has(name) else { return nil }
+        return await makeThumbnail(name)
+    }
+
+    public func hasThumbnail(_ name: String) -> Bool {
+        guard SyncAssets.plain(name) else { return true }
+        return FileManager.default.fileExists(atPath: thumbnails.appendingPathComponent(name + ".jpg").path)
+    }
+
+    public func saveThumbnail(_ name: String, _ data: Data) -> Bool {
+        guard SyncAssets.plain(name), let source = CGImageSourceCreateWithData(data as CFData, nil),
+              CGImageSourceGetCount(source) > 0 else { return false }
+        do {
+            try FileManager.default.createDirectory(at: thumbnails, withIntermediateDirectories: true)
+            try data.write(to: thumbnails.appendingPathComponent(name + ".jpg"), options: .atomic)
+            return true
+        } catch { return false }
     }
 
     private func has(_ name: String) -> Bool {
@@ -153,10 +193,32 @@ public final class SyncAssetFiles: SyncFileStore {
             }
             try manager.createDirectory(at: assets, withIntermediateDirectories: true)
             try manager.moveItem(at: url, to: assets.appendingPathComponent(name))
+            try? manager.removeItem(at: thumbnails.appendingPathComponent(name + ".jpg"))
             return .done
         } catch {
             try? manager.removeItem(at: url)
             return .bad
         }
+    }
+}
+
+extension SyncAssets {
+    /// A JPEG of about 5 KB from a picture: long side `thumbnailSide`, quality 0.6.
+    public static func thumbnailJPEG(_ image: CGImage) -> Data? {
+        let scale = min(1, CGFloat(thumbnailSide) / CGFloat(max(image.width, image.height)))
+        let width = max(1, Int(CGFloat(image.width) * scale)), height = max(1, Int(CGFloat(image.height) * scale))
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        context.interpolationQuality = .high
+        context.setFillColor(gray: 1, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        guard let small = context.makeImage() else { return nil }
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(destination, small, [kCGImageDestinationLossyCompressionQuality: 0.6] as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return data as Data
     }
 }

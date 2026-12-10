@@ -13,13 +13,22 @@ const pictureAddress = (url?: string) => (url && /^https:\/\/[^ ]+\.(jpe?g|png|g
 
 /**
  * In place of a file that hasn't arrived from another device yet: the picture from its source when that
- * is a picture online, otherwise a box with a link to where it came from.
+ * is a picture online, otherwise the small picture sent over Bluetooth, otherwise a box with a link to
+ * where it came from.
  */
 function Waiting({ asset }: { asset: AssetRef }) {
   const source = useApp(s => s.lib.info?.[asset.fileName]?.source)
   const [online, setOnline] = useState(true)
+  const [thumbnail, setThumbnail] = useState<string | null>(null)
+  const arrived = useArrival(asset.fileName)
+  useEffect(() => {
+    let live = true
+    void window.studio.syncThumbnail(asset.fileName).then(url => { if (live) setThumbnail(url) })
+    return () => { live = false }
+  }, [asset.fileName, arrived])
   const picture = pictureAddress(source)
   if (picture && online && !isVideo(asset)) return <div className="media"><img src={picture} style={{ objectFit: 'cover' }} draggable={false} alt="" onError={() => setOnline(false)} /></div>
+  if (thumbnail) return <div className="media" title={tr('Arrives with the next sync on the same Wi-Fi')}><img src={thumbnail} style={{ objectFit: 'cover' }} draggable={false} alt="" /></div>
   return (
     <div className="media waiting" title={tr('Arrives with the next sync on the same Wi-Fi')}>
       <Icon name={isVideo(asset) ? 'play' : 'photo'} size={18} />

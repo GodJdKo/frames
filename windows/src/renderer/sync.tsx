@@ -43,7 +43,7 @@ export function SyncSettings() {
       <div className="group">
         {status.paired.map(p => (
           <div className="setting" key={p.id}>
-            <span>{p.name}<span className="caption"> · {nearby.get(p.id)?.connected ? tr('Connected') : tr('Not nearby')}</span></span>
+            <span>{p.name}<span className="caption"> · {!nearby.get(p.id)?.connected ? tr('Not nearby') : nearby.get(p.id)?.bluetooth ? tr('Connected over Bluetooth') : tr('Connected')}</span></span>
             <button className="btn" onClick={() => void window.studio.syncForget(p.id)}>{tr('Remove')}</button>
           </div>
         ))}
@@ -53,8 +53,8 @@ export function SyncSettings() {
             <button className="btn" onClick={() => void window.studio.syncPair(d.id)}>{tr('Pair')}</button>
           </div>
         ))}
-        {!status.paired.length && !strangers.length && <div className="setting"><span className="caption">{tr('Open Frames on another device on the same Wi-Fi to pair it.')}</span></div>}
-        <div className="setting"><span className="caption">{tr('This device is {0}. Paired devices on the same network keep the same library, with no account and no internet.', status.device)}</span></div>
+        {!status.paired.length && !strangers.length && <div className="setting"><span className="caption">{tr('Open Frames on another device nearby to pair it.')}</span></div>}
+        <div className="setting"><span className="caption">{tr('This device is {0}. Paired devices nearby keep the same library, with no account and no internet.', status.device)}</span></div>
       </div>
     </>
   )

@@ -4066,5 +4066,41 @@
   "Abrir en tu navegador",
   "In deinem Browser öffnen",
   "Apri nel tuo browser"
+ ],
+ "Connected over Bluetooth": [
+  "Connecté en Bluetooth",
+  "Conectado por Bluetooth",
+  "Über Bluetooth verbunden",
+  "Connesso via Bluetooth"
+ ],
+ "Open Frames on another device nearby to pair it.": [
+  "Ouvre Frames sur un autre appareil à proximité pour l’appairer.",
+  "Abre Frames en otro dispositivo cercano para emparejarlo.",
+  "Öffne Frames auf einem anderen Gerät in der Nähe, um es zu koppeln.",
+  "Apri Frames su un altro dispositivo nelle vicinanze per abbinarlo."
+ ],
+ "Sections are always listed under the open project in the sidebar.": [
+  "Les sections sont toujours listées sous le projet ouvert dans la barre latérale.",
+  "Las secciones siempre aparecen bajo el proyecto abierto en la barra lateral.",
+  "Abschnitte werden in der Seitenleiste immer unter dem geöffneten Projekt angezeigt.",
+  "Le sezioni sono sempre elencate sotto il progetto aperto nella barra laterale."
+ ],
+ "Show or Hide Browser": [
+  "Afficher ou masquer le navigateur",
+  "Mostrar u ocultar el navegador",
+  "Browser ein- oder ausblenden",
+  "Mostra o nascondi il browser"
+ ],
+ "Show section tabs above the board": [
+  "Afficher les onglets de section au-dessus du tableau",
+  "Mostrar pestañas de sección sobre el tablero",
+  "Abschnitts-Tabs über dem Board zeigen",
+  "Mostra i pannelli delle sezioni sopra la tavola"
+ ],
+ "This device is {0}. Paired devices nearby keep the same library, with no account and no internet.": [
+  "Cet appareil s’appelle {0}. Les appareils appairés à proximité gardent la même bibliothèque, sans compte ni internet.",
+  "Este dispositivo es {0}. Los dispositivos emparejados cercanos mantienen la misma biblioteca, sin cuenta ni internet.",
+  "Dieses Gerät heißt {0}. Gekoppelte Geräte in der Nähe behalten dieselbe Mediathek, ohne Konto und ohne Internet.",
+  "Questo dispositivo è {0}. I dispositivi abbinati nelle vicinanze mantengono la stessa libreria, senza account né internet."
  ]
 }

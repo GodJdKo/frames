@@ -1,14 +1,17 @@
-// Finds paired devices on the local network with Bonjour and keeps them in step (docs/sync.md).
+// Finds paired devices on the local network with Bonjour, or in Bluetooth range, and keeps them in step
+// (docs/sync.md). The local network is preferred: a Bluetooth link gives way to it once both devices are on it.
 
 import { Bonjour, Service } from 'bonjour-service'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Identity, identityFrom, newIdentity } from './channel'
+import { Bluetooth } from './bluetooth'
 import { EngineEvents, FileStore, Library, Peer, PairingRequest, SyncEngine } from './engine'
 
 export const SERVICE_TYPE = 'frames-sync'
 
-export interface NearbyDevice { id: string; name: string; paired: boolean; connected: boolean }
+/** `bluetooth`: only in Bluetooth range, not on the same network (changes sync, files wait). */
+export interface NearbyDevice { id: string; name: string; paired: boolean; connected: boolean; bluetooth: boolean }
 export interface SyncStatus { device: string; nearby: NearbyDevice[]; paired: Peer[] }
 
 export interface Keychain {
@@ -30,9 +33,11 @@ export class SyncService {
   private bonjour?: Bonjour
   private readonly seen = new Map<string, { name: string; host: string; port: number }>()
   private retry?: ReturnType<typeof setInterval>
+  private readonly bluetooth?: Bluetooth
 
+  /** `bluetoothHelper`: the path of frames-ble.exe, when this build has it. */
   constructor(private readonly folder: string, deviceName: string, keychain: Keychain, library: Library, private readonly events: ServiceEvents,
-    files?: FileStore) {
+    files?: FileStore, bluetoothHelper?: string) {
     mkdirSync(folder, { recursive: true })
     this.identity = this.loadIdentity(deviceName, keychain)
     const engineEvents: EngineEvents = {
@@ -43,6 +48,12 @@ export class SyncService {
       fileArrived: name => events.fileArrived(name),
     }
     this.engine = new SyncEngine(this.identity, library, this.loadPeers(), engineEvents, files)
+    if (bluetoothHelper) {
+      this.bluetooth = new Bluetooth(bluetoothHelper, {
+        changed: () => { this.reconnect(); this.publishStatus() },
+        incoming: stream => this.engine.incoming(stream),
+      })
+    }
   }
 
   get id() { return this.identity.id }
@@ -54,8 +65,12 @@ export class SyncService {
     const browser = this.bonjour.find({ type: SERVICE_TYPE })
     browser.on('up', (s: Service) => this.found(s))
     browser.on('down', (s: Service) => { const id = s.txt?.id; if (id) { this.seen.delete(id); this.publishStatus() } })
+    this.bluetooth?.start(this.identity.id, this.identity.name)
     // Bonjour doesn't always tell when a device's connection drops and it comes back: try again now and then.
-    this.retry = setInterval(() => this.reconnect(), 5000)
+    this.retry = setInterval(() => {
+      this.bluetooth?.prune(new Set(this.engine.connected))
+      this.reconnect()
+    }, 5000)
     this.retry.unref?.()
   }
 
@@ -66,6 +81,7 @@ export class SyncService {
     this.bonjour = undefined
     clearInterval(this.retry)
     this.retry = undefined
+    this.bluetooth?.stop()
     this.engine.stop()
   }
 
@@ -81,13 +97,21 @@ export class SyncService {
   /** Connects to paired devices in sight that aren't connected. */
   private reconnect() {
     // Of two paired devices, the one with the smaller id makes the connection, so they never cross.
+    // On the same network, over the network (replacing a Bluetooth link); otherwise over Bluetooth.
     for (const [id, s] of this.seen) if (this.engine.isPaired(id) && this.identity.id < id) this.engine.connect(s.host, s.port, id)
+    for (const id of this.bluetooth?.seen.keys() ?? []) {
+      if (this.seen.has(id) || !this.engine.isPaired(id) || this.identity.id >= id || this.engine.linkState(id) !== 'none') continue
+      const stream = this.bluetooth?.connect(id)
+      if (stream) this.engine.connectStream(stream, id)
+    }
   }
 
   /** The person chose a device nearby to pair with. */
   pair(id: string) {
     const s = this.seen.get(id)
-    if (s) this.engine.connect(s.host, s.port, id, true)
+    if (s) return this.engine.connect(s.host, s.port, id, true)
+    const stream = this.bluetooth?.connect(id)
+    if (stream) this.engine.connectStream(stream, id, true)
   }
   confirm(id: string, yes: boolean) { this.engine.confirm(id, yes) }
   forget(id: string) { this.engine.forget(id) }
@@ -96,9 +120,14 @@ export class SyncService {
 
   status(): SyncStatus {
     const connected = new Set(this.engine.connected)
+    const names = new Map<string, string>()
+    for (const [id, d] of this.bluetooth?.seen ?? []) names.set(id, d.name)
+    for (const [id, s] of this.seen) names.set(id, s.name)
     return {
       device: this.identity.name,
-      nearby: [...this.seen.entries()].map(([id, s]) => ({ id, name: s.name, paired: this.engine.isPaired(id), connected: connected.has(id) })),
+      nearby: [...names].map(([id, name]) => ({
+        id, name, paired: this.engine.isPaired(id), connected: connected.has(id), bluetooth: this.engine.overBluetooth(id) || !this.seen.has(id),
+      })),
       paired: this.engine.paired,
     }
   }
