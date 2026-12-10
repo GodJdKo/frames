@@ -35,7 +35,7 @@ export function setUI(change: Partial<UIState>) { ui = { ...ui, ...change }; lis
 export function useUI<T>(select: (s: UIState) => T): T { return useSyncExternalStore(cb => { listeners.add(cb); return () => listeners.delete(cb) }, () => select(ui)) }
 
 /** True while a dialog is up, when the workspace should ignore the keyboard. */
-export const modalOpen = () => !!document.querySelector('.scrim, .present')
+export const modalOpen = () => !!document.querySelector('.scrim, .present, .tour')
 export const isTyping = (t: EventTarget | null) => t instanceof HTMLInputElement && t.type !== 'range' && t.type !== 'checkbox' || t instanceof HTMLTextAreaElement || t instanceof HTMLElement && t.isContentEditable
 export const endTextEditing = () => { (document.activeElement as HTMLElement | null)?.blur() }
 export const copyText = (text: string) => { void navigator.clipboard.writeText(text) }

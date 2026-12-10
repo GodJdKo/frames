@@ -3820,5 +3820,209 @@
   "Mostrar todo",
   "Alles zeigen",
   "Mostra tutto"
+ ],
+ "Next": [
+  "Suivant",
+  "Siguiente",
+  "Weiter",
+  "Avanti"
+ ],
+ "Start": [
+  "Commencer",
+  "Empezar",
+  "Los geht’s",
+  "Inizia"
+ ],
+ "Skip Tour": [
+  "Passer la visite",
+  "Saltar la visita",
+  "Tour überspringen",
+  "Salta il tour"
+ ],
+ "Show Tour": [
+  "Afficher la visite",
+  "Mostrar la visita",
+  "Tour anzeigen",
+  "Mostra il tour"
+ ],
+ "Tour": [
+  "Visite guidée",
+  "Visita guiada",
+  "Tour",
+  "Tour guidato"
+ ],
+ "A walk through every part of the window": [
+  "Un tour de chaque partie de la fenêtre",
+  "Un recorrido por cada parte de la ventana",
+  "Ein Rundgang durch alle Teile des Fensters",
+  "Un giro di ogni parte della finestra"
+ ],
+ "Welcome to Frames": [
+  "Bienvenue dans Frames",
+  "Te damos la bienvenida a Frames",
+  "Willkommen bei Frames",
+  "Benvenuto in Frames"
+ ],
+ "Menus": [
+  "Menus",
+  "Menús",
+  "Menüs",
+  "Menu"
+ ],
+ "Keep on top": [
+  "Toujours devant",
+  "Siempre encima",
+  "Immer im Vordergrund",
+  "Sempre in primo piano"
+ ],
+ "Layout presets": [
+  "Dispositions",
+  "Disposiciones",
+  "Layouts",
+  "Layout"
+ ],
+ "Areas": [
+  "Zones",
+  "Áreas",
+  "Bereiche",
+  "Aree"
+ ],
+ "You’re all set": [
+  "Tout est prêt",
+  "Todo listo",
+  "Alles bereit",
+  "Tutto pronto"
+ ],
+ "Frames keeps a project’s references, boards and notes in one window. This short tour shows what each part does. Use ← and → or Return to move, Esc to leave.": [
+  "Frames garde les références, planches et notes d’un projet dans une seule fenêtre. Cette courte visite montre à quoi sert chaque partie. ← et → ou Retour pour avancer, Échap pour quitter.",
+  "Frames reúne las referencias, tableros y notas de un proyecto en una sola ventana. Esta breve visita muestra para qué sirve cada parte. Usa ← y → o Retorno para avanzar, Esc para salir.",
+  "Frames hält die Referenzen, Boards und Notizen eines Projekts in einem Fenster zusammen. Dieser kurze Rundgang zeigt, wozu jeder Teil dient. Mit ← und → oder Return weiter, mit Esc beenden.",
+  "Frames tiene riferimenti, tavole e note di un progetto in un’unica finestra. Questo breve tour mostra a cosa serve ogni parte. Usa ← e → o Invio per spostarti, Esc per uscire."
+ ],
+ "Frames keeps a project’s references, boards and notes in one window. This short tour shows what each part does. Use the arrow keys or Enter to move, Esc to leave.": [
+  "Frames garde les références, planches et notes d’un projet dans une seule fenêtre. Cette courte visite montre à quoi sert chaque partie. Flèches ou Entrée pour avancer, Échap pour quitter.",
+  "Frames reúne las referencias, tableros y notas de un proyecto en una sola ventana. Esta breve visita muestra para qué sirve cada parte. Usa las flechas o Intro para avanzar, Esc para salir.",
+  "Frames hält die Referenzen, Boards und Notizen eines Projekts in einem Fenster zusammen. Dieser kurze Rundgang zeigt, wozu jeder Teil dient. Mit den Pfeiltasten oder Enter weiter, mit Esc beenden.",
+  "Frames tiene riferimenti, tavole e note di un progetto in un’unica finestra. Questo breve tour mostra a cosa serve ogni parte. Usa le frecce o Invio per spostarti, Esc per uscire."
+ ],
+ "The Frames mark opens the menus: File, Edit, View and Help. Every command and its shortcut is there.": [
+  "Le logo Frames ouvre les menus : Fichier, Édition, Présentation et Aide. Toutes les commandes et leurs raccourcis y sont.",
+  "El logotipo de Frames abre los menús: Archivo, Edición, Visualización y Ayuda. Ahí están todos los comandos y sus atajos.",
+  "Das Frames-Logo öffnet die Menüs: Ablage, Bearbeiten, Darstellung und Hilfe. Dort findest du jeden Befehl und sein Kürzel.",
+  "Il logo di Frames apre i menu: File, Modifica, Vista e Aiuto. Lì trovi ogni comando e la sua scorciatoia."
+ ],
+ "Every project is listed here: click one to open it. Right-click a project to rename it, give it a colour, save it as a template, back it up or send it with AirDrop. New Project starts blank or from a template (⌘N).": [
+  "Chaque projet est listé ici : cliquez pour l’ouvrir. Clic droit sur un projet pour le renommer, lui donner une couleur, l’enregistrer comme modèle, l’envoyer par AirDrop ou le sauvegarder. Nouveau projet part de zéro ou d’un modèle (⌘N).",
+  "Aquí aparecen todos tus proyectos: haz clic en uno para abrirlo. Con clic derecho puedes renombrarlo, darle un color, guardarlo como plantilla, enviarlo por AirDrop o hacer una copia de seguridad. Nuevo proyecto empieza en blanco o desde una plantilla (⌘N).",
+  "Hier stehen alle Projekte: Klicke eins an, um es zu öffnen. Mit Rechtsklick kannst du es umbenennen, einfärben, als Vorlage sichern, per AirDrop senden oder sichern. Neues Projekt startet leer oder aus einer Vorlage (⌘N).",
+  "Qui trovi tutti i progetti: fai clic su uno per aprirlo. Con il clic destro puoi rinominarlo, dargli un colore, salvarlo come modello, inviarlo con AirDrop o farne un backup. Nuovo progetto parte vuoto o da un modello (⌘N)."
+ ],
+ "Every project is listed here: click one to open it. Right-click a project to rename it, give it a colour, save it as a template or back it up. New Project starts blank or from a template (Ctrl+N).": [
+  "Chaque projet est listé ici : cliquez pour l’ouvrir. Clic droit sur un projet pour le renommer, lui donner une couleur, l’enregistrer comme modèle ou le sauvegarder. Nouveau projet part de zéro ou d’un modèle (Ctrl+N).",
+  "Aquí aparecen todos tus proyectos: haz clic en uno para abrirlo. Con clic derecho puedes renombrarlo, darle un color, guardarlo como plantilla o hacer una copia de seguridad. Nuevo proyecto empieza en blanco o desde una plantilla (Ctrl+N).",
+  "Hier stehen alle Projekte: Klicke eins an, um es zu öffnen. Mit Rechtsklick kannst du es umbenennen, einfärben, als Vorlage sichern oder sichern. Neues Projekt startet leer oder aus einer Vorlage (Ctrl+N).",
+  "Qui trovi tutti i progetti: fai clic su uno per aprirlo. Con il clic destro puoi rinominarlo, dargli un colore, salvarlo come modello o farne un backup. Nuovo progetto parte vuoto o da un modello (Ctrl+N)."
+ ],
+ "A project is made of sections: Moodboard, Storyboard, Colour Palette, Typography and Mind Map. Add one here (⌘T). Drag sections to reorder them, double-click one to rename it.": [
+  "Un projet est fait de sections : Moodboard, Storyboard, Palette de couleurs, Typographie et Carte mentale. Ajoutez-en une ici (⌘T). Faites glisser les sections pour les réordonner, double-clic pour renommer.",
+  "Un proyecto se compone de secciones: Moodboard, Storyboard, Paleta de colores, Tipografía y Mapa mental. Añade una aquí (⌘T). Arrastra las secciones para reordenarlas, doble clic para renombrar.",
+  "Ein Projekt besteht aus Abschnitten: Moodboard, Storyboard, Farbpalette, Typografie und Mindmap. Füge hier einen hinzu (⌘T). Ziehe Abschnitte zum Umordnen, Doppelklick zum Umbenennen.",
+  "Un progetto è fatto di sezioni: Moodboard, Storyboard, Palette colori, Tipografia e Mappa mentale. Aggiungine una qui (⌘T). Trascina le sezioni per riordinarle, doppio clic per rinominarle."
+ ],
+ "A project is made of sections: Moodboard, Storyboard, Colour Palette, Typography and Mind Map. Add one here (Ctrl+T). Drag sections to reorder them, double-click one to rename it.": [
+  "Un projet est fait de sections : Moodboard, Storyboard, Palette de couleurs, Typographie et Carte mentale. Ajoutez-en une ici (Ctrl+T). Faites glisser les sections pour les réordonner, double-clic pour renommer.",
+  "Un proyecto se compone de secciones: Moodboard, Storyboard, Paleta de colores, Tipografía y Mapa mental. Añade una aquí (Ctrl+T). Arrastra las secciones para reordenarlas, doble clic para renombrar.",
+  "Ein Projekt besteht aus Abschnitten: Moodboard, Storyboard, Farbpalette, Typografie und Mindmap. Füge hier einen hinzu (Ctrl+T). Ziehe Abschnitte zum Umordnen, Doppelklick zum Umbenennen.",
+  "Un progetto è fatto di sezioni: Moodboard, Storyboard, Palette colori, Tipografia e Mappa mentale. Aggiungine una qui (Ctrl+T). Trascina le sezioni per riordinarle, doppio clic per rinominarle."
+ ],
+ "Each project has its own notes. Click to open them next to your boards (⇧⌘N). ⌥⌘N writes a new note.": [
+  "Chaque projet a ses propres notes. Cliquez pour les ouvrir à côté de vos planches (⇧⌘N). ⌥⌘N écrit une nouvelle note.",
+  "Cada proyecto tiene sus propias notas. Haz clic para abrirlas junto a tus tableros (⇧⌘N). ⌥⌘N crea una nota nueva.",
+  "Jedes Projekt hat eigene Notizen. Klicke, um sie neben deinen Boards zu öffnen (⇧⌘N). ⌥⌘N schreibt eine neue Notiz.",
+  "Ogni progetto ha le sue note. Fai clic per aprirle accanto alle tavole (⇧⌘N). ⌥⌘N scrive una nuova nota."
+ ],
+ "Each project has its own notes. Click to open them next to your boards (Ctrl+Shift+N). Ctrl+Alt+N writes a new note.": [
+  "Chaque projet a ses propres notes. Cliquez pour les ouvrir à côté de vos planches (Ctrl+Maj+N). Ctrl+Alt+N écrit une nouvelle note.",
+  "Cada proyecto tiene sus propias notas. Haz clic para abrirlas junto a tus tableros (Ctrl+Shift+N). Ctrl+Alt+N crea una nota nueva.",
+  "Jedes Projekt hat eigene Notizen. Klicke, um sie neben deinen Boards zu öffnen (Ctrl+Shift+N). Ctrl+Alt+N schreibt eine neue Notiz.",
+  "Ogni progetto ha le sue note. Fai clic per aprirle accanto alle tavole (Ctrl+Shift+N). Ctrl+Alt+N scrive una nuova nota."
+ ],
+ "Find tags, descriptions, text and sources in all your projects at once (⌘F).": [
+  "Cherchez dans les tags, descriptions, textes et sources de tous vos projets à la fois (⌘F).",
+  "Busca etiquetas, descripciones, textos y fuentes en todos tus proyectos a la vez (⌘F).",
+  "Suche Tags, Beschreibungen, Texte und Quellen in allen Projekten zugleich (⌘F).",
+  "Cerca tag, descrizioni, testi e fonti in tutti i progetti insieme (⌘F)."
+ ],
+ "Find tags, descriptions, text and sources in all your projects at once (Ctrl+F).": [
+  "Cherchez dans les tags, descriptions, textes et sources de tous vos projets à la fois (Ctrl+F).",
+  "Busca etiquetas, descripciones, textos y fuentes en todos tus proyectos a la vez (Ctrl+F).",
+  "Suche Tags, Beschreibungen, Texte und Quellen in allen Projekten zugleich (Ctrl+F).",
+  "Cerca tag, descrizioni, testi e fonti in tutti i progetti insieme (Ctrl+F)."
+ ],
+ "The pin keeps Frames above other apps (⌥⌘P). The slider makes the window see-through, to compare or trace while you work in another app.": [
+  "L’épingle garde Frames devant les autres apps (⌥⌘P). Le curseur rend la fenêtre transparente, pour comparer ou décalquer pendant que vous travaillez dans une autre app.",
+  "La chincheta mantiene Frames encima de otras apps (⌥⌘P). El regulador hace la ventana transparente, para comparar o calcar mientras trabajas en otra app.",
+  "Die Nadel hält Frames über anderen Apps (⌥⌘P). Der Regler macht das Fenster durchsichtig, um zu vergleichen oder abzupausen, während du in einer anderen App arbeitest.",
+  "La puntina tiene Frames sopra le altre app (⌥⌘P). Il cursore rende la finestra trasparente, per confrontare o ricalcare mentre lavori in un’altra app."
+ ],
+ "The pin keeps Frames above other apps (Ctrl+Alt+P). The slider makes the window see-through, to compare or trace while you work in another app.": [
+  "L’épingle garde Frames devant les autres apps (Ctrl+Alt+P). Le curseur rend la fenêtre transparente, pour comparer ou décalquer pendant que vous travaillez dans une autre app.",
+  "La chincheta mantiene Frames encima de otras apps (Ctrl+Alt+P). El regulador hace la ventana transparente, para comparar o calcar mientras trabajas en otra app.",
+  "Die Nadel hält Frames über anderen Apps (Ctrl+Alt+P). Der Regler macht das Fenster durchsichtig, um zu vergleichen oder abzupausen, während du in einer anderen App arbeitest.",
+  "La puntina tiene Frames sopra le altre app (Ctrl+Alt+P). Il cursore rende la finestra trasparente, per confrontare o ricalcare mentre lavori in un’altra app."
+ ],
+ "Each tab is a saved layout of areas. Switch with ⌘1, ⌘2… The + makes a new preset from the current layout. Double-click a tab to rename it, drag it to reorder.": [
+  "Chaque onglet est une disposition de zones enregistrée. Passez de l’une à l’autre avec ⌘1, ⌘2… Le + crée une disposition à partir de l’actuelle. Double-clic sur un onglet pour le renommer, faites-le glisser pour le déplacer.",
+  "Cada pestaña es una disposición de áreas guardada. Cambia con ⌘1, ⌘2… El + crea una disposición a partir de la actual. Doble clic en una pestaña para renombrarla, arrástrala para reordenarla.",
+  "Jeder Tab ist ein gespeichertes Layout aus Bereichen. Wechsle mit ⌘1, ⌘2… Das + macht aus dem aktuellen Layout ein neues. Doppelklicke einen Tab zum Umbenennen, ziehe ihn zum Umordnen.",
+  "Ogni scheda è un layout di aree salvato. Passa dall’uno all’altro con ⌘1, ⌘2… Il + crea un layout da quello attuale. Doppio clic su una scheda per rinominarla, trascinala per riordinarla."
+ ],
+ "Each tab is a saved layout of areas. Switch with Ctrl+1, Ctrl+2… The + makes a new preset from the current layout. Double-click a tab to rename it, drag it to reorder.": [
+  "Chaque onglet est une disposition de zones enregistrée. Passez de l’une à l’autre avec Ctrl+1, Ctrl+2… Le + crée une disposition à partir de l’actuelle. Double-clic sur un onglet pour le renommer, faites-le glisser pour le déplacer.",
+  "Cada pestaña es una disposición de áreas guardada. Cambia con Ctrl+1, Ctrl+2… El + crea una disposición a partir de la actual. Doble clic en una pestaña para renombrarla, arrástrala para reordenarla.",
+  "Jeder Tab ist ein gespeichertes Layout aus Bereichen. Wechsle mit Ctrl+1, Ctrl+2… Das + macht aus dem aktuellen Layout ein neues. Doppelklicke einen Tab zum Umbenennen, ziehe ihn zum Umordnen.",
+  "Ogni scheda è un layout di aree salvato. Passa dall’uno all’altro con Ctrl+1, Ctrl+2… Il + crea un layout da quello attuale. Doppio clic su una scheda per rinominarla, trascinala per riordinarla."
+ ],
+ "The window is split into areas. The menu at the top left of an area picks what it shows: any board, the notes or Research. Point at an area to split it, enlarge it or close it. Drag the gap between two areas to resize them.": [
+  "La fenêtre est découpée en zones. Le menu en haut à gauche d’une zone choisit ce qu’elle montre : une planche, les notes ou Recherche. Survolez une zone pour la diviser, l’agrandir ou la fermer. Faites glisser l’espace entre deux zones pour les redimensionner.",
+  "La ventana se divide en áreas. El menú arriba a la izquierda de un área elige qué muestra: un tablero, las notas o Investigación. Pasa el puntero por un área para dividirla, ampliarla o cerrarla. Arrastra el hueco entre dos áreas para cambiar su tamaño.",
+  "Das Fenster ist in Bereiche geteilt. Das Menü oben links in einem Bereich wählt, was er zeigt: ein Board, die Notizen oder Recherche. Zeige auf einen Bereich, um ihn zu teilen, zu vergrößern oder zu schließen. Ziehe den Spalt zwischen zwei Bereichen, um ihre Größe zu ändern.",
+  "La finestra è divisa in aree. Il menu in alto a sinistra di un’area sceglie cosa mostra: una tavola, le note o Ricerca. Passa sopra un’area per dividerla, ingrandirla o chiuderla. Trascina lo spazio tra due aree per ridimensionarle."
+ ],
+ "Drop or paste images, videos, GIFs and links onto a board. Each kind of board has its own tools along its top, such as export. ⌘↩ presents the storyboard, ⌘E exports the section.": [
+  "Déposez ou collez images, vidéos, GIF et liens sur une planche. Chaque type de planche a ses outils en haut, comme l’export. ⌘↩ présente le storyboard, ⌘E exporte la section.",
+  "Suelta o pega imágenes, vídeos, GIF y enlaces en un tablero. Cada tipo de tablero tiene sus herramientas arriba, como exportar. ⌘↩ presenta el storyboard, ⌘E exporta la sección.",
+  "Lege Bilder, Videos, GIFs und Links auf einem Board ab oder füge sie ein. Jede Board-Art hat oben eigene Werkzeuge, etwa Export. ⌘↩ präsentiert das Storyboard, ⌘E exportiert den Abschnitt.",
+  "Trascina o incolla immagini, video, GIF e link su una tavola. Ogni tipo di tavola ha i suoi strumenti in alto, come l’esportazione. ⌘↩ presenta lo storyboard, ⌘E esporta la sezione."
+ ],
+ "Drop or paste images, videos, GIFs and links onto a board. Each kind of board has its own tools along its top, such as export. Ctrl+Enter presents the storyboard, Ctrl+E exports the section.": [
+  "Déposez ou collez images, vidéos, GIF et liens sur une planche. Chaque type de planche a ses outils en haut, comme l’export. Ctrl+Entrée présente le storyboard, Ctrl+E exporte la section.",
+  "Suelta o pega imágenes, vídeos, GIF y enlaces en un tablero. Cada tipo de tablero tiene sus herramientas arriba, como exportar. Ctrl+Intro presenta el storyboard, Ctrl+E exporta la sección.",
+  "Lege Bilder, Videos, GIFs und Links auf einem Board ab oder füge sie ein. Jede Board-Art hat oben eigene Werkzeuge, etwa Export. Strg+Enter präsentiert das Storyboard, Strg+E exportiert den Abschnitt.",
+  "Trascina o incolla immagini, video, GIF e link su una tavola. Ogni tipo di tavola ha i suoi strumenti in alto, come l’esportazione. Ctrl+Intro presenta lo storyboard, Ctrl+E esporta la sezione."
+ ],
+ "Research is a browser inside Frames, with Are.na, Pinterest, YouTube and your own favourite sites. Drag what you find straight onto a board. Show or hide it with ⇧⌘A, or pick it in an area’s menu.": [
+  "Recherche est un navigateur dans Frames, avec Are.na, Pinterest, YouTube et vos propres sites favoris. Faites glisser ce que vous trouvez directement sur une planche. Affichez-le ou masquez-le avec ⇧⌘A, ou choisissez-le dans le menu d’une zone.",
+  "Investigación es un navegador dentro de Frames, con Are.na, Pinterest, YouTube y tus sitios favoritos. Arrastra lo que encuentres directamente a un tablero. Muéstralo u ocúltalo con ⇧⌘A, o elígelo en el menú de un área.",
+  "Recherche ist ein Browser in Frames, mit Are.na, Pinterest, YouTube und deinen eigenen Lieblingsseiten. Ziehe Fundstücke direkt auf ein Board. Ein- und ausblenden mit ⇧⌘A, oder im Menü eines Bereichs wählen.",
+  "Ricerca è un browser dentro Frames, con Are.na, Pinterest, YouTube e i tuoi siti preferiti. Trascina ciò che trovi direttamente su una tavola. Mostralo o nascondilo con ⇧⌘A, oppure sceglilo nel menu di un’area."
+ ],
+ "Research is a browser inside Frames, with Are.na, Pinterest, YouTube and your own favourite sites. Drag what you find straight onto a board. Show or hide it with Ctrl+Shift+A, or pick it in an area’s menu.": [
+  "Recherche est un navigateur dans Frames, avec Are.na, Pinterest, YouTube et vos propres sites favoris. Faites glisser ce que vous trouvez directement sur une planche. Affichez-le ou masquez-le avec Ctrl+Maj+A, ou choisissez-le dans le menu d’une zone.",
+  "Investigación es un navegador dentro de Frames, con Are.na, Pinterest, YouTube y tus sitios favoritos. Arrastra lo que encuentres directamente a un tablero. Muéstralo u ocúltalo con Ctrl+Shift+A, o elígelo en el menú de un área.",
+  "Recherche ist ein Browser in Frames, mit Are.na, Pinterest, YouTube und deinen eigenen Lieblingsseiten. Ziehe Fundstücke direkt auf ein Board. Ein- und ausblenden mit Strg+Umschalt+A, oder im Menü eines Bereichs wählen.",
+  "Ricerca è un browser dentro Frames, con Are.na, Pinterest, YouTube e i tuoi siti preferiti. Trascina ciò che trovi direttamente su una tavola. Mostralo o nascondilo con Ctrl+Shift+A, oppure sceglilo nel menu di un’area."
+ ],
+ "Theme, accent colour, background picture, language, updates, storage and sync with your other devices. An orange dot here means a new version is ready.": [
+  "Thème, couleur d’accent, image de fond, langue, mises à jour, stockage et synchro avec vos autres appareils. Un point orange ici signale qu’une nouvelle version est prête.",
+  "Tema, color de acento, imagen de fondo, idioma, actualizaciones, almacenamiento y sincronización con tus otros dispositivos. Un punto naranja aquí indica que hay una versión nueva lista.",
+  "Design, Akzentfarbe, Hintergrundbild, Sprache, Updates, Speicher und Sync mit deinen anderen Geräten. Ein orangefarbener Punkt hier heißt: Eine neue Version ist bereit.",
+  "Tema, colore d’accento, immagine di sfondo, lingua, aggiornamenti, archiviazione e sincronizzazione con gli altri dispositivi. Un punto arancione qui indica che una nuova versione è pronta."
+ ],
+ "See this tour again any time from Help ▸ Show Tour, or from Settings.": [
+  "Revoyez cette visite quand vous voulez depuis Aide ▸ Afficher la visite, ou depuis les Réglages.",
+  "Vuelve a ver esta visita cuando quieras desde Ayuda ▸ Mostrar la visita, o desde Ajustes.",
+  "Diesen Rundgang jederzeit wieder über Hilfe ▸ Tour anzeigen oder in den Einstellungen.",
+  "Rivedi questo tour quando vuoi da Aiuto ▸ Mostra il tour, oppure dalle Impostazioni."
  ]
 }

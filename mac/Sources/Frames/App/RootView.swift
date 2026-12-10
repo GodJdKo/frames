@@ -37,11 +37,18 @@ struct RootView: View {
         }
         .background { BackgroundImageView().ignoresSafeArea() }
         .background(WindowChrome())
+        .tourTarget(.window)
         .background(WindowFloatApplier(floats: floats, opacity: opacity))
         .task {
             // AppKit focuses the first text field at launch; start with nothing being edited.
             try? await Task.sleep(for: .milliseconds(150))
             endTextEditing()
+            try? await Task.sleep(for: .milliseconds(600))
+            Tour.shared.startIfFirstLaunch()
+        }
+        // The tour points at the sidebar, so it must be showing.
+        .onChange(of: Tour.shared.isShowing) { _, showing in
+            if showing && visibility == .detailOnly { withAnimation(.snappy) { visibility = .all } }
         }
         .sheet(isPresented: Binding(get: { store.showsSearch }, set: { store.showsSearch = $0 })) {
             SearchView()

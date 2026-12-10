@@ -65,6 +65,7 @@ private struct PresetBar: View {
                     .help("New layout preset from the current one")
                 }
                 .padding(.horizontal, sidebarHidden ? 0 : 8)
+                .tourTarget(.presets)
             }
             Spacer(minLength: 0)
         }
@@ -210,6 +211,7 @@ private struct AreaLeafView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous).strokeBorder(Theme.hairline))
+            .tourTarget(.area, when: areas.root.leaves.first?.id == area.id || areas.maximized == area.id)
             .onHover { inside in
                 hovering = inside
                 areas.pointer(over: area.id, inside && area.kind == .board)
@@ -230,6 +232,7 @@ private struct AreaLeafView: View {
                         close: { if areas.isSingle { areas.setKind(area.id, .board) } else { areas.close(area.id) } },
                         areaMenu: AnyView(AreaMenu(area: area, project: project)),
                         areaButtons: AnyView(AreaButtons(area: area).opacity(hovering ? 1 : 0)))
+                .tourTarget(.research)
         case .notes:
             VStack(spacing: 0) {
                 header { Text("Notes").font(.system(size: 12, weight: .semibold)) }
@@ -253,6 +256,7 @@ private struct AreaLeafView: View {
             Divider().opacity(0.6)
         }
         .background(Theme.panel)
+        .tourTarget(.areaBar, when: areas.root.leaves.first?.id == area.id || areas.maximized == area.id)
     }
 }
 
