@@ -301,7 +301,6 @@ Shot details|Détails du plan|Detalles del plano|Einstellungsdetails|Dettagli in
 Shot size|Valeur de plan|Tamaño de plano|Einstellungsgröße|Campo
 Show Whole Image|Afficher l’image entière|Mostrar imagen completa|Ganzes Bild zeigen|Mostra immagine intera
 Show descriptions|Afficher les descriptions|Mostrar descripciones|Beschreibungen einblenden|Mostra descrizioni
-Show or Hide Browser|Afficher ou masquer le navigateur|Mostrar u ocultar el navegador|Browser ein- oder ausblenden|Mostra o nascondi il browser
 Show the sidebar (Ctrl+Alt+S)|Afficher la barre latérale (Ctrl+Alt+S)|Mostrar la barra lateral (Ctrl+Alt+S)|Seitenleiste einblenden (Strg+Alt+S)|Mostra la barra laterale (Ctrl+Alt+S)
 Shown behind the sidebar and around the workspace, never inside it.|Affichée derrière la barre latérale et autour de l’espace de travail, jamais à l’intérieur.|Se muestra tras la barra lateral y alrededor del área de trabajo, nunca dentro.|Wird hinter der Seitenleiste und um den Arbeitsbereich gezeigt, nie darin.|Mostrata dietro la barra laterale e attorno all’area di lavoro, mai al suo interno.
 Size of the sample text|Taille du texte d’exemple|Tamaño del texto de muestra|Größe des Beispieltexts|Dimensione del testo di esempio
@@ -568,3 +567,8 @@ image|image|imagen|Bild|immagine
 video|vidéo|vídeo|Video|video
 sketch|croquis|boceto|Skizze|schizzo
 group|groupe|grupo|Gruppe|gruppo
+Show or Hide Research|Afficher ou masquer la recherche|Mostrar u ocultar la investigación|Recherche ein- oder ausblenden|Mostra o nascondi la ricerca
+Show or Hide Notes|Afficher ou masquer les notes|Mostrar u ocultar las notas|Notizen ein- oder ausblenden|Mostra o nascondi le note
+New Layout Preset|Nouveau preset de disposition|Nuevo preajuste de diseño|Neue Layout-Voreinstellung|Nuovo preset di layout
+Open in a New Area|Ouvrir dans une nouvelle zone|Abrir en una zona nueva|In neuem Bereich öffnen|Apri in una nuova area
+Open the project's notes (⇧⌘N)|Ouvrir les notes du projet (⇧⌘N)|Abrir las notas del proyecto (⇧⌘N)|Notizen des Projekts öffnen (⇧⌘N)|Apri le note del progetto (⇧⌘N)

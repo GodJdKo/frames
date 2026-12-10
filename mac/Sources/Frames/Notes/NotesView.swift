@@ -449,9 +449,11 @@ enum NoteLinks {
             store.openNote = id
         case .section(let section):
             store.navigate { $0.updateProject(projectID) { $0.selectSection(section) } }
+            AreaStore.shared.reveal(section)
         case .element(let section, let element):
             store.reveal = element
             store.navigate { $0.updateProject(projectID) { $0.selectSection(section) } }
+            AreaStore.shared.reveal(section)
         }
     }
 
@@ -468,6 +470,16 @@ extension AreaStore {
         maximized = nil
         guard !root.leaves.contains(where: { $0.kind == .notes }) else { return }
         root = .split(id: UUID(), axis: .horizontal, fraction: 0.62, first: root, second: .leaf(Area(kind: .notes)))
+    }
+
+    /// ⇧⌘N: closes every Notes area, or opens one on the right.
+    func toggleNotes() {
+        maximized = nil
+        let notes = root.leaves.filter { $0.kind == .notes }
+        guard !notes.isEmpty else { showNotes(); return }
+        for area in notes {
+            if let rest = root.removing(area.id) { root = rest } else { setKind(area.id, .board) }
+        }
     }
 }
 

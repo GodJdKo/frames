@@ -9,6 +9,7 @@ struct SidebarView: View {
     @State private var pendingDelete: Project?
     @State private var colouring: UUID?
     @State private var hovered: UUID?
+    @State private var hoveredNotes = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -204,10 +205,13 @@ struct SidebarView: View {
 
     @ViewBuilder private func sectionRows(_ project: Project) -> some View {
         ForEach(project.sections) { section in sectionRow(section, in: project) }
+        notesRow(project)
         Menu {
             ForEach(SectionKind.allCases, id: \.self) { kind in
                 Button { add(kind, to: project) } label: { Label(LocalizedStringKey(kind.title), systemImage: kind.symbol) }
             }
+            Divider()
+            Button { newNote(in: project) } label: { Label("Note", systemImage: "note.text") }
         } label: {
             // Small and quiet: it adds a section to this project, not a project.
             Label("Section", systemImage: "plus")
@@ -260,8 +264,56 @@ struct SidebarView: View {
         }
         .contextMenu {
             Button("Rename") { renamingSection = section.id }
+            Button("Open in a New Area") { openInNewArea(section.id) }
+            NoteLinkMenu(projectID: project.id, link: .section(section.id))
+            Divider()
             Button("Delete Section", role: .destructive) { store.edit { $0.updateProject(project.id) { $0.deleteSection(section.id) } } }
                 .disabled(project.sections.count < 2)
+        }
+    }
+
+    /// The project's notes, listed with its sections: opens them in an area.
+    private func notesRow(_ project: Project) -> some View {
+        let count = project.notes?.count ?? 0
+        let shown = AreaStore.shared.root.leaves.contains { $0.kind == .notes }
+        return HStack(spacing: 7) {
+            Image(systemName: "note.text").font(.system(size: 10)).frame(width: 14)
+            Text("Notes").lineLimit(1)
+            Spacer(minLength: 0)
+            if count > 0 { Text("\(count)").font(.system(size: 10)).foregroundStyle(.tertiary) }
+        }
+        .font(.system(size: 12, weight: shown ? .medium : .regular))
+        .padding(.leading, 28)
+        .padding(.trailing, 10)
+        .frame(height: 26)
+        .accentSelection(false, hovered: hoveredNotes, radius: 8)
+        .contentShape(Rectangle())
+        .onHover { hoveredNotes = $0 }
+        .onTapGesture {
+            endTextEditing()
+            withAnimation(.snappy(duration: 0.22)) { AreaStore.shared.showNotes() }
+        }
+        .contextMenu {
+            Button("New Note") { newNote(in: project) }
+            Button("Show or Hide Notes") { withAnimation(.snappy) { AreaStore.shared.toggleNotes() } }
+        }
+        .help("Open the project's notes (⇧⌘N)")
+    }
+
+    private func newNote(in project: Project) {
+        var id: UUID?
+        store.editNotes(in: project.id) { id = $0.addNote() }
+        withAnimation(.snappy(duration: 0.22)) { AreaStore.shared.showNotes() }
+        store.openNote = id
+    }
+
+    /// Shows a section in a new area on the right, keeping what is on screen.
+    private func openInNewArea(_ sectionID: UUID) {
+        let areas = AreaStore.shared
+        areas.maximized = nil
+        withAnimation(.snappy(duration: 0.22)) {
+            areas.root = .split(id: UUID(), axis: .horizontal, fraction: 0.5, first: areas.root,
+                                second: .leaf(Area(kind: .board, sectionID: sectionID)))
         }
     }
 

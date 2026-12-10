@@ -67,8 +67,13 @@ struct FramesApp: App {
             }
             SidebarCommands()
             CommandGroup(after: .sidebar) {
-                Button("Show or Hide Browser") { withAnimation(.snappy) { AreaStore.shared.toggleBrowse() } }
+                Button("Show or Hide Research") { withAnimation(.snappy) { AreaStore.shared.toggleBrowse() } }
                 .keyboardShortcut("a", modifiers: [.command, .shift])
+                Button("Show or Hide Notes") { withAnimation(.snappy) { AreaStore.shared.toggleNotes() } }
+                .keyboardShortcut("n", modifiers: [.command, .shift])
+                Divider()
+                LayoutCommands()
+                Divider()
                 Button("Keep Above Other Apps") {
                     let defaults = UserDefaults.standard
                     defaults.set(!defaults.bool(forKey: WindowFloat.floatsKey), forKey: WindowFloat.floatsKey)
@@ -134,5 +139,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidResignActive(_ notification: Notification) {
         MainActor.assumeIsolated { store?.flush() }
+    }
+}
+
+/// The layout presets in the View menu: ⌘1 to ⌘9 switch between them.
+private struct LayoutCommands: View {
+    private let areas = AreaStore.shared
+
+    var body: some View {
+        ForEach(Array(areas.presets.prefix(9).enumerated()), id: \.element.id) { index, preset in
+            Toggle(preset.name, isOn: Binding(get: { areas.currentID == preset.id }, set: { _ in areas.select(preset.id) }))
+                .keyboardShortcut(KeyEquivalent(Character(String(index + 1))))
+        }
+        Button("New Layout Preset") { withAnimation(.snappy) { _ = areas.addPreset() } }
     }
 }
