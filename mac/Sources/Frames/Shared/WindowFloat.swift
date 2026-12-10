@@ -70,5 +70,7 @@ struct WindowFloatControl: View {
                 .opacity(floats ? 1 : 0.45)
                 .help("Window opacity")
         }
+        // Dragging the slider must not move the window, even inside a title-bar strip.
+        .background(WindowDragBlocker())
     }
 }

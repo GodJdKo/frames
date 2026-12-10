@@ -12,14 +12,10 @@ struct SidebarView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Level with the window buttons and the browse panel's header, with the same inset
-            // from the edges as the other buttons.
+            // Level with the window buttons and the browse panel's header: a strip that moves the
+            // window, with the sidebar button at its far end.
             HStack(spacing: 0) {
-                // After the window buttons, which sit over this corner.
-                LogoMark().frame(width: 30, height: 22).padding(.leading, 62)
-                Spacer(minLength: 6)
-                WindowFloatControl()
-                Spacer(minLength: 2)
+                Spacer()
                 Button(action: toggleSidebar) { Image(systemName: "sidebar.left").frame(width: 28, height: 28).contentShape(Rectangle()) }
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
@@ -28,6 +24,16 @@ struct SidebarView: View {
             .padding(.horizontal, 10)
             .frame(height: 44)
             .background(WindowDragHandle())
+            // Under the window buttons: the logo, the keep-above pin and the opacity slider.
+            HStack(spacing: 0) {
+                LogoMark().frame(width: 30, height: 22)
+                Spacer(minLength: 10)
+                WindowFloatControl(sliderWidth: 90)
+            }
+            .padding(.leading, 14)
+            .padding(.trailing, 10)
+            .frame(height: 32)
+            .padding(.bottom, 6)
             searchRow
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
