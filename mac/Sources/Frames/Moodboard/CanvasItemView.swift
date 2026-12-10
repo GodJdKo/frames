@@ -50,9 +50,9 @@ struct CanvasItemView: View {
     @Environment(\.accent) private var accent
     @State private var hovering = false
 
-    /// A picture in a mind map fills its node, with the node's rounded corners.
+    /// Pictures have softly rounded corners, like windows; in a mind map the picture fills its node with them.
     private var cornerRadius: CGFloat {
-        guard node != nil, isPicture else { return 0 }
+        guard isPicture else { return 0 }
         return min(10 * scale, min(screenSize.width, screenSize.height) / 4)
     }
 

@@ -36,13 +36,22 @@ struct GlassSurface<S: InsettableShape>: ViewModifier {
     let shape: S
 
     func body(content: Content) -> some View {
+        // glassEffect needs the macOS 26 SDK (Swift 6.2); older toolchains, like CI's, build the fallback only.
+        #if compiler(>=6.2)
         if #available(macOS 26, *) {
             content.glassEffect(.regular, in: shape)
         } else {
-            content
-                .background(.regularMaterial, in: shape)
-                .overlay(shape.strokeBorder(Theme.hairline))
+            fallback(content)
         }
+        #else
+        fallback(content)
+        #endif
+    }
+
+    private func fallback(_ content: Content) -> some View {
+        content
+            .background(.regularMaterial, in: shape)
+            .overlay(shape.strokeBorder(Theme.hairline))
     }
 }
 
