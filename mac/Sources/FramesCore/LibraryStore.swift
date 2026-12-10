@@ -36,7 +36,9 @@ public final class LibraryStore {
     @ObservationIgnored private let syncFiles: SyncFiles
     /// The synced copy of the library (docs/sync.md). Nil when it could not be opened: the app then
     /// works as before, on library.json alone.
-    @ObservationIgnored private var syncDocument: SyncDocument?
+    @ObservationIgnored public private(set) var syncDocument: SyncDocument?
+    /// Pairing and syncing with the person's other devices. Nil until `startSync`, and in tests.
+    public private(set) var sync: SyncService?
     /// The library as the document last received it.
     @ObservationIgnored private var syncedTree: Json = .object([:])
 
@@ -206,9 +208,10 @@ public final class LibraryStore {
     public func flush() {
         guard isDirty else { return }
         do {
-            try saveSyncDocument()
+            let shared = try saveSyncDocument()
             try repository.save(library)
             isDirty = false
+            if shared { sync?.localChange() }
         } catch {
             warning = String(localized: "Changes could not be saved: \(error.localizedDescription)")
         }
@@ -250,14 +253,59 @@ extension LibraryStore {
         }
     }
 
-    fileprivate func saveSyncDocument() throws {
+    /// Returns whether the document changed.
+    fileprivate func saveSyncDocument() throws -> Bool {
         syncFiles.save(DeviceState(library: library, previous: syncFiles.loadDevice()))
-        guard let syncDocument else { return }
+        guard let syncDocument else { return false }
         let tree = try SyncTree.tree(library, base: syncedTree)
         let ops = SyncTree.diff(syncedTree, tree)
-        guard !ops.isEmpty else { return }
+        guard !ops.isEmpty else { return false }
         try syncDocument.apply(ops)
         try syncFiles.save(syncDocument)
         syncedTree = tree
+        return true
+    }
+}
+
+extension LibraryStore: SyncLibrary {
+    /// Starts looking for the person's other devices on the network. The app calls it once at launch.
+    public func startSync(deviceName: String) {
+        guard sync == nil, syncDocument != nil else { return }
+        let service = SyncService(folder: syncFiles.root.appendingPathComponent("Sync"), deviceName: deviceName, library: self)
+        sync = service
+        service.start()
+    }
+
+    /// Another device changed the document. Changes made here and not yet saved are replayed on top, so
+    /// nothing typed in the last moment is lost; undo only ever touches its own changes.
+    public func remoteChanged() {
+        guard let syncDocument else { return }
+        do {
+            let remote = try syncDocument.tree()
+            let pending = SyncTree.diff(syncedTree, try SyncTree.tree(library, base: syncedTree))
+            syncedTree = remote
+            library = try SyncTree.library(SyncTree.apply(remote, pending), device: DeviceState(library: library))
+            try syncFiles.save(syncDocument)
+            isDirty = true
+            if pending.isEmpty {
+                try repository.save(library)
+                isDirty = false
+            } else {
+                scheduleSave()
+            }
+        } catch {
+            warning = String(localized: "Changes could not be saved: \(error.localizedDescription)")
+        }
+    }
+
+    public func join(_ theirs: SyncDocument) {
+        do {
+            flush()
+            // Saved first, so nothing is left pending: the joined library then simply replaces this one.
+            syncDocument = try SyncDocument.join(theirs, mine: library)
+            remoteChanged()
+        } catch {
+            warning = String(localized: "Changes could not be saved: \(error.localizedDescription)")
+        }
     }
 }

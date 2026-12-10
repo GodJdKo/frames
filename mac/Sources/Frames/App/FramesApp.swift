@@ -12,7 +12,11 @@ struct FramesApp: App {
                 .environment(store)
                 .modifier(Themed())
                 .frame(minWidth: 760, minHeight: 480)
-                .onAppear { delegate.attach(store) }
+                .modifier(PairingPresenter())
+                .onAppear {
+                    delegate.attach(store)
+                    store.startSync(deviceName: Host.current().localizedName ?? "Mac")
+                }
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1280, height: 820)
@@ -72,7 +76,7 @@ struct FramesApp: App {
         }
 
         Settings {
-            SettingsView().modifier(Themed())
+            SettingsView().environment(store).modifier(Themed())
         }
     }
 

@@ -1,0 +1,304 @@
+import Foundation
+import CryptoKit
+import Network
+import Observation
+import Automerge
+
+/// A device this one is paired with.
+public struct SyncPeer: Codable, Equatable, Identifiable, Sendable {
+    public var id: String
+    public var name: String
+    /// Its lasting public key, base64.
+    public var key: String
+}
+
+public struct NearbyDevice: Equatable, Identifiable, Sendable {
+    public var id: String
+    public var name: String
+    public var paired: Bool
+    public var connected: Bool
+}
+
+public struct PairingRequest: Equatable, Sendable {
+    public var id: String
+    public var name: String
+    public var code: String
+    /// This device asked, and so joins the other device's library.
+    public var outgoing: Bool
+}
+
+/// What the sync service needs from the library.
+@MainActor
+public protocol SyncLibrary: AnyObject {
+    var syncDocument: SyncDocument? { get }
+    /// Another device changed the document.
+    func remoteChanged()
+    /// This device joins another device's library, bringing its own projects.
+    func join(_ theirs: SyncDocument)
+}
+
+/// Finds paired devices on the local network with Bonjour and keeps them in step (docs/sync.md).
+/// The Windows app (engine.ts, service.ts) does the same.
+@MainActor @Observable
+public final class SyncService {
+    public private(set) var deviceName: String
+    public private(set) var nearby: [NearbyDevice] = []
+    public private(set) var paired: [SyncPeer] = []
+    /// A pairing to confirm: shown with its code until both people confirm or one refuses.
+    public private(set) var pairing: PairingRequest?
+    public private(set) var waitingForOther = false
+    public private(set) var lastPairing: (name: String, paired: Bool)?
+
+    @ObservationIgnored private let identity: SyncIdentity
+    @ObservationIgnored private let folder: URL
+    @ObservationIgnored private weak var library: SyncLibrary?
+    @ObservationIgnored private var listener: NWListener?
+    @ObservationIgnored private var browser: NWBrowser?
+    @ObservationIgnored private var seen: [String: (name: String, endpoint: NWEndpoint)] = [:]
+    @ObservationIgnored private var links: [String: Link] = [:]
+    @ObservationIgnored private var pending: [ObjectIdentifier: SyncChannel] = [:]
+
+    private final class Link {
+        let channel: SyncChannel
+        var state = SyncState()
+        var trusted: Bool
+        var confirmedHere = false
+        var confirmedThere = false
+        var outgoing = false
+        /// Waiting for the other device's whole library, after pairing from this side.
+        var joining = false
+        var timer: Timer?
+
+        init(channel: SyncChannel, trusted: Bool) {
+            self.channel = channel
+            self.trusted = trusted
+        }
+    }
+
+    public init(folder: URL, deviceName: String, library: SyncLibrary) {
+        self.folder = folder
+        self.deviceName = deviceName
+        self.library = library
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        identity = Self.loadIdentity(in: folder, name: deviceName)
+        paired = (try? Data(contentsOf: folder.appendingPathComponent("peers.json")))
+            .flatMap { try? JSONDecoder().decode([SyncPeer].self, from: $0) } ?? []
+    }
+
+    public var deviceID: String { identity.id }
+
+    // MARK: Network
+
+    public func start() {
+        guard listener == nil, let listener = try? NWListener(using: .tcp) else { return }
+        listener.service = NWListener.Service(name: identity.id, type: SyncProtocol.serviceType,
+                                              txtRecord: NWTXTRecord(["id": identity.id, "name": identity.name, "v": "1"]))
+        listener.newConnectionHandler = { [weak self] connection in
+            MainActor.assumeIsolated { self?.open(connection, pairing: false) }
+        }
+        listener.start(queue: .main)
+        self.listener = listener
+
+        let browser = NWBrowser(for: .bonjourWithTXTRecord(type: SyncProtocol.serviceType, domain: nil), using: .tcp)
+        browser.browseResultsChangedHandler = { [weak self] results, _ in
+            MainActor.assumeIsolated { self?.found(results) }
+        }
+        browser.start(queue: .main)
+        self.browser = browser
+    }
+
+    public func stop() {
+        listener?.cancel()
+        browser?.cancel()
+        listener = nil
+        browser = nil
+        for link in links.values { link.channel.close() }
+        links = [:]
+    }
+
+    private func found(_ results: Set<NWBrowser.Result>) {
+        seen = [:]
+        for result in results {
+            guard case .bonjour(let txt) = result.metadata, let id = txt["id"], id != identity.id else { continue }
+            seen[id] = (txt["name"] ?? id, result.endpoint)
+            // Of two paired devices, the one with the smaller id makes the connection, so they never cross.
+            if isPaired(id), identity.id < id, links[id] == nil { open(NWConnection(to: result.endpoint, using: .tcp), pairing: false) }
+        }
+        publish()
+    }
+
+    private func isPaired(_ id: String) -> Bool { paired.contains { $0.id == id } }
+
+    private func publish() {
+        let connected = Set(links.filter { $0.value.trusted }.keys)
+        nearby = seen.map { NearbyDevice(id: $0.key, name: $0.value.name, paired: isPaired($0.key), connected: connected.contains($0.key)) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    public func isConnected(_ id: String) -> Bool { links[id]?.trusted == true }
+
+    // MARK: What the person does
+
+    /// Asks a device nearby to pair.
+    public func pair(_ id: String) {
+        guard let endpoint = seen[id]?.endpoint, links[id] == nil else { return }
+        open(NWConnection(to: endpoint, using: .tcp), pairing: true)
+    }
+
+    /// The person confirmed (or refused) the code shown.
+    public func confirm(_ yes: Bool) {
+        guard let request = pairing, let link = links[request.id], !link.trusted else { pairing = nil; return }
+        guard yes else { return endPairing(request.id, link) }
+        link.confirmedHere = true
+        waitingForOther = true
+        link.channel.control(["type": "paired"])
+        maybePaired(request.id, link)
+    }
+
+    public func forget(_ id: String) {
+        paired.removeAll { $0.id == id }
+        savePeers()
+        links[id]?.channel.close()
+        publish()
+    }
+
+    /// This device changed the document: tell everyone connected.
+    public func localChange() {
+        for link in links.values where link.trusted && !link.joining { sendSync(link) }
+    }
+
+    // MARK: Connections
+
+    private func open(_ connection: NWConnection, pairing: Bool) {
+        let channel = SyncChannel(connection: connection, identity: identity)
+        let key = ObjectIdentifier(channel)
+        pending[key] = channel
+        channel.onClose = { [weak self] in self?.pending[key] = nil }
+        channel.onReady = { [weak self, weak channel] in
+            guard let self, let channel else { return }
+            self.pending[key] = nil
+            self.accept(channel, pairing: pairing)
+        }
+        channel.start()
+    }
+
+    private func accept(_ channel: SyncChannel, pairing: Bool) {
+        let id = channel.peerID
+        let known = paired.first { $0.id == id }
+        if links[id] != nil || (known != nil && known?.key != channel.peerKey.base64EncodedString()) { return channel.close() }
+        let link = Link(channel: channel, trusted: known != nil)
+        links[id] = link
+        channel.onClose = { [weak self, weak link] in
+            guard let self, let link, self.links[id] === link else { return }
+            self.links[id] = nil
+            if !link.trusted { self.pairingEnded(id, paired: false) }
+            self.publish()
+        }
+        channel.onMessage = { [weak self, weak link] kind, body in
+            guard let self, let link else { return }
+            do { try self.receive(id, link, kind, body) } catch { link.channel.close() }
+        }
+        if link.trusted {
+            publish()
+            sendSync(link)
+        } else {
+            // Someone this device doesn't know: they may only pair, and only with the person's say-so.
+            link.outgoing = pairing
+            link.timer = Timer.scheduledTimer(withTimeInterval: 180, repeats: false) { [weak self, weak link] _ in
+                MainActor.assumeIsolated { if let self, let link { self.endPairing(id, link) } }
+            }
+            self.pairing = PairingRequest(id: id, name: channel.peerName, code: channel.code, outgoing: pairing)
+            waitingForOther = false
+        }
+    }
+
+    private func receive(_ id: String, _ link: Link, _ kind: SyncChannel.Kind, _ body: Data) throws {
+        guard let document = library?.syncDocument else { return }
+        switch kind {
+        case .control:
+            let message = try JSONSerialization.jsonObject(with: body) as? [String: String] ?? [:]
+            if message["type"] == "paired", !link.trusted {
+                link.confirmedThere = true
+                maybePaired(id, link)
+            } else if message["type"] == "send-document", link.trusted {
+                link.state = SyncState()
+                link.channel.send(.document, document.save())
+            }
+        case .document:
+            guard link.trusted, link.joining else { return }
+            link.joining = false
+            library?.join(try SyncDocument(data: body))
+            link.state = SyncState()
+            sendSync(link)
+            localChange()
+        case .sync:
+            guard link.trusted else { throw SyncChannel.Failure.badFrame }
+            guard !link.joining else { return }
+            let before = document.document.heads()
+            try document.document.receiveSyncMessage(state: link.state, message: body)
+            let changed = document.document.heads() != before
+            if changed { library?.remoteChanged() }
+            sendSync(link)
+            if changed { for other in links.values where other !== link && other.trusted && !other.joining { sendSync(other) } }
+        }
+    }
+
+    private func sendSync(_ link: Link) {
+        guard let document = library?.syncDocument,
+              let message = document.document.generateSyncMessage(state: link.state) else { return }
+        link.channel.send(.sync, message)
+    }
+
+    // MARK: Pairing
+
+    private func maybePaired(_ id: String, _ link: Link) {
+        guard link.confirmedHere, link.confirmedThere, !link.trusted else { return }
+        link.timer?.invalidate()
+        link.trusted = true
+        paired.removeAll { $0.id == id }
+        paired.append(SyncPeer(id: id, name: link.channel.peerName, key: link.channel.peerKey.base64EncodedString()))
+        savePeers()
+        pairingEnded(id, paired: true)
+        publish()
+        // The device that asked joins the other's library; the other just starts syncing.
+        if link.outgoing {
+            link.joining = true
+            link.channel.control(["type": "send-document"])
+        }
+    }
+
+    private func endPairing(_ id: String, _ link: Link) {
+        link.timer?.invalidate()
+        if links[id] === link { links[id] = nil }
+        link.channel.close()
+        pairingEnded(id, paired: false)
+    }
+
+    private func pairingEnded(_ id: String, paired: Bool) {
+        guard pairing?.id == id else { return }
+        lastPairing = (pairing?.name ?? "", paired)
+        pairing = nil
+        waitingForOther = false
+    }
+
+    // MARK: Files
+
+    private func savePeers() {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try? encoder.encode(paired).write(to: folder.appendingPathComponent("peers.json"), options: .atomic)
+    }
+
+    /// The device key is kept in the data folder, readable only by this user. A separate data folder
+    /// (as dev.sh uses) is a separate device.
+    private static func loadIdentity(in folder: URL, name: String) -> SyncIdentity {
+        let file = folder.appendingPathComponent("device-key.bin")
+        if let data = try? Data(contentsOf: file), let key = try? Curve25519.Signing.PrivateKey(rawRepresentation: data) {
+            return SyncIdentity(key: key, name: name)
+        }
+        let identity = SyncIdentity(name: name)
+        try? identity.key.rawRepresentation.write(to: file, options: .atomic)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        return identity
+    }
+}

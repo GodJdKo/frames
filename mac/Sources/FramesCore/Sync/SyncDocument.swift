@@ -17,6 +17,27 @@ public final class SyncDocument {
 
     public func fork() -> SyncDocument { SyncDocument(document.fork()) }
 
+    /// This device joins another device's library: `theirs` is that library's document. What this device
+    /// had is added to it, never taken away from it: projects, templates and file details the other library
+    /// lacks are added, and where both have the same project this device's version is written over theirs.
+    public static func join(_ theirs: SyncDocument, mine: Library) throws -> SyncDocument {
+        var combined = try SyncTree.library(theirs.tree())
+        func merged<T: Identifiable>(_ list: [T], _ extra: [T]) -> [T] {
+            var out = list
+            for item in extra {
+                if let i = out.firstIndex(where: { $0.id == item.id }) { out[i] = item } else { out.append(item) }
+            }
+            return out
+        }
+        combined.projects = merged(combined.projects, mine.projects)
+        let templates = merged(combined.templates ?? [], mine.templates ?? [])
+        if !templates.isEmpty { combined.templates = templates }
+        let info = (combined.info ?? [:]).merging(mine.info ?? [:]) { _, own in own }
+        if !info.isEmpty { combined.info = info }
+        try theirs.absorb(combined)
+        return theirs
+    }
+
     // MARK: Writing
 
     /// Applies operations made on this device. A place whose parent another device deleted is skipped.

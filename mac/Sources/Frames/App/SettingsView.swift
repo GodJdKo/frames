@@ -66,6 +66,8 @@ struct SettingsView: View {
                     .font(.caption).foregroundStyle(problem == nil ? Color.secondary : Color.red)
             }
 
+            SyncSettings()
+
             ArenaSettings()
         }
         .formStyle(.grouped)

@@ -26,6 +26,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.graphics-design</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSLocalNetworkUsageDescription</key><string>Frames finds your other devices on this network to keep your library in sync.</string>
+  <key>NSBonjourServices</key><array><string>_frames-sync._tcp</string></array>
   <key>UTExportedTypeDeclarations</key><array><dict>
     <key>UTTypeIdentifier</key><string>local.frames.project</string>
     <key>UTTypeDescription</key><string>Frames Project</string>

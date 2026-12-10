@@ -4,7 +4,7 @@ Frames keeps the library in step between a person's own devices, without any ser
 near each other exchange changes directly. This file describes what both apps store and exchange, so the
 Mac, Windows and future phone apps stay compatible.
 
-Status: the document and its files exist (phase 1). Devices don't talk to each other yet.
+Status: paired devices on the same network sync their library (phase 2). Pictures and videos don't travel yet: they arrive in phase 3.
 
 ## Files in the data folder
 
@@ -12,6 +12,8 @@ Status: the document and its files exist (phase 1). Devices don't talk to each o
 | --- | --- |
 | `library.json` | Unchanged. Still written after every change, so backups, export and older versions keep working. |
 | `Sync/library.automerge` | The synced library as an [Automerge](https://automerge.org) document. |
+| `Sync/peers.json` | The paired devices: `[{ id, name, key }]`, `key` being the base64 public key. |
+| `Sync/device-key.bin` | This device's private key (Windows: encrypted with the system's user key). |
 | `device.json` | What only matters on this device: `{ selectedProjectID?, sections: { projectID: sectionID }, viewports: { sectionID: { offset, scale } } }`. Never synced. |
 
 On launch, anything `library.json` holds that the document lacks is taken into the document as a local
@@ -57,3 +59,42 @@ still holds what that step left. A change that arrived from another device in be
 `windows/tests/sync.test.ts` writes `docs/sync-fixtures.json` (order keys, trees and operations for a
 few edits of a real library) and the Mac tests (`SyncTests.swift`) check that Swift produces the same.
 After changing the sync code, run `FRAMES_UPDATE_FIXTURES=1 npm test` in `windows/` and commit the file.
+
+## Talking to another device
+
+**Finding each other.** Each device announces a Bonjour service of type `_frames-sync._tcp`, named after
+its id, with TXT entries `id`, `name` and `v=1`. Of two paired devices that see each other, the one whose
+id sorts first opens the connection.
+
+**Identity.** Each device has an Ed25519 key pair. Its id is the first 16 bytes of the SHA-256 of the raw
+32-byte public key, in upper-case hex.
+
+**Frames.** Everything on the wire is a frame: a 4-byte big-endian length, then that many bytes.
+
+**Hello.** Each side first sends, in clear, the JSON
+`{ protocol: "frames-sync-1", id, name, key, ephemeral, signature }`: `key` its public key, `ephemeral` a
+fresh X25519 public key for this connection only, `signature` its Ed25519 signature of the bytes of
+`frames-sync-1` followed by `ephemeral` (all base64). A hello whose id doesn't match its key, or whose
+signature fails, ends the connection.
+
+**Keys.** Both sides compute the X25519 secret of the two fresh keys. With `salt` = the two fresh public
+keys, the one that sorts first (byte by byte) first, HKDF-SHA256 gives 64 bytes with info
+`frames-sync-1 keys`: the side whose fresh key sorts first sends with bytes 0–31 and receives with 32–63.
+HKDF with info `frames-sync-1 code` gives 4 bytes: as a big-endian number modulo 1,000,000, padded to six
+digits, it is the pairing code.
+
+**Sealed frames.** After the hellos, each frame is ChaCha20-Poly1305 ciphertext followed by its 16-byte
+tag, with a nonce of 4 zero bytes and the frame's number in that direction (from 0, 8 bytes big-endian).
+The first byte of what it opens to says what follows: `1` an Automerge sync message, `2` a JSON control
+message, `3` a whole Automerge document.
+
+**Pairing.** A device that isn't paired may only pair. Both screens show the code; once the person
+confirms on a device, it sends `{ "type": "paired" }`. When a device has confirmed and received the other's
+`paired`, it saves the other in `peers.json`. The device that asked to pair then sends
+`{ "type": "send-document" }`, receives the other's whole document, adds its own projects, templates and
+file details to it (its own version wins where both have the same project), and uses that document from
+then on. This keeps one document history between devices that each had a library of their own.
+
+**Syncing.** Paired devices exchange Automerge sync messages until neither has anything to send, and
+again after every change on either side. A change that arrives is shown at once; changes typed here and
+not yet saved are replayed on top of it.
