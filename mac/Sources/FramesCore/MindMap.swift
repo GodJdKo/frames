@@ -431,17 +431,38 @@ public enum MindShape {
         return (rect, min(rect.height / 2, 12 * scale))
     }
 
-    /// A curve from the side of `parent` facing `child` to the near side of `child`.
+    /// A curve from the side of `parent` facing `child` to the near side of `child`: left or right,
+    /// or top or bottom when `child` is above or below.
     public static func branch(from parent: CGRect, to child: CGRect, scale: CGFloat = 1) -> CGPath {
-        let right = child.midX >= parent.midX
         let pad = 6 * scale
-        let start = CGPoint(x: right ? parent.maxX + pad : parent.minX - pad, y: parent.midY)
-        let end = CGPoint(x: right ? child.minX - pad : child.maxX + pad, y: child.midY)
-        let bend = (end.x - start.x) * 0.55
+        let start: CGPoint, end: CGPoint, control1: CGPoint, control2: CGPoint
+        if branchIsVertical(from: parent, to: child) {
+            let down = child.midY >= parent.midY
+            start = CGPoint(x: parent.midX, y: down ? parent.maxY + pad : parent.minY - pad)
+            end = CGPoint(x: child.midX, y: down ? child.minY - pad : child.maxY + pad)
+            let bend = (end.y - start.y) * 0.55
+            control1 = CGPoint(x: start.x, y: start.y + bend)
+            control2 = CGPoint(x: end.x, y: end.y - bend)
+        } else {
+            let right = child.midX >= parent.midX
+            start = CGPoint(x: right ? parent.maxX + pad : parent.minX - pad, y: parent.midY)
+            end = CGPoint(x: right ? child.minX - pad : child.maxX + pad, y: child.midY)
+            let bend = (end.x - start.x) * 0.55
+            control1 = CGPoint(x: start.x + bend, y: start.y)
+            control2 = CGPoint(x: end.x - bend, y: end.y)
+        }
         let path = CGMutablePath()
         path.move(to: start)
-        path.addCurve(to: end, control1: CGPoint(x: start.x + bend, y: start.y), control2: CGPoint(x: end.x - bend, y: end.y))
+        path.addCurve(to: end, control1: control1, control2: control2)
         return path
+    }
+
+    /// Whether a branch leaves from the top or bottom of `parent` rather than a side: when `child`
+    /// sits above or below it, overlapping it sideways. Ideas laid out in columns keep side branches.
+    public static func branchIsVertical(from parent: CGRect, to child: CGRect) -> Bool {
+        let horizontalGap = max(child.minX - parent.maxX, parent.minX - child.maxX)
+        let verticalGap = max(child.minY - parent.maxY, parent.minY - child.maxY)
+        return horizontalGap < 0 && verticalGap > 0
     }
 
     /// Branches get thinner further from the centre.

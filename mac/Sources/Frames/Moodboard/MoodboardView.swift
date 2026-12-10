@@ -370,7 +370,7 @@ struct MoodboardView: View {
                     }
                 }
                 interaction = .move(delta)
-                let overNote = NoteDropTargets.shared.hover(at: NSEvent.mouseLocation)
+                let overNote = NoteDropTargets.shared.hover(at: NSEvent.mouseLocation, link: noteLink(for: movingIDs))
                 if overNote != draggingToNote { withAnimation(Self.lift) { draggingToNote = overNote } }
             }
             .onEnded { _ in

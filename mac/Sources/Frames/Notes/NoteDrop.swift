@@ -28,27 +28,30 @@ final class NoteDropTargets {
             let selection = textView.selectedRange()
             if selection.length > 0 { return (c, selection) }
             let point = textView.convert(inWindow, from: nil)
-            return (c, NSRange(location: textView.characterIndexForInsertion(at: point), length: 0))
+            return (c, NSRange(location: c.dropLocation(at: point), length: 0))
         }
         return nil
     }
 
-    /// Follows a drag: says whether it is over a note, and shows the words a drop would link.
-    @discardableResult func hover(at screenPoint: NSPoint) -> Bool {
-        guard let (c, range) = target(at: screenPoint) else { hovered = nil; return false }
-        if hovered !== c {
-            hovered = c
-            if range.length > 0 { c.textView?.showFindIndicator(for: range) }
-        }
+    /// Follows a drag: says whether it is over a note, and shows there what a drop would do,
+    /// the words it would link lit up or the link written in faded, pushing the text aside.
+    @discardableResult func hover(at screenPoint: NSPoint, link: (NoteLink, String)?) -> Bool {
+        guard let (c, range) = target(at: screenPoint) else { end(); return false }
+        if hovered !== c { hovered?.clearPreview() }
+        hovered = c
+        if let (link, title) = link { c.preview(link, title: title, in: range) }
         return true
     }
 
-    func end() { hovered = nil }
+    func end() {
+        hovered?.clearPreview()
+        hovered = nil
+    }
 
     /// Drops a link at the pointer. True when a note took it.
     func drop(_ link: NoteLink, title: String, at screenPoint: NSPoint) -> Bool {
-        defer { hovered = nil }
-        guard let (c, range) = target(at: screenPoint) else { return false }
+        guard let (c, range) = target(at: screenPoint) else { end(); return false }
+        end()
         c.insertLink(link, title: title, in: range)
         if let textView = c.textView {
             textView.window?.makeFirstResponder(textView)
