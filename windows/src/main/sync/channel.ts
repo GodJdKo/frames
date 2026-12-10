@@ -147,8 +147,15 @@ export class Channel {
   readonly code: string
   private readonly out: Sealer
   private readonly in: Sealer
-  onMessage: (kind: Kind, body: Buffer) => void = () => {}
+  private handler?: (kind: Kind, body: Buffer) => void
+  /** Frames that came with the hello, before anyone listened: handed over once someone does. */
+  private readonly early: [Kind, Buffer][] = []
   onClose: () => void = () => {}
+
+  set onMessage(handler: (kind: Kind, body: Buffer) => void) {
+    this.handler = handler
+    for (const [kind, body] of this.early.splice(0)) handler(kind, body)
+  }
 
   constructor(private readonly socket: Socket, hello: Hello, keys: SessionKeys, peerKey: Buffer) {
     this.peer = { id: hello.id, name: hello.name, key: peerKey }
@@ -160,7 +167,8 @@ export class Channel {
   receive(sealed: Buffer) {
     const plain = this.in.open(sealed)
     if (plain.length < 1) throw new Error('empty frame')
-    this.onMessage(plain[0] as Kind, plain.subarray(1))
+    if (this.handler) this.handler(plain[0] as Kind, plain.subarray(1))
+    else this.early.push([plain[0] as Kind, plain.subarray(1)])
   }
 
   send(kind: Kind, body: Buffer | Uint8Array) {

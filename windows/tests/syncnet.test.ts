@@ -1,7 +1,8 @@
 import * as A from '@automerge/automerge'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { Sealer, deviceID, identityFrom, newIdentity, sessionKeys } from '../src/main/sync/channel'
+import { FrameReader, Hello, Kind, Sealer, checkHello, deviceID, frame, handshake, identityFrom, makeHello, newIdentity, sessionKeys } from '../src/main/sync/channel'
+import { connect, createServer } from 'node:net'
 import { PairingRequest, Peer, SyncEngine } from '../src/main/sync/engine'
 import { SyncDoc, absorb, applyOps, joinLibrary, newDoc, readTree } from '../src/main/syncDoc'
 import { deviceState, diff, fromTree, toTree } from '../src/shared/sync/tree'
@@ -60,6 +61,32 @@ describe('sync protocol', () => {
     const sealed = new Sealer(ka.send).seal(Buffer.from('hello'))
     expect(new Sealer(kb.receive).open(sealed).toString()).toBe('hello')
     expect(() => new Sealer(kb.send).open(sealed)).toThrow()
+  })
+})
+
+describe('handshake', () => {
+  it('keeps a message that comes in the same packet as the hello', async () => {
+    const server = createServer()
+    await new Promise<void>(r => server.listen(0, '127.0.0.1', () => r()))
+    const port = (server.address() as any).port
+    // A peer that writes its hello and a first message at once, as a fast device on the network may.
+    server.on('connection', socket => {
+      const { hello, ephemeralPrivate, ephemeral } = makeHello(newIdentity('Fast').identity)
+      const reader = new FrameReader(data => {
+        const theirs = checkHello(JSON.parse(data.toString('utf8')) as Hello)
+        const keys = sessionKeys(ephemeralPrivate, ephemeral, theirs.ephemeral)
+        const message = new Sealer(keys.send).seal(Buffer.concat([Buffer.from([Kind.Control]), Buffer.from('{"type":"paired"}')]))
+        socket.write(Buffer.concat([frame(Buffer.from(JSON.stringify(hello))), frame(message)]))
+      })
+      socket.on('data', chunk => reader.push(Buffer.from(chunk)))
+    })
+    const socket = connect({ host: '127.0.0.1', port })
+    try {
+      const channel = await handshake(socket, newIdentity('Slow').identity)
+      const got: string[] = []
+      channel.onMessage = (kind, body) => got.push(`${kind} ${body}`)
+      expect(got).toEqual(['2 {"type":"paired"}'])
+    } finally { socket.destroy(); server.close() }
   })
 })
 

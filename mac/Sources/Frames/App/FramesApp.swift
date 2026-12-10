@@ -9,10 +9,11 @@ struct FramesApp: App {
     var body: some Scene {
         Window("Frames", id: "main") {
             RootView()
+                // Inside .environment(store): it reads the store from the environment.
+                .modifier(PairingPresenter())
                 .environment(store)
                 .modifier(Themed())
                 .frame(minWidth: 760, minHeight: 480)
-                .modifier(PairingPresenter())
                 .onAppear {
                     delegate.attach(store)
                     store.startSync(deviceName: Host.current().localizedName ?? "Mac")

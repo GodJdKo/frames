@@ -53,8 +53,10 @@ export class SyncService {
   }
 
   stop() {
-    this.bonjour?.unpublishAll()
-    this.bonjour?.destroy()
+    // Say goodbye before closing, so other devices stop listing this one at once.
+    const bonjour = this.bonjour
+    bonjour?.unpublishAll(() => bonjour.destroy())
+    this.bonjour = undefined
     this.engine.stop()
   }
 
