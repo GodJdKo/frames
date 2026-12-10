@@ -117,7 +117,11 @@ struct MoodboardView: View {
             .contentShape(Rectangle())
             .onDrop(of: MediaImport.dropTypes, isTargeted: $isDropTarget) { providers, location in
                 let point = viewport.toCanvas(location)
-                MediaImport.receive(providers, store: store) { place($0, around: point) }
+                // On a mind map, pictures dropped on an idea hang from it as new branches.
+                let target = board.isMindMap ? node(at: point, excluding: []) : nil
+                MediaImport.receive(providers, store: store) { refs in
+                    if let target { hang(refs, from: target) } else { place(refs, around: point) }
+                }
                 return true
             }
             .background(WorkspaceEvents(onKey: handle, onScroll: scroll, onMagnify: magnify))
@@ -862,6 +866,16 @@ struct MoodboardView: View {
             }
         }
         store.endCoalescing()
+    }
+
+    private func hang(_ assets: [AssetRef], from parent: UUID) {
+        let items = assets.map { asset -> CanvasItem in
+            let width: CGFloat = 160
+            return CanvasItem(content: .image(asset), frame: CGRect(x: 0, y: 0, width: width, height: width / max(asset.aspectRatio, 0.1)))
+        }
+        withAnimation(Self.settleSpring) { edit { b in for item in items { b.addChild(item, to: parent) } } }
+        selection = Set(items.map(\.id))
+        if let last = items.last { keepVisible(last.id) }
     }
 
     private func place(_ assets: [AssetRef], around point: CGPoint) {
