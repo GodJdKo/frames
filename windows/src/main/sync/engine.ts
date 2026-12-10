@@ -3,7 +3,7 @@
 
 import * as A from '@automerge/automerge'
 import { Server, Socket, createServer, connect } from 'node:net'
-import { Channel, Control, Identity, Kind, handshake } from './channel'
+import { Channel, Control, Identity, Kind, filePart, handshake, readFilePart } from './channel'
 import type { SyncDoc } from '../syncDoc'
 
 export interface Peer { id: string; name: string; key: string }
@@ -17,6 +17,21 @@ export interface Library {
   join(doc: SyncDoc): void
 }
 
+/** The picture, video, sound and font files, as the engine needs them (docs/sync.md, "Files"). */
+export interface FileStore {
+  /** Files the library refers to and this device lacks, the most wanted first. Each has a known size and hash. */
+  wanted(): string[]
+  /** Bytes of a file this device has, or undefined when it hasn't. */
+  read(name: string, offset: number, length: number): { data: Buffer; total: number } | undefined
+  /** How much of a file has already arrived. */
+  received(name: string): number
+  /** Stores a piece. 'done' once the whole file is in and matches its hash; 'bad' when it doesn't (it is thrown away). */
+  write(name: string, offset: number, total: number, data: Buffer): 'more' | 'done' | 'bad'
+}
+
+/** Each request asks for this much of a file. */
+export const FILE_PART = 512 * 1024
+
 export interface PairingRequest { id: string; name: string; code: string; outgoing: boolean }
 
 export interface EngineEvents {
@@ -28,6 +43,8 @@ export interface EngineEvents {
   connections(ids: string[]): void
   /** The list of paired devices changed: save it. */
   peers(peers: Peer[]): void
+  /** A file arrived whole. */
+  fileArrived?(name: string): void
 }
 
 interface Link {
@@ -40,16 +57,37 @@ interface Link {
   outgoing?: boolean
   /** Waiting for the other device's whole library, after pairing from this side. */
   joining?: boolean
+  /** The file being fetched from this device, and those it said it doesn't have. */
+  fetching?: string
+  lacks: Set<string>
   timer?: ReturnType<typeof setTimeout>
 }
 
 export class SyncEngine {
   private server?: Server
   private readonly links = new Map<string, Link>()
+  /** Devices this one is connecting to. */
+  private readonly dialing = new Set<string>()
   private peers: Peer[]
 
-  constructor(private readonly identity: Identity, private readonly library: Library, peers: Peer[], private readonly events: EngineEvents) {
+  constructor(private readonly identity: Identity, private readonly library: Library, peers: Peer[], private readonly events: EngineEvents,
+    private readonly files?: FileStore) {
     this.peers = peers
+  }
+
+  /** Asks connected devices for the files this one lacks, one file per device at a time. */
+  fetchFiles() {
+    if (!this.files) return
+    const busy = new Set([...this.links.values()].map(l => l.fetching).filter(Boolean))
+    const wanted = this.files.wanted().filter(name => !busy.has(name))
+    for (const link of this.links.values()) {
+      if (!link.trusted || link.joining || link.fetching) continue
+      const name = wanted.find(n => !link.lacks.has(n))
+      if (!name) continue
+      wanted.splice(wanted.indexOf(name), 1)
+      link.fetching = name
+      link.channel.control({ type: 'want', name, offset: this.files.received(name) })
+    }
   }
 
   get port() { const a = this.server?.address(); return typeof a === 'object' && a ? a.port : 0 }
@@ -74,11 +112,12 @@ export class SyncEngine {
 
   /** Connects to a device seen on the network. `pairing` asks to pair with it; otherwise it must be paired already. */
   connect(host: string, port: number, id: string, pairing = false) {
-    if (this.links.has(id)) return
+    if (this.links.has(id) || this.dialing.has(id)) return
     if (!pairing && !this.isPaired(id)) return
     const socket = connect({ host, port })
     socket.on('error', () => socket.destroy())
-    this.accept(socket, pairing)
+    this.dialing.add(id)
+    void this.accept(socket, pairing).finally(() => this.dialing.delete(id))
   }
 
   /** The person confirmed (or refused) the code shown for a pairing. */
@@ -110,7 +149,7 @@ export class SyncEngine {
     const id = channel.peer.id
     const known = this.peers.find(p => p.id === id)
     if (this.links.has(id) || (known && known.key !== channel.peer.key.toString('base64'))) return channel.close()
-    const link: Link = { channel, state: A.initSyncState(), trusted: !!known }
+    const link: Link = { channel, state: A.initSyncState(), trusted: !!known, lacks: new Set() }
     this.links.set(id, link)
     channel.onClose = () => {
       if (this.links.get(id) !== link) return
@@ -122,6 +161,7 @@ export class SyncEngine {
     if (link.trusted) {
       this.events.connections(this.connected)
       this.sendSync(link)
+      this.fetchFiles()
     } else {
       // Someone this device doesn't know: they may only pair, and only with the person's say-so.
       link.outgoing = pairing
@@ -136,6 +176,14 @@ export class SyncEngine {
       if (message.type === 'paired' && !link.trusted) {
         link.confirmedThere = true
         this.maybePaired(id, link)
+      } else if (message.type === 'want' && link.trusted) {
+        const part = this.files?.read(message.name, message.offset, FILE_PART)
+        if (part) link.channel.send(Kind.File, filePart(message.name, message.offset, part.total, part.data))
+        else link.channel.control({ type: 'missing', name: message.name })
+      } else if (message.type === 'missing' && link.fetching === message.name) {
+        link.lacks.add(message.name)
+        link.fetching = undefined
+        this.fetchFiles()
       } else if (message.type === 'send-document' && link.trusted) {
         link.state = A.initSyncState()
         link.channel.send(Kind.Document, A.save(this.library.doc()))
@@ -143,13 +191,23 @@ export class SyncEngine {
       return
     }
     if (!link.trusted) throw new Error('not paired')
-    if (kind === Kind.Document) {
+    if (kind === Kind.File) {
+      const part = readFilePart(body)
+      if (!this.files || part.name !== link.fetching) return
+      const result = this.files.write(part.name, part.offset, part.total, part.data)
+      if (result === 'more') return link.channel.control({ type: 'want', name: part.name, offset: part.offset + part.data.length })
+      link.fetching = undefined
+      if (result === 'done') this.events.fileArrived?.(part.name)
+      else link.lacks.add(part.name)
+      this.fetchFiles()
+    } else if (kind === Kind.Document) {
       if (!link.joining) return
       link.joining = false
       this.library.join(A.load(new Uint8Array(body)))
       link.state = A.initSyncState()
       this.sendSync(link)
       this.localChange()
+      this.fetchFiles()
     } else if (kind === Kind.Sync && !link.joining) {
       const before = A.getHeads(this.library.doc())
       const [doc, state] = A.receiveSyncMessage(this.library.doc(), link.state, new Uint8Array(body))
@@ -157,6 +215,7 @@ export class SyncEngine {
       const changed = A.getHeads(doc).join() !== before.join()
       this.library.update(doc, changed)
       this.sendSync(link)
+      if (changed) this.fetchFiles()
       if (changed) for (const other of this.links.values()) if (other !== link && other.trusted && !other.joining) this.sendSync(other)
     }
   }
@@ -177,6 +236,7 @@ export class SyncEngine {
     this.events.peers(this.peers)
     this.events.pairingEnded(id, true)
     this.events.connections(this.connected)
+    this.fetchFiles()
     // The device that asked joins the other's library; the other just starts syncing.
     if (link.outgoing) {
       link.joining = true

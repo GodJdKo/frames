@@ -105,6 +105,8 @@ public enum SyncTree {
     public static let keyed: Set<String> = ["projects", "sections", "frames", "items", "templates", "categories", "colors", "strokes"]
     /// Words people type. Two devices editing one of these at once are merged letter by letter.
     public static let textFields: Set<String> = ["name", "note", "title", "author", "sample", "scene"]
+    /// Parts of the document the library itself doesn't hold. They are carried over untouched.
+    public static let documentOnly = ["assets"]
 
     public static func isText(_ path: [String]) -> Bool {
         guard let last = path.last else { return false }
@@ -127,7 +129,9 @@ public enum SyncTree {
                 return .object(p)
             })
         }
-        return keyLists(.object(lib), base: base)
+        guard case .object(var tree) = keyLists(.object(lib), base: base) else { return .object([:]) }
+        for key in documentOnly { if let kept = base?[key] { tree[key] = kept } }
+        return .object(tree)
     }
 
     private static func withoutViewport(_ section: Json) -> Json {
@@ -179,6 +183,7 @@ public enum SyncTree {
     /// Back to a library, with this device's own view state put back in.
     public static func library(_ tree: Json, device: DeviceState = DeviceState()) throws -> Library {
         guard case .object(var lib) = unkeyLists(tree) else { return Library() }
+        for key in documentOnly { lib[key] = nil }
         var projects: [Json] = []
         if case .array(let list)? = lib["projects"] {
             projects = list.map { project in

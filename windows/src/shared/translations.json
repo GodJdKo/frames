@@ -281,6 +281,12 @@
   "Anordnen",
   "Disponi"
  ],
+ "Arrives with the next sync on the same Wi-Fi": [
+  "Arrivera à la prochaine synchro sur le même Wi-Fi",
+  "Llegará con la próxima sincronización en la misma red wifi",
+  "Kommt mit der nächsten Synchronisierung im selben WLAN",
+  "Arriverà con la prossima sincronizzazione sulla stessa rete Wi-Fi"
+ ],
  "Arrow": [
   "Flèche",
   "Flecha",
@@ -1348,6 +1354,12 @@
   "Abrir archivo de proyecto…",
   "Projektdatei öffnen…",
   "Apri file di progetto…"
+ ],
+ "Open source": [
+  "Ouvrir la source",
+  "Abrir la fuente",
+  "Quelle öffnen",
+  "Apri la fonte"
  ],
  "Open source page": [
   "Ouvrir la page source",

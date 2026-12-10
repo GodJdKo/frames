@@ -16,6 +16,7 @@ export interface FramesApi {
   syncPair(id: string): Promise<void>
   syncConfirm(id: string, yes: boolean): Promise<void>
   syncForget(id: string): Promise<void>
+  onAssetArrived(handler: (name: string) => void): void
   onSyncStatus(handler: (status: SyncStatus) => void): void
   onSyncPairing(handler: (request: PairingRequest) => void): void
   onSyncPairingEnded(handler: (id: string, paired: boolean) => void): void

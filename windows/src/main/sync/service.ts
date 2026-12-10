@@ -4,7 +4,7 @@ import { Bonjour, Service } from 'bonjour-service'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Identity, identityFrom, newIdentity } from './channel'
-import { EngineEvents, Library, Peer, PairingRequest, SyncEngine } from './engine'
+import { EngineEvents, FileStore, Library, Peer, PairingRequest, SyncEngine } from './engine'
 
 export const SERVICE_TYPE = 'frames-sync'
 
@@ -21,6 +21,7 @@ export interface ServiceEvents {
   status(status: SyncStatus): void
   pairing(request: PairingRequest): void
   pairingEnded(id: string, paired: boolean): void
+  fileArrived(name: string): void
 }
 
 export class SyncService {
@@ -28,8 +29,10 @@ export class SyncService {
   private readonly identity: Identity
   private bonjour?: Bonjour
   private readonly seen = new Map<string, { name: string; host: string; port: number }>()
+  private retry?: ReturnType<typeof setInterval>
 
-  constructor(private readonly folder: string, deviceName: string, keychain: Keychain, library: Library, private readonly events: ServiceEvents) {
+  constructor(private readonly folder: string, deviceName: string, keychain: Keychain, library: Library, private readonly events: ServiceEvents,
+    files?: FileStore) {
     mkdirSync(folder, { recursive: true })
     this.identity = this.loadIdentity(deviceName, keychain)
     const engineEvents: EngineEvents = {
@@ -37,8 +40,9 @@ export class SyncService {
       pairingEnded: (id, paired) => { events.pairingEnded(id, paired); this.publishStatus() },
       connections: () => this.publishStatus(),
       peers: peers => { this.savePeers(peers); this.publishStatus() },
+      fileArrived: name => events.fileArrived(name),
     }
-    this.engine = new SyncEngine(this.identity, library, this.loadPeers(), engineEvents)
+    this.engine = new SyncEngine(this.identity, library, this.loadPeers(), engineEvents, files)
   }
 
   get id() { return this.identity.id }
@@ -50,6 +54,9 @@ export class SyncService {
     const browser = this.bonjour.find({ type: SERVICE_TYPE })
     browser.on('up', (s: Service) => this.found(s))
     browser.on('down', (s: Service) => { const id = s.txt?.id; if (id) { this.seen.delete(id); this.publishStatus() } })
+    // Bonjour doesn't always tell when a device's connection drops and it comes back: try again now and then.
+    this.retry = setInterval(() => this.reconnect(), 5000)
+    this.retry.unref?.()
   }
 
   stop() {
@@ -57,6 +64,8 @@ export class SyncService {
     const bonjour = this.bonjour
     bonjour?.unpublishAll(() => bonjour.destroy())
     this.bonjour = undefined
+    clearInterval(this.retry)
+    this.retry = undefined
     this.engine.stop()
   }
 
@@ -65,9 +74,14 @@ export class SyncService {
     if (!id || id === this.identity.id) return
     const host = s.addresses?.find(a => a.includes('.')) ?? s.host
     this.seen.set(id, { name: String(s.txt?.name ?? s.name), host, port: s.port })
-    // Of two paired devices, the one with the smaller id makes the connection, so they never cross.
-    if (this.engine.isPaired(id) && this.identity.id < id) this.engine.connect(host, s.port, id)
+    this.reconnect()
     this.publishStatus()
+  }
+
+  /** Connects to paired devices in sight that aren't connected. */
+  private reconnect() {
+    // Of two paired devices, the one with the smaller id makes the connection, so they never cross.
+    for (const [id, s] of this.seen) if (this.engine.isPaired(id) && this.identity.id < id) this.engine.connect(s.host, s.port, id)
   }
 
   /** The person chose a device nearby to pair with. */
@@ -78,6 +92,7 @@ export class SyncService {
   confirm(id: string, yes: boolean) { this.engine.confirm(id, yes) }
   forget(id: string) { this.engine.forget(id) }
   localChange() { this.engine.localChange() }
+  fetchFiles() { this.engine.fetchFiles() }
 
   status(): SyncStatus {
     const connected = new Set(this.engine.connected)

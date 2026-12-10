@@ -90,7 +90,7 @@ public final class SyncChannel {
     enum Failure: Error { case badFrame, badHello, closed }
 
     /// What a sealed frame carries: its first byte says what the rest is.
-    public enum Kind: UInt8 { case sync = 1, control = 2, document = 3 }
+    public enum Kind: UInt8 { case sync = 1, control = 2, document = 3, file = 4 }
 
     public private(set) var peerID = ""
     public private(set) var peerName = ""
@@ -121,7 +121,7 @@ public final class SyncChannel {
             MainActor.assumeIsolated {
                 switch state {
                 case .ready: self?.sendHello()
-                case .failed, .cancelled: self?.close()
+                case .failed, .cancelled, .waiting: self?.close()
                 default: break
                 }
             }
@@ -146,8 +146,25 @@ public final class SyncChannel {
         } catch { close() }
     }
 
-    func control(_ message: [String: String]) {
+    func control(_ message: [String: Any]) {
         send(.control, (try? JSONSerialization.data(withJSONObject: message)) ?? Data())
+    }
+
+    /// A piece of a file: a 2-byte length, a JSON header `{ name, offset, total }`, then the bytes.
+    static func filePart(name: String, offset: Int, total: Int, data: Data) -> Data {
+        let head = (try? JSONSerialization.data(withJSONObject: ["name": name, "offset": offset, "total": total])) ?? Data()
+        return Data([UInt8(head.count >> 8), UInt8(head.count & 0xFF)]) + head + data
+    }
+
+    static func readFilePart(_ body: Data) throws -> (name: String, offset: Int, total: Int, data: Data) {
+        let bytes = [UInt8](body.prefix(2))
+        guard bytes.count == 2 else { throw Failure.badFrame }
+        let size = Int(bytes[0]) << 8 | Int(bytes[1])
+        guard body.count >= 2 + size,
+              let head = try JSONSerialization.jsonObject(with: body.dropFirst(2).prefix(size)) as? [String: Any],
+              let name = head["name"] as? String, let offset = head["offset"] as? Int, let total = head["total"] as? Int
+        else { throw Failure.badFrame }
+        return (name, offset, total, Data(body.dropFirst(2 + size)))
     }
 
     // MARK: Frames

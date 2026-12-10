@@ -6,7 +6,11 @@ import { connect, createServer } from 'node:net'
 import { PairingRequest, Peer, SyncEngine } from '../src/main/sync/engine'
 import { SyncDoc, absorb, applyOps, joinLibrary, newDoc, readTree } from '../src/main/syncDoc'
 import { deviceState, diff, fromTree, toTree } from '../src/shared/sync/tree'
-import { generateKeyPairSync } from 'node:crypto'
+import { createHash, generateKeyPairSync, randomBytes } from 'node:crypto'
+import { mkdirSync, mkdtempSync, writeFileSync, existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { AssetFiles, listOwnFiles } from '../src/main/sync/files'
 
 const library = () => JSON.parse(readFileSync('tests/fixtures/mac-library.json', 'utf8'))
 const until = async (test: () => boolean, ms = 3000) => {
@@ -17,7 +21,12 @@ const until = async (test: () => boolean, ms = 3000) => {
 /** One device: its document, its engine, and what it was asked. */
 function device(name: string, lib: any) {
   const { identity } = newIdentity(name)
+  const root = mkdtempSync(join(tmpdir(), 'frames-sync-'))
+  const assets = join(root, 'Assets')
+  mkdirSync(assets)
   const d = {
+    assets,
+    arrived: [] as string[],
     doc: absorb(newDoc(), lib) as SyncDoc,
     lib,
     requests: [] as PairingRequest[],
@@ -41,7 +50,8 @@ function device(name: string, lib: any) {
     pairingEnded: () => {},
     connections: () => {},
     peers: p => { d.peers = p },
-  })
+    fileArrived: n => d.arrived.push(n),
+  }, new AssetFiles(assets, join(root, 'incoming'), () => readTree(d.doc), () => undefined))
   return { d, identity }
 }
 
@@ -136,3 +146,47 @@ describe('two devices on one network', () => {
   })
 })
 
+
+describe('files', () => {
+  it('fetches the files a device lacks, in pieces, and keeps them once they match', async () => {
+    const lib = library()
+    const mac = device('Mac', lib).d
+    const pc = device('PC', lib).d
+    // Every file the library uses exists on the Mac: two of them big enough to come in several pieces.
+    const names = [...new Set(lib.projects.flatMap((p: any) => p.sections.flatMap((s: any) =>
+      (s.content.moodboard?._0.items ?? []).flatMap((i: any) => i.content.image ? [i.content.image._0.fileName] : [])
+        .concat((s.content.storyboard?._0.frames ?? []).map((f: any) => f.asset.fileName)))))] as string[]
+    expect(names.length).toBeGreaterThan(2)
+    names.forEach((n, i) => writeFileSync(join(mac.assets, n), randomBytes(i < 2 ? 1_300_000 : 2000)))
+    mac.doc = applyOps(mac.doc, await listOwnFiles(readTree(mac.doc), mac.assets))
+    const port = await mac.engine.listen()
+    try {
+      pc.engine.connect('127.0.0.1', port, 'x', true)
+      await until(() => mac.requests.length === 1 && pc.requests.length === 1)
+      mac.engine.confirm(mac.requests[0].id, true)
+      pc.engine.confirm(pc.requests[0].id, true)
+      await until(() => names.every(n => existsSync(join(pc.assets, n))), 8000)
+      expect(pc.arrived.sort()).toEqual([...names].sort())
+    } finally { mac.engine.stop(); pc.engine.stop() }
+  }, 20000)
+})
+
+describe('file pieces', () => {
+  it('throws away a file that does not match its hash, and resumes one cut short', () => {
+    const root = mkdtempSync(join(tmpdir(), 'frames-files-'))
+    mkdirSync(join(root, 'Assets'))
+    const good = randomBytes(1000)
+    const sha256 = createHash('sha256').update(good).digest('hex')
+    const tree: any = { projects: { P: { sections: { S: { content: { storyboard: { _0: { frames: { F: { asset: { fileName: 'A.png' } } } } } } } } } }, assets: { 'A.png': { sha256, bytes: 1000 } } }
+    const files = new AssetFiles(join(root, 'Assets'), join(root, 'incoming'), () => tree, () => undefined)
+    expect(files.wanted()).toEqual(['A.png'])
+    expect(files.write('A.png', 0, 1000, randomBytes(400))).toBe('more')
+    expect(files.received('A.png')).toBe(400)
+    expect(files.write('A.png', 400, 1000, randomBytes(600))).toBe('bad')
+    expect(files.received('A.png')).toBe(0)
+    expect(files.write('A.png', 0, 1000, good.subarray(0, 300))).toBe('more')
+    expect(files.write('A.png', 300, 1000, good.subarray(300))).toBe('done')
+    expect(files.wanted()).toEqual([])
+    expect(files.read('A.png', 0, 10)?.total).toBe(1000)
+  })
+})

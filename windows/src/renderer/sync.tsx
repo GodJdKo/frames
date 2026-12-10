@@ -12,8 +12,16 @@ const listeners = new Set<() => void>()
 const set = (change: Partial<SyncState>) => { state = { ...state, ...change }; listeners.forEach(l => l()) }
 const useSync = () => useSyncExternalStore(cb => { listeners.add(cb); return () => listeners.delete(cb) }, () => state)
 
+// Files that arrived from another device, counted so that views showing them load them again.
+const arrivals = new Map<string, number>()
+const arrivalListeners = new Set<() => void>()
+export function useArrival(name: string): number {
+  return useSyncExternalStore(cb => { arrivalListeners.add(cb); return () => arrivalListeners.delete(cb) }, () => arrivals.get(name) ?? 0)
+}
+
 export function startSync() {
   window.studio.onLibraryChanged(tree => receiveRemote(tree))
+  window.studio.onAssetArrived(name => { arrivals.set(name, (arrivals.get(name) ?? 0) + 1); arrivalListeners.forEach(l => l()) })
   window.studio.onSyncStatus(status => set({ status }))
   window.studio.onSyncPairing(pairing => set({ pairing, confirmed: false }))
   window.studio.onSyncPairingEnded((id, paired) => {
