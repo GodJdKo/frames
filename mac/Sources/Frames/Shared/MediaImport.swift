@@ -136,11 +136,14 @@ enum MediaImport {
         case .web(let url):
             let found = try await arena.mediaFile(for: url)
             defer { try? FileManager.default.removeItem(at: found.file) }
-            return (try await assets.importMedia(at: found.file), found.info)
+            // It can be downloaded again, so a preview is enough to keep.
+            return (try await assets.importMedia(at: found.file, previewOnly: found.info.original != nil), found.info)
         case .data(let data):
             return (try assets.importImage(data: data), nil)
-        case .credited(let inner, let info):
-            return (try await resolve(inner, assets: assets, arena: arena).asset, info)
+        case .credited(let inner, var info):
+            let result = try await resolve(inner, assets: assets, arena: arena)
+            info.original = info.original ?? result.info?.original
+            return (result.asset, info)
         case .anyOf(let forms):
             var last: Error = AssetError.notAnImage
             for form in forms {

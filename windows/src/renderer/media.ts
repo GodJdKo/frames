@@ -79,7 +79,7 @@ export function webPickFrom(d: { link: string; image: string; title: string }, s
 
 /** Everything a drop could mean: files, or addresses dragged out of a web page. */
 export async function importDrop(dt: DataTransfer): Promise<Imported[]> {
-  const files = [...dt.files].filter(f => /^(image|video)\//.test(f.type) || /\.(png|jpe?g|gif|webp|bmp|avif|tiff?|heic|mp4|m4v|mov|webm)$/i.test(f.name))
+  const files = [...dt.files].filter(f => /^(image|video)\//.test(f.type) || /\.(png|jpe?g|gif|webp|bmp|avif|jxl|tiff?|heic|mp4|m4v|mov|webm)$/i.test(f.name))
   if (files.length) return importFiles(files)
   const recent = lastWebDrag && Date.now() - lastWebDrag.at < 60_000 ? lastWebDrag : undefined
   lastWebDrag = undefined

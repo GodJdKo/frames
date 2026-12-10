@@ -34,16 +34,24 @@ public struct AssetInfo: Codable, Equatable, Sendable {
     /// An online video the file stands in for, such as a YouTube video whose
     /// thumbnail is stored. Boards play the video in its place.
     public var video: URL?
+    /// The address the full picture was downloaded from. When it is set and the stored
+    /// file is smaller than the picture, the stored file is a preview and the full
+    /// picture is fetched from here when it is needed.
+    public var original: URL?
 
-    public init(source: URL? = nil, author: String? = nil, title: String? = nil, tags: [String]? = nil, video: URL? = nil) {
+    public init(source: URL? = nil, author: String? = nil, title: String? = nil, tags: [String]? = nil, video: URL? = nil,
+                original: URL? = nil) {
         self.source = source
         self.author = author
         self.title = title
         self.tags = tags
         self.video = video
+        self.original = original
     }
 
-    public var isEmpty: Bool { source == nil && author == nil && title == nil && (tags ?? []).isEmpty && video == nil }
+    public var isEmpty: Bool {
+        source == nil && author == nil && title == nil && (tags ?? []).isEmpty && video == nil && original == nil
+    }
 
     public static func tags(from text: String) -> [String] {
         var seen: Set<String> = []
@@ -723,5 +731,27 @@ public struct Library: Codable, Equatable, Sendable {
 
     public var referencedAssetNames: Set<String> {
         Set((projects + (templates ?? []).map(\.project)).flatMap { $0.sections.flatMap(\.fileNames) })
+    }
+
+    /// Every asset used by a project or template.
+    public var allAssets: [AssetRef] {
+        (projects + (templates ?? []).map(\.project)).flatMap { $0.sections.flatMap(\.assets) }
+    }
+
+    /// Download addresses of pictures stored as previews, by file name.
+    public var originalAddresses: [String: URL] {
+        (info ?? [:]).compactMapValues(\.original)
+    }
+
+    /// A copy whose references to the files in `renamed` point at their new names,
+    /// wherever they appear (frames, canvas items, templates, file info).
+    /// File names are unique UUIDs, so replacing the quoted name is exact.
+    static func renamingAssets(in library: Library, _ renamed: [String: String]) -> Library? {
+        guard let data = try? JSONEncoder().encode(library),
+              var text = String(data: data, encoding: .utf8) else { return nil }
+        for (old, new) in renamed {
+            text = text.replacingOccurrences(of: "\"\(old)\"", with: "\"\(new)\"")
+        }
+        return try? JSONDecoder().decode(Library.self, from: Data(text.utf8))
     }
 }

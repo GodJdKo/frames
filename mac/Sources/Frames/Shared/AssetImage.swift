@@ -12,6 +12,8 @@ struct AssetImage: View {
     var fill = false
 
     @State private var loaded: (name: String, image: CGImage)?
+    /// Bumped when the full picture behind a preview arrives, to decode again.
+    @State private var generation = 0
 
     private var bucket: Int {
         // When filling, the image can overflow the box along one axis.
@@ -45,7 +47,12 @@ struct AssetImage: View {
             .frame(width: size.width, height: size.height)
             .clipped()
             .contentShape(Rectangle())
-            .task(id: "\(asset.fileName)@\(bucket)") {
+            .onReceive(NotificationCenter.default.publisher(for: OriginalCache.didArrive)) { note in
+                guard note.object as? String == asset.fileName else { return }
+                store.thumbnails.forget(asset.fileName)
+                generation += 1
+            }
+            .task(id: "\(asset.fileName)@\(bucket)#\(generation)") {
                 let (cache, asset, bucket) = (store.thumbnails, asset, bucket)
                 let result = await Task.detached(priority: .userInitiated) {
                     cache.image(asset, bucket: bucket)

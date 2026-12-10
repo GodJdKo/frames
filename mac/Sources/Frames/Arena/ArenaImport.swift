@@ -19,7 +19,12 @@ enum ArenaImport {
                 $0.items.append(CanvasItem(content: .text(string, .small), frame: CGRect(
                     x: center.x - width / 2, y: center.y - height / 2, width: width, height: height)))
             }
-        case .image(let url, let mime), .video(let url, let mime):
+        case .image(let url, _):
+            // Downloaded by address, so the original stays reachable and a preview can be kept.
+            MediaImport.add([.credited(.web(url), block.credit)], store: store) { refs in
+                place(refs, in: section, of: projectID, store: store)
+            }
+        case .video(let url, let mime):
             let downloaded = try await ArenaClient.download(url)
             let named = FileManager.default.temporaryDirectory
                 .appendingPathComponent("\(UUID().uuidString).\(ArenaDrag.fileExtension(mime))")
