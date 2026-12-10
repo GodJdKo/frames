@@ -32,6 +32,11 @@ struct MoodboardView: View {
     @State private var dropTarget: UUID?
     /// Mind map: a branch being pulled out of the selected item.
     @State private var linkDrag: LinkDrag?
+    /// Mind map: where dragged ideas will end up if let go now, when that differs from under the pointer.
+    @State private var dragPreview: [UUID: CGRect] = [:]
+
+    private static let lift = Animation.spring(response: 0.28, dampingFraction: 0.72)
+    private static let settleSpring = Animation.spring(response: 0.38, dampingFraction: 0.78)
 
     private static let space = "moodboard"
 
@@ -81,7 +86,11 @@ struct MoodboardView: View {
                 if size != .zero {
                     ForEach(board.groupStyles ?? []) { style in groupFrame(style) }
                     if board.links != nil || linkDrag != nil { branches }
-                    ForEach(shownItems) { item in itemView(item) }
+                    if !dragPreview.isEmpty { ghosts }
+                    ForEach(shownItems) { item in
+                        itemView(item)
+                            .transition(.scale(scale: 0.6, anchor: .center).combined(with: .opacity))
+                    }
                     if board.isMindMap { mindHandles }
                 }
                 if let x = guides.vertical {
@@ -243,7 +252,56 @@ struct MoodboardView: View {
         .gesture(moveGesture(item), including: isEditing ? .subviews : .all)
         .contextMenu { menu(for: item) }
         .rotationEffect(.degrees(displayedRotation(item)))
+        // Picked up: a little larger, with a shadow, so it reads as held above the board.
+        .scaleEffect(isLifted(item) ? 1.04 : 1)
+        .shadow(color: .black.opacity(isLifted(item) ? 0.35 : 0), radius: isLifted(item) ? 10 : 0, y: isLifted(item) ? 6 : 0)
+        .opacity(dragPreview[item.id] != nil ? 0.75 : 1)
+        .animation(Self.lift, value: isLifted(item))
         .offset(x: rect.minX, y: rect.minY)
+    }
+
+    private func isLifted(_ item: CanvasItem) -> Bool {
+        if case .move(let d) = interaction, d != .zero { return movingIDs.contains(item.id) }
+        return false
+    }
+
+    /// The top of a drag: the dragged items not hanging from another dragged one.
+    private var dragTops: Set<UUID> {
+        selection.filter { board.parent(of: $0).map { !selection.contains($0) } ?? true }
+    }
+
+    /// What letting go now would do: dragged items moved by `delta`, hung from the target, or nudged off others.
+    private func landing(_ delta: CGSize, target: UUID?) -> Moodboard {
+        var copy = board
+        let ids = movingIDs
+        for i in copy.items.indices where ids.contains(copy.items[i].id) {
+            copy.items[i].frame = copy.items[i].frame.offsetBy(dx: delta.width, dy: delta.height)
+        }
+        if let target {
+            for id in dragTops where copy.link(id, to: target) { copy.place(id, under: target) }
+        } else if copy.keepsLayout {
+            copy.settle(ids)
+        }
+        return copy
+    }
+
+    /// Outlines where dragged ideas will land, so the outcome is clear before letting go.
+    private var ghosts: some View {
+        ForEach(dragPreview.keys.sorted { $0.uuidString < $1.uuidString }, id: \.self) { id in
+            if let rect = dragPreview[id] {
+                let screen = viewport.toScreen(rect)
+                let look = MindShape.node(CGRect(origin: .zero, size: screen.size), scale: viewport.scale)
+                RoundedRectangle(cornerRadius: look.radius, style: .continuous)
+                    .fill(accent.opacity(0.10))
+                    .overlay(RoundedRectangle(cornerRadius: look.radius, style: .continuous)
+                        .strokeBorder(accent.opacity(0.8), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
+                    .frame(width: look.rect.width, height: look.rect.height)
+                    .offset(x: screen.minX + look.rect.minX, y: screen.minY + look.rect.minY)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+                    .animation(Self.lift, value: rect)
+            }
+        }
     }
 
     private func moveGesture(_ item: CanvasItem, onDoubleClick: (() -> Void)? = nil) -> some Gesture {
@@ -276,20 +334,34 @@ struct MoodboardView: View {
                     guides = snap
                 }
                 if board.isMindMap {
-                    dropTarget = node(at: viewport.toCanvas(value.location), excluding: movingIDs)
+                    let target = node(at: viewport.toCanvas(value.location), excluding: movingIDs)
+                    if target != dropTarget { withAnimation(Self.lift) { dropTarget = target } }
+                    let landed = landing(delta, target: target)
+                    var preview: [UUID: CGRect] = [:]
+                    for item in landed.items where movingIDs.contains(item.id) {
+                        guard let start = board.items.first(where: { $0.id == item.id })?.frame else { continue }
+                        let held = start.offsetBy(dx: delta.width, dy: delta.height)
+                        if abs(held.minX - item.frame.minX) > 1 || abs(held.minY - item.frame.minY) > 1 { preview[item.id] = item.frame }
+                    }
+                    if preview.keys.sorted(by: { $0.uuidString < $1.uuidString }) != dragPreview.keys.sorted(by: { $0.uuidString < $1.uuidString }) {
+                        withAnimation(Self.lift) { dragPreview = preview }
+                    } else {
+                        dragPreview = preview
+                    }
                 }
                 interaction = .move(delta)
             }
             .onEnded { _ in
                 if case .move(let d) = interaction, d != .zero {
+                    // Stays where it was let go, unless dropped on another idea or on top of one:
+                    // then it glides to the outline shown during the drag.
+                    let landed = board.isMindMap ? landing(d, target: dropTarget) : nil
                     let ids = movingIDs
-                    let target = dropTarget
-                    // Only the top of what is dragged changes branch; what hangs below it follows.
-                    let tops = selection.filter { board.parent(of: $0).map { !selection.contains($0) } ?? true }
-                    withAnimation(.snappy) {
+                    withAnimation(Self.settleSpring) {
                         edit { b in
-                            for id in ids { b.update(id) { $0.frame = $0.frame.offsetBy(dx: d.width, dy: d.height) } }
-                            if let target { for id in tops { b.link(id, to: target) } }
+                            if let landed { b = landed } else {
+                                for id in ids { b.update(id) { $0.frame = $0.frame.offsetBy(dx: d.width, dy: d.height) } }
+                            }
                         }
                     }
                 } else if NSApp.currentEvent?.clickCount == 2, let onDoubleClick {
@@ -306,7 +378,10 @@ struct MoodboardView: View {
                 interaction = nil
                 guides = CanvasGeometry.Snap()
                 movingIDs = []
-                dropTarget = nil
+                withAnimation(Self.lift) {
+                    dropTarget = nil
+                    dragPreview = [:]
+                }
             }
     }
 
@@ -317,11 +392,11 @@ struct MoodboardView: View {
             Button("Add Sibling") { addMindSibling(of: item.id) }
             if board.hasChildren(item.id) {
                 Button(board.collapsed?.contains(item.id) == true ? "Expand Branch" : "Collapse Branch") {
-                    withAnimation(.snappy) { edit { $0.toggleCollapsed(item.id) } }
+                    withAnimation(Self.settleSpring) { edit { $0.toggleCollapsed(item.id) } }
                 }
             }
             if targets.contains(where: { board.parent(of: $0) != nil }) {
-                Button("Detach from Branch") { withAnimation(.snappy) { edit { $0.unlink(targets) } } }
+                Button("Detach from Branch") { withAnimation(Self.settleSpring) { edit { $0.unlink(targets) } } }
             }
             Divider()
         }
@@ -493,10 +568,7 @@ struct MoodboardView: View {
     // MARK: Editing
 
     private func edit(coalescing key: String? = nil, _ change: (inout Moodboard) -> Void) {
-        store.editMoodboard(sectionID, in: projectID, coalescing: key) {
-            change(&$0)
-            $0.layoutMindMap()
-        }
+        store.editMoodboard(sectionID, in: projectID, coalescing: key, change)
     }
 
     private func textBinding(_ item: CanvasItem) -> Binding<String> {
@@ -506,11 +578,12 @@ struct MoodboardView: View {
         }, set: { string in
             guard case .text(_, let textSize) = item.content else { return }
             let isMindMap = board.isMindMap
-            edit(coalescing: "text-\(item.id)") { $0.update(item.id) {
-                $0.content = .text(string, textSize)
-                if isMindMap { $0.frame.size.width = TextMetrics.nodeWidth(string, points: $0.textPoints ?? textSize.points) }
-                $0.frame.size.height = TextMetrics.height(string, points: $0.textPoints ?? textSize.points, width: $0.frame.width)
-            } }
+            edit(coalescing: "text-\(item.id)") { b in
+                b.update(item.id) { $0.content = .text(string, textSize) }
+                guard let points = b.items.first(where: { $0.id == item.id })?.textPoints else { return }
+                if isMindMap { b.resizeNode(item.id, toWidth: TextMetrics.nodeWidth(string, points: points)) }
+                b.update(item.id) { $0.frame.size.height = TextMetrics.height(string, points: points, width: $0.frame.width) }
+            }
         })
     }
 
@@ -779,6 +852,11 @@ struct MoodboardView: View {
            string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             edit(coalescing: "text-\(id)") { $0.remove([id]) }
             selection.remove(id)
+        } else if case .text(let id) = current, board.keepsLayout {
+            // Writing may have widened the idea onto a neighbour.
+            withAnimation(.snappy) {
+                edit(coalescing: "text-\(id)") { $0.settle($0.descendants(of: [id]).union([id])) }
+            }
         }
         store.endCoalescing()
     }
@@ -913,7 +991,7 @@ struct MoodboardView: View {
         finishEditing()
         guard board.items.contains(where: { $0.id == id }) else { return }
         let item = makeNode()
-        withAnimation(.snappy) { edit(coalescing: "text-\(item.id)") { $0.addChild(item, to: id) } }
+        withAnimation(Self.settleSpring) { edit(coalescing: "text-\(item.id)") { $0.addChild(item, to: id) } }
         selection = [item.id]
         editing = .text(item.id)
     }
@@ -922,7 +1000,7 @@ struct MoodboardView: View {
         finishEditing()
         guard board.items.contains(where: { $0.id == id }) else { return }
         let item = makeNode()
-        withAnimation(.snappy) { edit(coalescing: "text-\(item.id)") { $0.addSibling(item, after: id) } }
+        withAnimation(Self.settleSpring) { edit(coalescing: "text-\(item.id)") { $0.addSibling(item, after: id) } }
         selection = [item.id]
         editing = .text(item.id)
     }
@@ -1012,28 +1090,29 @@ struct MoodboardView: View {
         let view = viewport
         let hidden = board.hiddenIDs
         let byID = Dictionary(board.items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        let lines: [(path: Path, color: Color, width: CGFloat)] = (board.links ?? []).compactMap { link in
-            guard !hidden.contains(link.child), let parent = byID[link.parent], let child = byID[link.child] else { return nil }
-            let depth = board.depth(of: link.child)
-            return (Path(MindShape.branch(from: view.toScreen(displayedFrame(parent)), to: view.toScreen(displayedFrame(child)),
-                                          scale: view.scale)),
-                    board.branchColor(of: link.child).map { Color.accent(from: $0) } ?? .secondary,
-                    MindShape.branchWidth(depth: depth) * min(max(view.scale, 0.4), 2))
-        }
-        var pulled: Path?
+        let lines = (board.links ?? []).filter { !hidden.contains($0.child) && byID[$0.parent] != nil && byID[$0.child] != nil }
+        let width = min(max(view.scale, 0.4), 2)
+        var pulled: (from: CGRect, to: CGRect)?
         if let linkDrag, linkDrag.moved, let source = byID[linkDrag.from] {
-            let target = dropTarget.flatMap { byID[$0] }.map { view.toScreen($0.frame) }
-                ?? CGRect(origin: linkDrag.to, size: .zero)
-            pulled = Path(MindShape.branch(from: view.toScreen(source.frame), to: target, scale: view.scale))
+            let target = dropTarget.flatMap { byID[$0] }.map { view.toScreen($0.frame) } ?? CGRect(origin: linkDrag.to, size: .zero)
+            pulled = (view.toScreen(source.frame), target)
+        } else if let target = dropTarget.flatMap({ byID[$0] }),
+                  let top = dragTops.first(where: { dragPreview[$0] != nil }), let landing = dragPreview[top] {
+            // The branch the dragged idea will hang from.
+            pulled = (view.toScreen(target.frame), view.toScreen(landing))
         }
-        let accent = self.accent
-        return Canvas { context, _ in
-            for line in lines {
-                context.stroke(line.path, with: .color(line.color.opacity(0.85)),
-                               style: StrokeStyle(lineWidth: line.width, lineCap: .round))
+        return ZStack(alignment: .topLeading) {
+            ForEach(lines, id: \.child) { link in
+                BranchShape(from: view.toScreen(displayedFrame(byID[link.parent]!)),
+                            to: view.toScreen(displayedFrame(byID[link.child]!)), scale: view.scale)
+                    .stroke((board.branchColor(of: link.child).map { Color.accent(from: $0) } ?? .secondary).opacity(0.85),
+                            style: StrokeStyle(lineWidth: MindShape.branchWidth(depth: board.depth(of: link.child)) * width, lineCap: .round))
+                    .transition(.opacity)
             }
             if let pulled {
-                context.stroke(pulled, with: .color(accent), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [6, 4]))
+                BranchShape(from: pulled.from, to: pulled.to, scale: view.scale)
+                    .stroke(accent, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [6, 4]))
+                    .transition(.opacity)
             }
         }
         .allowsHitTesting(false)
@@ -1049,7 +1128,7 @@ struct MoodboardView: View {
                 let side = board.side(of: item.id)
                 let count = board.descendants(of: [item.id]).count
                 Button {
-                    withAnimation(.snappy) { edit { $0.toggleCollapsed(item.id) } }
+                    withAnimation(Self.settleSpring) { edit { $0.toggleCollapsed(item.id) } }
                 } label: {
                     Text(isFolded ? "\(count)" : "−")
                         .font(.system(size: 10, weight: .bold)).monospacedDigit()
@@ -1097,7 +1176,7 @@ struct MoodboardView: View {
                 dropTarget = nil
                 guard let drag, drag.moved else { return addMindChild(of: id) }
                 if let target {
-                    withAnimation(.snappy) { edit { $0.link(target, to: id) } }
+                    withAnimation(Self.settleSpring) { edit { $0.link(target, to: id) } }
                     selection = [target]
                 } else {
                     // A new idea where the branch was let go; spacing tidies it if it is on.
@@ -1105,7 +1184,7 @@ struct MoodboardView: View {
                     var item = makeNode()
                     let point = viewport.toCanvas(value.location)
                     item.frame.origin = CGPoint(x: point.x - item.frame.width / 2, y: point.y - item.frame.height / 2)
-                    withAnimation(.snappy) {
+                    withAnimation(Self.settleSpring) {
                         edit(coalescing: "text-\(item.id)") {
                             $0.items.append(item)
                             $0.link(item.id, to: id)
@@ -1132,7 +1211,7 @@ struct MoodboardView: View {
             BarButton(symbol: "plus.square.on.square", help: "Add a sibling (Return)") { addFromBar(sibling: true) }
             Divider().frame(height: 14)
             Button {
-                withAnimation(.snappy) { edit { $0.autoLayout = spacing ? false : nil } }
+                withAnimation(Self.settleSpring) { edit { $0.autoLayout = spacing ? false : nil } }
             } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "arrow.left.and.right.text.vertical")
@@ -1142,11 +1221,9 @@ struct MoodboardView: View {
                 .frame(height: 22)
                 .accentSelection(spacing, radius: 8)
             }
-            .help("Keep branches spaced out automatically. Drag an idea up, down or across to reorder it, or onto another to move it there.")
-            if !spacing {
-                BarButton(symbol: "wand.and.stars", help: "Space out the branches once") {
-                    withAnimation(.snappy) { edit { $0.layoutMindMap(force: true) } }
-                }
+            .help("New ideas find a free spot and ideas never sit on top of each other. Drop an idea on another to hang it there.")
+            BarButton(symbol: "wand.and.stars", help: "Tidy every branch") {
+                withAnimation(Self.settleSpring) { edit { $0.layoutMindMap(force: true) } }
             }
             BarButton(symbol: "rectangle.dashed", help: "Frame the selection as a group (⌘G)") {
                 if !selection.isEmpty { frameGroup(selection) }
@@ -1154,7 +1231,7 @@ struct MoodboardView: View {
             .disabled(selection.isEmpty)
             BarButton(symbol: folds ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left",
                       help: folds ? "Unfold every branch" : "Fold every branch") {
-                withAnimation(.snappy) { edit { $0.setAllCollapsed(!folds) } }
+                withAnimation(Self.settleSpring) { edit { $0.setAllCollapsed(!folds) } }
             }
         }
         .padding(.top, 8)
@@ -1267,4 +1344,21 @@ private struct DotGrid: View {
         }
         .allowsHitTesting(false)
     }
+}
+
+/// A mind map branch that follows its two ideas smoothly while they animate.
+private struct BranchShape: Shape {
+    var from: CGRect
+    var to: CGRect
+    let scale: CGFloat
+
+    var animatableData: AnimatablePair<CGRect.AnimatableData, CGRect.AnimatableData> {
+        get { AnimatablePair(from.animatableData, to.animatableData) }
+        set {
+            from.animatableData = newValue.first
+            to.animatableData = newValue.second
+        }
+    }
+
+    func path(in rect: CGRect) -> Path { Path(MindShape.branch(from: from, to: to, scale: scale)) }
 }

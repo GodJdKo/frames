@@ -41,6 +41,21 @@ final class MindMapTests: XCTestCase {
         XCTAssertEqual(board.children(of: centre), [b.id, a.id])
     }
 
+    func testAnIdeaLetGoOnAnotherIsMovedOffItButStaysNear() {
+        var board = Moodboard.newMindMap()
+        let centre = board.items[0].id
+        let a = node(), b = node()
+        board.addChild(a, to: centre)
+        board.addChild(b, to: centre)
+        guard let target = board.items.first(where: { $0.id == a.id })?.frame else { return XCTFail() }
+        board.update(b.id) { $0.frame.origin = CGPoint(x: target.minX + 10, y: target.minY + 5) }
+        board.settle([b.id])
+        let moved = board.items.first { $0.id == b.id }!.frame
+        XCTAssertFalse(moved.intersects(target))
+        XCTAssertLessThan(abs(moved.minX - target.minX), 60)
+        XCTAssertLessThan(abs(moved.minY - target.minY), 80)
+    }
+
     func testLinkingRefusesLoopsAndMovesTheBranch() {
         var board = Moodboard.newMindMap()
         let centre = board.items[0].id

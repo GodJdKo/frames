@@ -152,8 +152,18 @@ extension Moodboard {
 
     /// Adds an item below `parent`, after its last child, on the side the branch grows.
     public mutating func addChild(_ item: CanvasItem, to parentID: UUID) {
-        guard let parentItem = items.first(where: { $0.id == parentID }) else { return }
+        guard let slot = childSlot(for: item.frame.size, under: parentID) else { return }
         var item = item
+        item.frame.origin = slot
+        items.append(item)
+        links = (links ?? []) + [MindLink(parent: parentID, child: item.id)]
+        if let i = collapsed?.firstIndex(of: parentID) { collapsed?.remove(at: i) }
+        if keepsLayout { settle([item.id]) }
+    }
+
+    /// Where a new child of `parentID` goes: beside it, after its last child, on the side its branch grows.
+    public func childSlot(for size: CGSize, under parentID: UUID, ignoring: Set<UUID> = []) -> CGPoint? {
+        guard let parentItem = items.first(where: { $0.id == parentID }) else { return nil }
         let side: CGFloat
         if parent(of: parentID) == nil {
             // Keep the central idea balanced.
@@ -163,14 +173,55 @@ extension Moodboard {
         } else {
             side = self.side(of: parentID)
         }
-        let siblings = children(of: parentID).compactMap { id in items.first { $0.id == id } }
+        let siblings = children(of: parentID).filter { !ignoring.contains($0) }.compactMap { id in items.first { $0.id == id } }
             .filter { ($0.frame.midX >= parentItem.frame.midX ? 1 : -1) == side }
-        let x = side > 0 ? parentItem.frame.maxX + Self.mindGap.width : parentItem.frame.minX - Self.mindGap.width - item.frame.width
-        let y = siblings.last.map { $0.frame.maxY + Self.mindGap.height } ?? parentItem.frame.midY - item.frame.height / 2
-        item.frame.origin = CGPoint(x: x, y: y)
-        items.append(item)
-        links = (links ?? []) + [MindLink(parent: parentID, child: item.id)]
-        if let i = collapsed?.firstIndex(of: parentID) { collapsed?.remove(at: i) }
+        let x = side > 0 ? parentItem.frame.maxX + Self.mindGap.width : parentItem.frame.minX - Self.mindGap.width - size.width
+        let y = siblings.last.map { $0.frame.maxY + Self.mindGap.height } ?? parentItem.frame.midY - size.height / 2
+        return CGPoint(x: x, y: y)
+    }
+
+    /// Moves a branch that was just hung from `parentID` next to it, after its other children.
+    public mutating func place(_ branch: UUID, under parentID: UUID) {
+        guard let top = items.first(where: { $0.id == branch }),
+              let slot = childSlot(for: top.frame.size, under: parentID, ignoring: [branch]) else { return }
+        let moving = descendants(of: [branch]).union([branch])
+        let dx = slot.x - top.frame.minX, dy = slot.y - top.frame.minY
+        for i in items.indices where moving.contains(items[i].id) { items[i].frame = items[i].frame.offsetBy(dx: dx, dy: dy) }
+        if keepsLayout { settle(moving) }
+    }
+
+    /// Moves the given items together, as little as possible, so that none of them sits on
+    /// another shown item. Up or down is preferred to sideways.
+    public mutating func settle(_ ids: Set<UUID>) {
+        let hidden = hiddenIDs
+        let moving = items.filter { ids.contains($0.id) && !hidden.contains($0.id) }.map(\.frame)
+        let pad = CGSize(width: 12, height: Self.mindGap.height / 2)
+        let others = items.filter { !ids.contains($0.id) && !hidden.contains($0.id) }
+            .map { $0.frame.insetBy(dx: -pad.width, dy: -pad.height) }
+        guard !moving.isEmpty, !others.isEmpty else { return }
+        func clear(_ dx: CGFloat, _ dy: CGFloat) -> Bool {
+            moving.allSatisfy { m in let f = m.offsetBy(dx: dx, dy: dy); return !others.contains { $0.intersects(f) } }
+        }
+        if clear(0, 0) { return }
+        var vertical: [CGFloat] = [], sideways: [CGFloat] = []
+        for m in moving {
+            for o in others {
+                vertical += [o.minY - m.maxY - 0.5, o.maxY - m.minY + 0.5]
+                sideways += [o.minX - m.maxX - 0.5, o.maxX - m.minX + 0.5]
+            }
+        }
+        let up = vertical.sorted { abs($0) < abs($1) }.first { clear(0, $0) }
+        let across = sideways.sorted { abs($0) < abs($1) }.first { clear($0, 0) }
+        var shift = CGSize.zero
+        switch (up, across) {
+        case let (dy?, dx?): shift = abs(dy) <= abs(dx) * 1.5 ? CGSize(width: 0, height: dy) : CGSize(width: dx, height: 0)
+        case let (dy?, nil): shift.height = dy
+        case let (nil, dx?): shift.width = dx
+        case (nil, nil): return
+        }
+        for i in items.indices where ids.contains(items[i].id) {
+            items[i].frame = items[i].frame.offsetBy(dx: shift.width, dy: shift.height)
+        }
     }
 
     /// Adds an item right after `sibling`, under the same parent. Below a central idea, it becomes its child.
@@ -180,10 +231,37 @@ extension Moodboard {
         }
         var item = item
         let side = self.side(of: siblingID)
+        // Siblings further down make room, with what hangs from them.
+        let below = children(of: parentID).filter { id in
+            id != siblingID && self.side(of: id) == side && (items.first { $0.id == id }?.frame.midY ?? 0) > sibling.frame.midY
+        }
+        let room = item.frame.height + Self.mindGap.height
+        let pushed = descendants(of: Set(below)).union(below)
+        for i in items.indices where pushed.contains(items[i].id) { items[i].frame.origin.y += room }
         item.frame.origin = CGPoint(x: side > 0 ? sibling.frame.minX : sibling.frame.maxX - item.frame.width,
-                                    y: sibling.frame.midY + 0.5 - item.frame.height / 2)
+                                    y: sibling.frame.maxY + Self.mindGap.height)
         items.append(item)
         links = (links ?? []) + [MindLink(parent: parentID, child: item.id)]
+        if keepsLayout { settle([item.id]) }
+    }
+
+    /// A text node changed width: keeps the edge facing its parent where it is and moves
+    /// what hangs from it by the same amount, so nothing ends up underneath.
+    public mutating func resizeNode(_ id: UUID, toWidth width: CGFloat) {
+        guard let i = items.firstIndex(where: { $0.id == id }) else { return }
+        let delta = width - items[i].frame.width
+        guard delta != 0 else { return }
+        let isCentral = parent(of: id) == nil
+        let side = self.side(of: id)
+        let centre = items[i].frame.midX
+        items[i].frame.size.width = width
+        if isCentral { items[i].frame.origin.x -= delta / 2 } else if side < 0 { items[i].frame.origin.x -= delta }
+        let below = descendants(of: [id])
+        for j in items.indices where below.contains(items[j].id) {
+            let right = items[j].frame.midX >= centre
+            let shift = isCentral ? (right ? delta / 2 : -delta / 2) : (side > 0 ? delta : -delta)
+            items[j].frame.origin.x += shift
+        }
     }
 
     /// Names a group and gives it a frame. Items not yet grouped are grouped first.
