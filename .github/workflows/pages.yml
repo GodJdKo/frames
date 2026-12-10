@@ -15,6 +15,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   deploy:
+    # Only the main repository has Pages turned on; forks skip this job instead of failing.
+    if: github.repository == 'fuckofflee/frames'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
