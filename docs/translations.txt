@@ -505,7 +505,7 @@ Restore Area|Rétablir la zone|Restaurar área|Bereich wiederherstellen|Ripristi
 Close Area|Fermer la zone|Cerrar área|Bereich schließen|Chiudi area
 Area: change what it shows, split or close it|Zone : changer ce qu'elle affiche, la scinder ou la fermer|Área: cambiar lo que muestra, dividirla o cerrarla|Bereich: Inhalt ändern, teilen oder schließen|Area: cambia cosa mostra, dividila o chiudila
 Notes will appear here.|Les notes apparaîtront ici.|Las notas aparecerán aquí.|Notizen erscheinen hier.|Le note appariranno qui.
-Start writing… Type / for blocks, ⌘K to link.|Écrivez… Tapez / pour les blocs, ⌘K pour lier.|Empieza a escribir… Escribe / para bloques, ⌘K para enlazar.|Schreib los… Tippe / für Blöcke, ⌘K zum Verlinken.|Inizia a scrivere… Digita / per i blocchi, ⌘K per collegare.
+Start writing… Type / for blocks, ⌘K to link, or drop anything from a board.|Écrivez… Tapez / pour les blocs, ⌘K pour lier, ou glissez ici un élément d’un tableau.|Empieza a escribir… Escribe / para bloques, ⌘K para enlazar, o suelta aquí algo de un tablero.|Schreib los… Tippe / für Blöcke, ⌘K zum Verlinken, oder zieh etwas von einem Board hierher.|Inizia a scrivere… Digita / per i blocchi, ⌘K per collegare, o trascina qui qualcosa da una tavola.
 Remove Link|Retirer le lien|Quitar enlace|Link entfernen|Rimuovi collegamento
 link|lien|enlace|Link|collegamento
 Heading 1|Titre 1|Título 1|Überschrift 1|Titolo 1

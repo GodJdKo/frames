@@ -110,6 +110,8 @@ struct BrowsePanel: View {
     let close: () -> Void
     /// The menu of the area the panel fills.
     var areaMenu: AnyView?
+    /// The area's split, maximize and close buttons, in place of the panel's own.
+    var areaButtons: AnyView?
 
     @AppStorage("browseSite") private var siteID = "arena"
     /// The sites open as tabs, in order, separated by commas.
@@ -131,6 +133,7 @@ struct BrowsePanel: View {
         VStack(spacing: 0) {
             // Spaced like the navigation row below it: the same inset from the card's edges.
             HStack(spacing: 6) {
+                if let areaMenu { areaMenu }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 2) {
                         ForEach(open, id: \.self) { id in
@@ -145,14 +148,17 @@ struct BrowsePanel: View {
                     }
                 }
                 Spacer(minLength: 0)
-                if let areaMenu { areaMenu }
-                BarButton(symbol: expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
-                          help: expanded ? "Restore width" : "Expand") { withAnimation(.snappy) { expanded.toggle() } }
-                BarButton(symbol: "sidebar.right", help: "Close panel (⇧⌘A)", action: close)
+                if let areaButtons {
+                    areaButtons
+                } else {
+                    BarButton(symbol: expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
+                              help: expanded ? "Restore width" : "Expand") { withAnimation(.snappy) { expanded.toggle() } }
+                    BarButton(symbol: "sidebar.right", help: "Close panel (⇧⌘A)", action: close)
+                }
             }
             .buttonStyle(.plain)
-            .padding(.horizontal, 10)
-            .frame(height: 44)
+            .padding(.horizontal, 6)
+            .frame(height: 34)
             if siteID == SiteRef.arena.id {
                 ArenaPanel(project: project)
             } else {

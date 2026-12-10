@@ -54,7 +54,7 @@ struct NoteEditor: NSViewRepresentable {
         textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
         textView.linkTextAttributes = [.cursor: NSCursor.pointingHand]
         textView.delegate = context.coordinator
-        textView.setValue(NSAttributedString(string: String(localized: "Start writing… Type / for blocks, ⌘K to link."), attributes: [
+        textView.setValue(NSAttributedString(string: String(localized: "Start writing… Type / for blocks, ⌘K to link, or drop anything from a board."), attributes: [
             .font: NSFont.systemFont(ofSize: NoteStyler.baseSize), .foregroundColor: NSColor.placeholderTextColor,
         ]), forKey: "placeholderAttributedString")
 

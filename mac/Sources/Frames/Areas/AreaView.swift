@@ -223,7 +223,8 @@ private struct AreaLeafView: View {
             BrowsePanel(project: project,
                         expanded: Binding(get: { areas.maximized == area.id }, set: { _ in areas.toggleMaximized(area.id) }),
                         close: { if areas.isSingle { areas.setKind(area.id, .board) } else { areas.close(area.id) } },
-                        areaMenu: AnyView(AreaMenu(area: area, project: project)))
+                        areaMenu: AnyView(AreaMenu(area: area, project: project)),
+                        areaButtons: AnyView(AreaButtons(area: area).opacity(hovering ? 1 : 0)))
         case .notes:
             VStack(spacing: 0) {
                 header { Text("Notes").font(.system(size: 12, weight: .semibold)) }
@@ -243,7 +244,7 @@ private struct AreaLeafView: View {
                 AreaButtons(area: area).opacity(hovering ? 1 : 0)
             }
             .padding(.horizontal, 6)
-            .frame(height: 32)
+            .frame(height: 34)
             Divider().opacity(0.6)
         }
         .background(Theme.panel)
