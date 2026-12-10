@@ -30,13 +30,13 @@ struct SidebarView: View {
             HStack(spacing: 0) {
                 LogoMark().frame(width: 30, height: 22)
                 Spacer(minLength: 10)
-                WindowFloatControl(sliderWidth: 90)
+                WindowFloatControl(sliderWidth: 90).tourTarget(.float)
             }
             .padding(.leading, 14)
             .padding(.trailing, 10)
             .frame(height: 32)
             .padding(.bottom, 6)
-            searchRow
+            searchRow.tourTarget(.search)
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Projects")
@@ -51,6 +51,7 @@ struct SidebarView: View {
                     newProjectRow
                 }
                 .padding(.horizontal, 8)
+                .tourTarget(.projects)
             }
             .background(OverlayScrollers())
             HStack {
@@ -66,6 +67,7 @@ struct SidebarView: View {
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
                     .help(updater.available.map { String(localized: "Frames \($0.description) is available") } ?? String(localized: "Settings"))
+                    .tourTarget(.settings)
                 Spacer()
             }
             .padding(.horizontal, 10)
@@ -233,6 +235,7 @@ struct SidebarView: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .buttonStyle(.plain)
+        .tourTarget(.sections)
         .padding(.bottom, 6)
     }
 
@@ -307,6 +310,7 @@ struct SidebarView: View {
             Button("Show or Hide Notes") { withAnimation(.snappy) { AreaStore.shared.toggleNotes() } }
         }
         .help("Open the project's notes (⇧⌘N)")
+        .tourTarget(.notes)
     }
 
     private func newNote(in project: Project) {

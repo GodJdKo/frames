@@ -14,6 +14,7 @@ import { addFonts } from './Moodboard'
 import { exportDeck } from './exporting'
 import { sectionKinds } from './Sidebar'
 import { CropSheet, InfoSheet, PaletteSheet, PresentView, ShotSheet, SketchSheet } from './MediaSheets'
+import { startTour } from './Tour'
 
 export function Sheets() {
   const ui = useUI(u => u)
@@ -121,6 +122,11 @@ function SettingsSheet() {
           </select>
         </div>
         <div className="setting"><span>{tr('Keyboard Shortcuts')}</span><button className="btn" onClick={() => setUI({ settings: false, shortcuts: true })}>{tr('Show')}</button></div>
+      </div>
+
+      <div className="group-title">{tr('Tour')}</div>
+      <div className="group">
+        <div className="setting"><span>{tr('A walk through every part of the window')}</span><button className="btn" onClick={() => { close(); startTour() }}>{tr('Show Tour')}</button></div>
       </div>
 
       <div className="group-title">{tr('Updates')}</div>

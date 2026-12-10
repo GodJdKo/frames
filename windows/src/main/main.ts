@@ -520,6 +520,7 @@ function buildMenu() {
     ] },
     { label: tr('Help'), submenu: [
       { label: tr('Keyboard Shortcuts'), accelerator: 'CmdOrCtrl+/', click: () => send('shortcuts') },
+      { label: tr('Show Tour'), click: () => send('tour') },
       { label: tr('Check for Updates…'), click: () => void checkForUpdates(mainWindow, true) },
     ] },
   ]))

@@ -75,6 +75,9 @@ struct FramesApp: App {
                 .keyboardShortcut("z", modifiers: [.command, .shift])
             }
             SidebarCommands()
+            CommandGroup(after: .help) {
+                Button("Show Tour") { Tour.shared.start() }
+            }
             CommandGroup(after: .sidebar) {
                 Button("Show or Hide Research") { withAnimation(.snappy) { AreaStore.shared.toggleBrowse() } }
                 .keyboardShortcut("a", modifiers: [.command, .shift])

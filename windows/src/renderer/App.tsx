@@ -16,6 +16,7 @@ import { exportSection } from './exporting'
 import { addSection, selectedProject, storyboardOf } from '../shared/model'
 
 import { inkOn } from './colours'
+import { Tour, startTour, startTourIfFirstLaunch } from './Tour'
 
 /** Presents the project's first storyboard, as Ctrl+Enter does on the Mac. */
 function presentStoryboard() {
@@ -51,6 +52,7 @@ function menuCommand(c: string) {
     case 'templates': setUI({ templates: true }); break
     case 'settings': setUI({ settings: true }); break
     case 'shortcuts': setUI({ shortcuts: true }); break
+    case 'tour': setUI({ settings: false }); startTour(); break
     case 'find': setUI({ search: true }); break
     case 'browser': toggleBrowse(); break
     case 'sidebar': setSettings({ sidebarHidden: !getSettings().sidebarHidden }); break
@@ -82,6 +84,11 @@ export function App() {
   const win = window.studio.platform === 'win32'
 
   useEffect(() => { void boot() }, [])
+  useEffect(() => {
+    if (!ready) return
+    const timer = setTimeout(startTourIfFirstLaunch, 600)
+    return () => clearTimeout(timer)
+  }, [ready])
   useWindowFloat()
   useEffect(() => {
     const m = matchMedia('(prefers-color-scheme: dark)'), on = () => setSystem(m.matches)
@@ -130,6 +137,7 @@ export function App() {
       <Projectless />
       {(notice || activity) && <div className="notice">{!notice && <span className="spinner" />}{notice ?? activity}</div>}
       <Sheets />
+      <Tour />
       {warning && <Sheet title="Frames" width={340} onClose={() => warn(undefined)} footer={<button className="btn primary" autoFocus onClick={() => warn(undefined)}>{tr('OK')}</button>}>
         <p className="secondary">{warning}</p>
       </Sheet>}

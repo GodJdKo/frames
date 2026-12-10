@@ -49,6 +49,12 @@ struct SettingsView: View {
 
             ColorPicker("Custom accent", selection: custom, supportsOpacity: false)
 
+            Section("Tour") {
+                LabeledContent("A walk through every part of the window") {
+                    Button("Show Tour") { Tour.shared.start() }
+                }
+            }
+
             Section("Updates") {
                 Toggle("Check for updates automatically", isOn: $checksForUpdates)
                 LabeledContent(String(localized: "Version \(Updater.currentVersion.description)")) {

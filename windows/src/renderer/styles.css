@@ -566,3 +566,16 @@ button.list-row:hover { background: var(--softer); }
 .shortcut-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 4px 0; border-bottom: 1px solid var(--hair); font-size: 12px; }
 .shortcut-row:last-child { border-bottom: 0; }
 .shortcut-row kbd { font: 11px var(--font); color: var(--text2); white-space: pre; background: var(--soft); border-radius: 5px; padding: 2px 6px; }
+
+/* First-launch tour: the window dims, one part is lit and a card says what it does. */
+.tour { position: fixed; inset: 0; z-index: 2000; }
+.tour-dim { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+.tour-hole { position: absolute; border-radius: 10px; pointer-events: none; box-shadow: 0 0 0 2px var(--accent), 0 0 0 200vmax rgba(0,0,0,.55); }
+.tour-card { position: absolute; padding: 16px; border-radius: 14px; background: var(--menu); border: 1px solid var(--hair); box-shadow: var(--shadow); backdrop-filter: blur(30px); color: var(--text); }
+.tour-head { display: flex; align-items: baseline; gap: 8px; font-size: 15px; }
+.tour-head b { flex: 1; font-weight: 600; }
+.tour-card p { margin: 10px 0 14px; font-size: 12.5px; line-height: 1.45; }
+.tour-buttons { display: flex; align-items: center; gap: 8px; }
+.tour-buttons .btn { height: 28px; font-size: 12px; }
+.tour-buttons .btn.primary { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.tour-skip { font-size: 12px; color: var(--text2); }
