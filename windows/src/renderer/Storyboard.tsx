@@ -1,7 +1,7 @@
 import { tr } from '../shared/i18n'
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
-  BoardSection, FrameAspect, FrameSize, Project, Storyboard, StoryboardFrame, UUID, aspectLabel, boardInsert, boardMove, boardRemove, frameWidth, scenes,
+  BoardSection, FrameAspect, FrameSize, Project, Storyboard, StoryboardFrame, UUID, aspectLabel, boardInsert, boardMove, boardRemove, boardDuplicate, frameWidth, scenes,
   shotIsEmpty, shotSummary, storyboardOf,
 } from '../shared/model'
 import { BoardLayout, boardLayout, frameAspectValue, gridMetrics, headerHeight, layoutFrameAt, layoutInsertion, layoutSlot, noteHeight, transfer } from '../shared/board'
@@ -101,6 +101,11 @@ export function StoryboardView({ project, section, board }: { project: Project; 
     if (total) setUI({ present: { from: Math.max(0, board.frames.findIndex(f => f.id === id)), sectionID: section.id } })
   }
   const remove = (id: UUID) => { mutate(b => boardRemove(b, new Set([id]))); if (selected === id) setSelected(undefined) }
+  const duplicate = (ids: Set<UUID>) => {
+    let added: UUID[] = []
+    mutate(b => { added = boardDuplicate(b, ids) })
+    if (added.length) { setPrimary(added[added.length - 1]); setExtra(new Set(added.slice(0, -1))) }
+  }
   const removeAll = (ids: Set<UUID>) => { mutate(b => boardRemove(b, ids)); setSelected(undefined) }
   /** Ctrl-click adds a frame to the selection or takes it out; Shift-click picks every frame from the last one. */
   const pickMore = (id: UUID, range: boolean) => {
@@ -127,7 +132,9 @@ export function StoryboardView({ project, section, board }: { project: Project; 
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (isTyping(e.target) || modalOpen() || e.ctrlKey || e.metaKey || !isActiveArea(areaID)) return
+      if (isTyping(e.target) || modalOpen() || !isActiveArea(areaID)) return
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'd' && selected) { e.preventDefault(); duplicate(chosen()); return }
+      if (e.ctrlKey || e.metaKey) return
       const index = board.frames.findIndex(f => f.id === selected)
       if ((e.key === 'Delete' || e.key === 'Backspace') && selected) removeAll(chosen())
       else if (e.key === 'Escape') setSelected(undefined)
@@ -263,6 +270,7 @@ export function StoryboardView({ project, section, board }: { project: Project; 
       ? { label: tr('Start a Scene Here'), onClick: () => setScene(frame.id, 'New scene') }
       : { label: tr('Remove Scene Heading'), onClick: () => setScene(frame.id) },
     { label: tr('Present from Here'), onClick: () => present(frame.id) },
+    { label: tr('Duplicate'), onClick: () => duplicate(new Set([frame.id])) },
     { label: tr('Colour Palette…'), onClick: () => setUI({ palette: { asset: frame.asset, sectionID: section.id } }) },
     { label: tr('Details & Tags…'), onClick: () => setUI({ info: frame.asset }) },
     divider,
@@ -275,6 +283,7 @@ export function StoryboardView({ project, section, board }: { project: Project; 
 
   /** The menu for several picked frames. */
   const contextMany = (e: React.MouseEvent, ids: Set<UUID>) => menu.open(e, [
+    { label: tr('Duplicate'), onClick: () => duplicate(ids) },
     ...sendItems({ project: project.id, section: section.id }, ids),
     divider,
     { label: tr('Remove {0} Frames', String(ids.size)), danger: true, onClick: () => removeAll(ids) },
