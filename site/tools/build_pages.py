@@ -5,7 +5,7 @@
 import sys
 
 R = sys.argv[1]
-EMAIL = 'enzo.cetera@ensaama.net'
+EMAIL = 'leon.martin-bergot@ensaama.net'
 GH = 'https://github.com/fuckofflee/frames'
 MAC = GH + '/releases/latest/download/Frames-Mac.zip'
 WIN = GH + '/releases/latest/download/Frames-Windows-Setup.exe'
@@ -37,6 +37,8 @@ def page(L):
  "*** WELCOME TO THE OFFICIAL FRAMES HOMEPAGE *** FREE APP FOR MAC AND WINDOWS *** NO ACCOUNT *** NO ADS *** NO TRACKING *** SIGN THE GUESTBOOK!!! ***",
  "*** BIENVENUE SUR LA PAGE OFFICIELLE DE FRAMES *** APP GRATUITE POUR MAC ET WINDOWS *** PAS DE COMPTE *** PAS DE PUB *** PAS DE PISTAGE *** SIGNEZ LE LIVRE D'OR !!! ***")}</b></font></marquee>
 
+<!-- {t("A solid column down the middle so the metal background stays on the sides", "Une colonne unie au milieu, le fond métal reste sur les côtés")} -->
+<table class="column" width="880" align="center" border="0" cellpadding="0" cellspacing="0" bgcolor="#0c0c0c"><tr><td align="center">
 <center>
 <table border="0" cellpadding="4"><tr>
 <td><img src="{F}pc-smoke.gif" width="72" height="96" alt=""></td>
@@ -267,6 +269,7 @@ Mac : ~/Library/Application Support/Frames<br>Windows : %APPDATA%\\Frames<br><br
 <img src="{F}counter2.gif" width="120" height="20" alt="">
 <br><br>
 </center>
+</td></tr></table>
 
 <marquee bgcolor="#000000" direction="right" scrollamount="6"><font face="Courier New" color="#c4ff00"><b>{t("*** THANKS FOR VISITING!!! *** COME BACK SOON *** DON'T FORGET TO SIGN THE GUESTBOOK ***", "*** MERCI DE VOTRE VISITE !!! *** REVENEZ VITE *** N'OUBLIEZ PAS DE SIGNER LE LIVRE D'OR ***")}</b></font></marquee>
 

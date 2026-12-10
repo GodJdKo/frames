@@ -43,7 +43,7 @@ A custom domain: add it under Settings › Pages, and the workflow keeps working
 
 ## Before publishing
 
-- **Contact email.** Both pages point to `enzo.cetera@ensaama.net`. To change it, search for it in `index.html` and `fr.html`.
+- **Contact email.** Both pages point to `leon.martin-bergot@ensaama.net`. To change it, search for it in `index.html` and `fr.html`.
 - **"What's new"** lists the features of version 1.5. Remove any that aren't in the release the download buttons point to.
 
 ## Feedback forms
