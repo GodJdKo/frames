@@ -47,6 +47,7 @@ def page(L):
 </tr></table>
 
 <h1 class="logo"><img src="img/logo-glitch.gif" width="600" height="130" alt="FRAMES"></h1>
+<img src="{F}frames-chrome.gif" width="160" height="100" alt=""><img src="{F}eyes-ball.gif" width="120" height="120" alt=""><br>
 
 <table border="3" bordercolor="#c4ff00" bgcolor="#000000" cellpadding="8"><tr><td align="center">
 <font face="Comic Sans MS, Chalkboard SE, cursive" size="5" color="#ffff00"><b>{t("The app for the visual side of your projects!!!", "L'app pour la partie visuelle de vos projets !!!")}</b></font><br>
@@ -73,7 +74,9 @@ def page(L):
 <br>
 <table bgcolor="#000000" cellpadding="4"><tr><td><font face="Courier New" size="2" color="#00ff00">{t("You are visitor number", "Vous êtes le visiteur numéro")}</font>
 <img src="{F}counter.gif" width="82" height="25" alt=""> <font face="Courier New" size="2" color="#00ff00">({t("approximately", "à peu près")})</font></td></tr></table>
+<img src="{F}xmas.gif" width="251" height="62" alt="">
 <br><br>
+<img src="{F}chain.gif" width="288" height="17" alt=""><img src="{F}chain.gif" width="288" height="17" alt=""><br>
 {hr}
 <img src="img/press-key{t("", "-fr")}.gif" width="340" height="30" alt=""><br>
 {hr}
@@ -107,6 +110,7 @@ def page(L):
 <br>
 <img src="img/progress{t("", "-fr")}.gif" width="320" height="92" alt="">
 <img src="{F}pc-typing.gif" width="150" height="150" alt="">
+<img src="{F}freedom-fire.gif" width="381" height="127" alt="" class="shrink">
 <img src="{F}download-50.gif" width="183" height="66" alt="">
 <br>
 <img src="{F}loading-green.gif" width="185" height="40" alt=""> <img src="{F}please-wait.gif" width="97" height="44" alt=""> <img src="{F}hourglass.gif" width="32" height="32" alt=""><img src="{F}hourglass2.gif" width="32" height="32" alt=""><img src="{F}hourglass.gif" width="32" height="32" alt="">
@@ -202,7 +206,7 @@ Mac : ~/Library/Application Support/Frames<br>Windows : %APPDATA%\\Frames<br><br
 
 <!-- ===================== GUESTBOOK ===================== -->
 <a name="guestbook" id="guestbook"></a>
-<img src="{F}sign-guestbook.gif" width="168" height="128" alt=""> <img src="{F}guestbook-cops.gif" width="192" height="123" alt="{t("View and sign my guestbook", "Voir et signer le livre d'or")}"> <img src="{F}guestbook-pencil.gif" width="90" height="108" alt=""><br>
+<img src="{F}sign-guestbook.gif" width="168" height="128" alt=""> <img src="{F}guestbook-cops.gif" width="192" height="123" alt="{t("View and sign my guestbook", "Voir et signer le livre d'or")}"> <img src="{F}guestbook-pencil.gif" width="90" height="108" alt=""> <img src="{F}smiley-flex.gif" width="108" height="61" alt=""><br>
 <table width="800" border="5" bordercolor="#c4ff00" cellpadding="10" bgcolor="#111111" background="img/found/bg-stone.gif">
 <tr><td colspan="3" align="center"><font face="Comic Sans MS, Chalkboard SE, cursive" size="5" color="#c4ff00"><b>{t("Something broken? An idea? Just want to say hi?", "Un truc qui cloche ? Une idée ? Envie de dire bonjour ?")}</b></font><br>
 <font face="Verdana">{t("Every message gets read, and a lot of Frames came from messages like yours!!", "Chaque message est lu, et une bonne partie de Frames vient de messages comme le vôtre !!")}</font></td></tr>
@@ -247,6 +251,7 @@ Mac : ~/Library/Application Support/Frames<br>Windows : %APPDATA%\\Frames<br><br
 {hr}
 
 <!-- ===================== FOOTER ===================== -->
+<img src="{F}frames-free.gif" width="100" height="100" alt="{t("This site is frames free", "Ce site est garanti sans frames")}"><br>
 <img src="img/btn-frames.gif" width="88" height="31" alt="{t("Frames app", "Application Frames")}">
 <img src="img/btn-mac-win.gif" width="88" height="31" alt="{t("Mac and Windows", "Mac et Windows")}">
 <img src="img/btn-dark.gif" width="88" height="31" alt="{t("Dark mode", "Mode sombre")}">
