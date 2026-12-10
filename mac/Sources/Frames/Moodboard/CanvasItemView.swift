@@ -50,13 +50,27 @@ struct CanvasItemView: View {
     @Environment(\.accent) private var accent
     @State private var hovering = false
 
+    /// A picture in a mind map fills its node, with the node's rounded corners.
+    private var cornerRadius: CGFloat {
+        guard node != nil, isPicture else { return 0 }
+        return min(10 * scale, min(screenSize.width, screenSize.height) / 4)
+    }
+
+    private var isPicture: Bool {
+        if case .image = item.content { return true }
+        return false
+    }
+
     var body: some View {
+        let corners = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         content
             .frame(width: screenSize.width, height: screenSize.height, alignment: .topLeading)
+            .clipShape(corners)
             .background { nodeBackground }
+            .overlay { pictureNodeBorder }
             .overlay {
                 if isSelected || hovering {
-                    Rectangle()
+                    RoundedRectangle(cornerRadius: cornerRadius == 0 ? 0 : cornerRadius + 1, style: .continuous)
                         .strokeBorder(isSelected ? accent : Color.primary.opacity(0.22), lineWidth: 1)
                         .padding(-1)
                         .shadow(color: .black.opacity(isSelected ? 0.4 : 0), radius: 1)
@@ -129,14 +143,26 @@ struct CanvasItemView: View {
                 if case .text = item.content {
                     shape.fill(node.isCentral ? tint.opacity(0.16) : tint.opacity(0.09))
                         .overlay(shape.strokeBorder(tint.opacity(node.isCentral ? 0.9 : 0.55), lineWidth: node.isCentral ? 2 : 1.2))
-                } else {
-                    shape.strokeBorder(tint.opacity(0.7), lineWidth: 2)
+                        .overlay { if node.isDropTarget { shape.strokeBorder(accent, lineWidth: 3) } }
                 }
             }
-            .overlay { if node.isDropTarget { shape.strokeBorder(accent, lineWidth: 3) } }
             .frame(width: look.rect.width, height: look.rect.height)
             .allowsHitTesting(false)
         }
+    }
+
+    /// A picture in a mind map: its own rounded edge, in the branch colour, hugging the picture.
+    @ViewBuilder private var pictureNodeBorder: some View {
+        if let node, !isTextNode {
+            let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            shape.strokeBorder(node.isDropTarget ? accent : (node.color ?? .primary).opacity(0.75), lineWidth: node.isDropTarget ? 3 : 2)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private var isTextNode: Bool {
+        if case .text = item.content { return true }
+        return false
     }
 
     @ViewBuilder private var noteView: some View {

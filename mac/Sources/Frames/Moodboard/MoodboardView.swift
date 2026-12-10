@@ -34,6 +34,9 @@ struct MoodboardView: View {
     @State private var linkDrag: LinkDrag?
     /// Mind map: where dragged ideas will end up if let go now, when that differs from under the pointer.
     @State private var dragPreview: [UUID: CGRect] = [:]
+    /// Where just-dropped items are shown until the board catches up, so they never jump back
+    /// for a frame and then glide again.
+    @State private var pendingFrames: [UUID: CGRect] = [:]
 
     private static let lift = Animation.spring(response: 0.28, dampingFraction: 0.72)
     private static let settleSpring = Animation.spring(response: 0.38, dampingFraction: 0.78)
@@ -166,9 +169,10 @@ struct MoodboardView: View {
     // MARK: Items
 
     private func displayedFrame(_ item: CanvasItem) -> CGRect {
+        let frame = pendingFrames[item.id] ?? item.frame
         switch interaction {
         case .move(let d) where movingIDs.contains(item.id):
-            return item.frame.offsetBy(dx: d.width, dy: d.height)
+            return frame.offsetBy(dx: d.width, dy: d.height)
         case .resize(let id, let corner, let delta) where id == item.id:
             return resized(item, corner: corner, delta: delta).frame
         default:
@@ -265,7 +269,7 @@ struct MoodboardView: View {
     }
 
     private func isLifted(_ item: CanvasItem) -> Bool {
-        if case .move(let d) = interaction, d != .zero { return movingIDs.contains(item.id) }
+        if case .move = interaction { return movingIDs.contains(item.id) }
         return false
     }
 
@@ -361,12 +365,26 @@ struct MoodboardView: View {
                     // then it glides to the outline shown during the drag.
                     let landed = board.isMindMap ? landing(d, target: dropTarget) : nil
                     let ids = movingIDs
-                    withAnimation(Self.settleSpring) {
+                    // Held where they were let go, then glide to where they land; the board is
+                    // changed underneath without animating.
+                    var held: [UUID: CGRect] = [:]
+                    for item in board.items where ids.contains(item.id) { held[item.id] = item.frame.offsetBy(dx: d.width, dy: d.height) }
+                    var final = held
+                    if let landed { for item in landed.items where ids.contains(item.id) { final[item.id] = item.frame } }
+                    var still = Transaction()
+                    still.disablesAnimations = true
+                    withTransaction(still) {
+                        pendingFrames = held
+                        interaction = nil
                         edit { b in
                             if let landed { b = landed } else {
                                 for id in ids { b.update(id) { $0.frame = $0.frame.offsetBy(dx: d.width, dy: d.height) } }
                             }
                         }
+                    }
+                    if final != held { withAnimation(Self.settleSpring) { pendingFrames = final } }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                        if pendingFrames == final { withTransaction(still) { pendingFrames = [:] } }
                     }
                 } else if NSApp.currentEvent?.clickCount == 2, let onDoubleClick {
                     onDoubleClick()
