@@ -10,6 +10,7 @@ struct SidebarView: View {
     @State private var colouring: UUID?
     @State private var hovered: UUID?
     @State private var hoveredNotes = false
+    private let updater = Updater.shared
 
     var body: some View {
         VStack(spacing: 0) {
@@ -53,10 +54,18 @@ struct SidebarView: View {
             }
             .background(OverlayScrollers())
             HStack {
-                SettingsLink { Image(systemName: "gearshape").frame(width: 28, height: 28).contentShape(Rectangle()) }
+                SettingsLink {
+                    Image(systemName: "gearshape").frame(width: 28, height: 28).contentShape(Rectangle())
+                        .overlay(alignment: .topTrailing) {
+                            // A newer Frames is waiting to be installed.
+                            if updater.available != nil {
+                                Circle().fill(Color.orange).frame(width: 7, height: 7).offset(x: -4, y: 4)
+                            }
+                        }
+                }
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
-                    .help("Settings")
+                    .help(updater.available.map { String(localized: "Frames \($0.description) is available") } ?? String(localized: "Settings"))
                 Spacer()
             }
             .padding(.horizontal, 10)

@@ -38,6 +38,7 @@ export interface FramesApi {
   reload(): Promise<void>
   appVersion(): Promise<string>
   checkForUpdates(): Promise<void>
+  onUpdateAvailable(handler: (version: string | null) => void): void
   onUpdateProgress(handler: (percent: number) => void): void
   onFullScreen(handler: (on: boolean) => void): void
   setTitleBarColors(symbol: string): Promise<void>

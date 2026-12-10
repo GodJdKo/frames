@@ -38,6 +38,7 @@ contextBridge.exposeInMainWorld('studio', {
   reload: () => ipcRenderer.invoke('window:reload'),
   appVersion: () => call('app:version'),
   checkForUpdates: () => call('update:check'),
+  onUpdateAvailable: (handler: (version: string | null) => void) => { ipcRenderer.on('update-available', (_e, v) => handler(v)) },
   onUpdateProgress: (handler: (percent: number) => void) => { ipcRenderer.on('update-progress', (_e, p) => handler(p)) },
   onMenu: (handler: (command: string) => void) => { ipcRenderer.on('menu', (_e, c) => handler(c)) },
   onFullScreen: (handler: (on: boolean) => void) => { ipcRenderer.on('fullscreen', (_e, on) => handler(on)) },

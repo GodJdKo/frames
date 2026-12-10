@@ -9,6 +9,7 @@ import { Anchor, ColorRow, Icon, IconButton, MenuButton, MenuItem, Popover, Rena
 import { LogoMark } from './LogoMark'
 import { setSettings, useSettings } from './settings'
 import { backUp } from './files'
+import { useAvailableUpdate } from './updates'
 
 export const sectionKinds: SectionKind[] = ['moodboard', 'storyboard', 'palette', 'typography']
 
@@ -20,6 +21,7 @@ export function createProject(from?: TemplateSection[] | UserTemplate, name = 'U
 }
 
 export function Sidebar() {
+  const update = useAvailableUpdate()
   const lib = useLibrary()
   const settings = useSettings()
   const [renaming, setRenaming] = useState<string>()
@@ -97,7 +99,12 @@ export function Sidebar() {
           <MenuButton className="templates-chevron" title={tr('New project from a template')} items={newMenu}><Icon name="down" size={10} /></MenuButton>
         </div>
       </div>
-      <div className="side-bottom"><IconButton name="gear" title={tr('Settings')} onClick={() => setUI({ settings: true })} /></div>
+      <div className="side-bottom">
+        <span className="badge-host">
+          <IconButton name="gear" title={update ? tr('Frames {0} is available', update) : tr('Settings')} onClick={() => setUI({ settings: true })} />
+          {update && <span className="update-dot" aria-hidden />}
+        </span>
+      </div>
       {menu.element}
       {colouring && <Popover at={colouring.at} onClose={() => setColouring(undefined)} width={300}>
         <div className="popover-title">{tr('Project colour')}</div>
