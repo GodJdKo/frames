@@ -50,7 +50,9 @@ jobs:
     defaults: { run: { working-directory: mac } }
     steps:
       - uses: actions/checkout@v7
-      - run: swift test
+      # JxlCoder and Automerge each carry their own copy of Rust's standard library; dead stripping keeps
+      # only one rust_eh_personality, as it already does for the release build of the app.
+      - run: swift test -Xlinker -dead_strip
       - name: Build the app
         shell: bash
         run: |
