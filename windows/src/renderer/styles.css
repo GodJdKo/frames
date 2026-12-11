@@ -579,3 +579,8 @@ button.list-row:hover { background: var(--softer); }
 .tour-buttons .btn { height: 28px; font-size: 12px; }
 .tour-buttons .btn.primary { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .tour-skip { font-size: 12px; color: var(--text2); }
+
+/* A view that failed to draw (Boundary.tsx). */
+.crash { padding: 32px; max-width: 640px; color: var(--text, inherit); }
+.crash pre { white-space: pre-wrap; font-size: 11px; opacity: 0.8; user-select: text; padding: 10px; border-radius: 8px; background: rgba(127, 127, 127, 0.12); }
+.crash-buttons { display: flex; gap: 8px; }

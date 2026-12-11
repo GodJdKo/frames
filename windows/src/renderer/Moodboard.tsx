@@ -818,7 +818,7 @@ export function MoodboardView({ project, section, board }: { project: Project; s
   const first = colourable[0]
   const currentColour = first && ('drawing' in first.content ? first.content.drawing._0.strokes[0]?.color : first.color)
   let step = 28 * view.scale
-  while (step < 14) step *= 2
+  while (step > 0 && step < 14) step *= 2
   const dot = Math.min(Math.max(view.scale, 0.6), 1.6) * 1.1
   const tidied = (selected.length > 1 ? selected : items).map(i => i.id)
   const visible = items.filter(i => !hidden.has(i.id))

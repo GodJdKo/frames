@@ -1,7 +1,7 @@
 import { setLanguage, tr } from '../shared/i18n'
 import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, protocol, safeStorage, session, shell, systemPreferences } from 'electron'
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, copyFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, copyFileSync } from 'node:fs'
 import { basename, extname, join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { spawn } from 'node:child_process'
@@ -432,6 +432,22 @@ function roundCorners(win: BrowserWindow) {
   shape()
 }
 
+/** Errors in the window go to errors.log beside the library, and a crashed or frozen window says so, with a way out. */
+function watchForFailures(win: BrowserWindow) {
+  const log = (line: string) => { try { appendFileSync(join(dir(), 'errors.log'), `${new Date().toISOString()} ${line}\n`) } catch { /* nowhere to write */ } }
+  win.webContents.on('console-message', (e: { level?: string | number; message?: string }, level?: number, message?: string) => {
+    const lvl = e.level ?? level, text = e.message ?? message ?? ''
+    if (lvl === 'error' || lvl === 3) log(text)
+  })
+  win.webContents.on('render-process-gone', (_e, details) => {
+    log(`window gone: ${details.reason} (${details.exitCode})`)
+    if (details.reason === 'clean-exit') return
+    void dialog.showMessageBox(win, { type: 'error', message: tr('Frames stopped drawing its window.'), detail: `${details.reason} (${details.exitCode})`, buttons: [tr('Try Again')] })
+      .then(() => { if (!win.isDestroyed()) win.reload() })
+  })
+  win.on('unresponsive', () => log('window not responding'))
+}
+
 function createWindow() {
   const dark = nativeTheme.shouldUseDarkColors
   const win = new BrowserWindow({
@@ -464,6 +480,7 @@ function createWindow() {
   win.on('enter-full-screen', () => win.webContents.send('fullscreen', true))
   win.on('leave-full-screen', () => win.webContents.send('fullscreen', false))
   win.on('closed', () => { mainWindow = null })
+  watchForFailures(win)
   if (process.env.FRAMES_RENDERER_URL) win.loadURL(process.env.FRAMES_RENDERER_URL)
   else win.loadFile(join(__dirname, '..', 'renderer', 'index.html'))
   win.webContents.once('did-finish-load', () => {

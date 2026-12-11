@@ -3982,5 +3982,35 @@
   "Abrir en tu navegador",
   "In deinem Browser öffnen",
   "Apri nel tuo browser"
+ ],
+ "This part of Frames could not be shown.": [
+  "Cette partie de Frames n’a pas pu être affichée.",
+  "Esta parte de Frames no se pudo mostrar.",
+  "Dieser Teil von Frames konnte nicht angezeigt werden.",
+  "Questa parte di Frames non può essere mostrata."
+ ],
+ "Your work is saved. Send this message to whoever helps you with Frames:": [
+  "Votre travail est enregistré. Envoyez ce message à la personne qui vous aide avec Frames :",
+  "Tu trabajo está guardado. Envía este mensaje a quien te ayuda con Frames:",
+  "Deine Arbeit ist gesichert. Schick diese Meldung an die Person, die dir bei Frames hilft:",
+  "Il tuo lavoro è salvato. Invia questo messaggio a chi ti aiuta con Frames:"
+ ],
+ "Copy": [
+  "Copier",
+  "Copiar",
+  "Kopieren",
+  "Copia"
+ ],
+ "Show Another Section": [
+  "Afficher une autre section",
+  "Mostrar otra sección",
+  "Anderen Abschnitt zeigen",
+  "Mostra un’altra sezione"
+ ],
+ "Frames stopped drawing its window.": [
+  "Frames a cessé d’afficher sa fenêtre.",
+  "Frames dejó de dibujar su ventana.",
+  "Frames zeichnet sein Fenster nicht mehr.",
+  "Frames ha smesso di disegnare la sua finestra."
  ]
 }

@@ -1,3 +1,4 @@
+import { Boundary } from './Boundary'
 import { tr } from '../shared/i18n'
 import { createContext, useRef, useState } from 'react'
 import { Area, AreaAxis, AreaNode, leaves } from '../shared/areas'
@@ -149,6 +150,7 @@ function AreaLeaf({ area, project }: { area: Area; project: Project }) {
 function BoardArea({ area, project }: { area: Area; project: Project }) {
   const section = areaSection(area, project)
   const mood = moodboardOf(section), board = storyboardOf(section), palette = paletteOf(section)
+  const other = project.sections.find(s => s.id !== section.id)
   return <>
     <div className="area-head">
       <AreaMenu area={area} project={project} />
@@ -157,9 +159,14 @@ function BoardArea({ area, project }: { area: Area; project: Project }) {
       <AreaButtons area={area} />
     </div>
     <div className="board" key={section.id}>
-      {board && <StoryboardView project={project} section={section} board={board} />}
-      {mood && <MoodboardView project={project} section={section} board={mood} />}
-      {palette && <PaletteView project={project} section={section} palette={palette} />}
+      <Boundary resetLabel={tr('Show Another Section')} onReset={other ? () => {
+        edit(l => { const p = l.projects.find(x => x.id === project.id); if (p) p.selectedSectionID = other.id })
+        setAreaSection(area.id, other.id)
+      } : undefined}>
+        {board && <StoryboardView project={project} section={section} board={board} />}
+        {mood && <MoodboardView project={project} section={section} board={mood} />}
+        {palette && <PaletteView project={project} section={section} palette={palette} />}
+      </Boundary>
     </div>
   </>
 }
