@@ -89,78 +89,7 @@ struct MoodboardView: View {
     }
 
     var body: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .topLeading) {
-                Theme.canvas
-                    .contentShape(Rectangle())
-                    .gesture(backgroundGesture)
-                DotGrid(viewport: viewport)
-                if size != .zero {
-                    ForEach(board.groupStyles ?? []) { style in groupFrame(style) }
-                    if board.links != nil || linkDrag != nil { branches }
-                    if !dragPreview.isEmpty { ghosts }
-                    ForEach(shownItems) { item in
-                        itemView(item)
-                            .transition(.scale(scale: 0.6, anchor: .center).combined(with: .opacity))
-                    }
-                    // Added from the browser and still arriving.
-                    ForEach(ImportProgress.shared.items(in: sectionID)) { pending in
-                        let rect = viewport.toScreen(pending.frame)
-                        PendingImportView(stage: pending.stage)
-                            .frame(width: rect.width, height: rect.height)
-                            .offset(x: rect.minX, y: rect.minY)
-                            .transition(.opacity)
-                    }
-                    if board.isMindMap { mindHandles }
-                }
-                if let x = guides.vertical {
-                    Rectangle().fill(accent).frame(width: 1, height: geo.size.height)
-                        .offset(x: x * viewport.scale + viewport.offset.x).allowsHitTesting(false)
-                }
-                if let y = guides.horizontal {
-                    Rectangle().fill(accent).frame(width: geo.size.width, height: 1)
-                        .offset(y: y * viewport.scale + viewport.offset.y).allowsHitTesting(false)
-                }
-                if sketching { sketchSurface }
-                if let marquee {
-                    Rectangle()
-                        .fill(accent.opacity(0.1))
-                        .overlay(Rectangle().strokeBorder(accent, lineWidth: 1))
-                        .frame(width: marquee.width, height: marquee.height)
-                        .offset(x: marquee.minX, y: marquee.minY)
-                        .allowsHitTesting(false)
-                }
-            }
-            .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
-            .coordinateSpace(name: Self.space)
-            .clipped()
-            .contentShape(Rectangle())
-            .onDrop(of: MediaImport.dropTypes, isTargeted: $isDropTarget) { providers, location in
-                let point = viewport.toCanvas(location)
-                // On a mind map, pictures dropped on an idea hang from it as new branches.
-                let target = board.isMindMap ? node(at: point, excluding: []) : nil
-                MediaImport.receive(providers, store: store) { refs in
-                    if let target { hang(refs, from: target) } else { place(refs, around: point) }
-                }
-                return true
-            }
-            .background(BoardDropAnchor(section: sectionID, hover: { point in
-                let over = point != nil
-                if over != isDropTarget { withAnimation(Self.lift) { isDropTarget = over } }
-                let node = board.isMindMap ? point.flatMap { node(at: viewport.toCanvas($0), excluding: []) } : nil
-                if node != dropTarget { withAnimation(Self.lift) { dropTarget = node } }
-            }, drop: { payload, point in
-                let spot = viewport.toCanvas(point)
-                let parent = board.isMindMap ? node(at: spot, excluding: []) : nil
-                withAnimation(Self.settleSpring) {
-                    store.edit { $0.transfer(payload.ids, from: payload.from, to: address, move: false, at: .point(spot, parent: parent)) }
-                }
-            }))
-            .contextMenu(menuItems: emptySpotMenuView)
-            .background(canvasEvents)
-            .onAppear { size = geo.size }
-            .onChange(of: geo.size) { _, new in size = new }
-        }
+        GeometryReader { geo in canvas(geo) }
         .overlay { if board.items.isEmpty { board.isMindMap ? AnyView(mindHint) : AnyView(emptyHint) } }
         .overlay { if isDropTarget { Rectangle().strokeBorder(accent, lineWidth: 2).allowsHitTesting(false) } }
         .overlay(alignment: .bottomTrailing) { if !sketching { controls } }
@@ -630,6 +559,85 @@ struct MoodboardView: View {
     private func fit() {
         guard !board.items.isEmpty else { return withAnimation(.snappy) { camera = Viewport() } }
         withAnimation(.snappy) { show(.fitting(CanvasGeometry.union(board.items.map(\.visibleBounds)), in: size)) }
+    }
+
+    // MARK: Canvas (split out of body, which is long for the type checker)
+
+    private func canvas(_ geo: GeometryProxy) -> some View {
+        canvasLayers(geo)
+        .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+        .coordinateSpace(name: Self.space)
+        .clipped()
+        .contentShape(Rectangle())
+        .onDrop(of: MediaImport.dropTypes, isTargeted: $isDropTarget) { providers, location in
+            let point = viewport.toCanvas(location)
+            // On a mind map, pictures dropped on an idea hang from it as new branches.
+            let target = board.isMindMap ? node(at: point, excluding: []) : nil
+            MediaImport.receive(providers, store: store) { refs in
+                if let target { hang(refs, from: target) } else { place(refs, around: point) }
+            }
+            return true
+        }
+        .background(BoardDropAnchor(section: sectionID, hover: { point in
+            let over = point != nil
+            if over != isDropTarget { withAnimation(Self.lift) { isDropTarget = over } }
+            let node = board.isMindMap ? point.flatMap { node(at: viewport.toCanvas($0), excluding: []) } : nil
+            if node != dropTarget { withAnimation(Self.lift) { dropTarget = node } }
+        }, drop: { payload, point in
+            let spot = viewport.toCanvas(point)
+            let parent = board.isMindMap ? node(at: spot, excluding: []) : nil
+            withAnimation(Self.settleSpring) {
+                store.edit { $0.transfer(payload.ids, from: payload.from, to: address, move: false, at: .point(spot, parent: parent)) }
+            }
+        }))
+        .contextMenu(menuItems: emptySpotMenuView)
+        .background(canvasEvents)
+        .onAppear { size = geo.size }
+        .onChange(of: geo.size) { _, new in size = new }
+    }
+
+    private func canvasLayers(_ geo: GeometryProxy) -> some View {
+        ZStack(alignment: .topLeading) {
+            Theme.canvas
+                .contentShape(Rectangle())
+                .gesture(backgroundGesture)
+            DotGrid(viewport: viewport)
+            if size != .zero {
+                ForEach(board.groupStyles ?? []) { style in groupFrame(style) }
+                if board.links != nil || linkDrag != nil { branches }
+                if !dragPreview.isEmpty { ghosts }
+                ForEach(shownItems) { item in
+                    itemView(item)
+                        .transition(.scale(scale: 0.6, anchor: .center).combined(with: .opacity))
+                }
+                // Added from the browser and still arriving.
+                ForEach(ImportProgress.shared.items(in: sectionID)) { pending in
+                    let rect = viewport.toScreen(pending.frame)
+                    PendingImportView(stage: pending.stage)
+                        .frame(width: rect.width, height: rect.height)
+                        .offset(x: rect.minX, y: rect.minY)
+                        .transition(.opacity)
+                }
+                if board.isMindMap { mindHandles }
+            }
+            if let x = guides.vertical {
+                Rectangle().fill(accent).frame(width: 1, height: geo.size.height)
+                    .offset(x: x * viewport.scale + viewport.offset.x).allowsHitTesting(false)
+            }
+            if let y = guides.horizontal {
+                Rectangle().fill(accent).frame(width: geo.size.width, height: 1)
+                    .offset(y: y * viewport.scale + viewport.offset.y).allowsHitTesting(false)
+            }
+            if sketching { sketchSurface }
+            if let marquee {
+                Rectangle()
+                    .fill(accent.opacity(0.1))
+                    .overlay(Rectangle().strokeBorder(accent, lineWidth: 1))
+                    .frame(width: marquee.width, height: marquee.height)
+                    .offset(x: marquee.minX, y: marquee.minY)
+                    .allowsHitTesting(false)
+            }
+        }
     }
 
     /// Kept out of `body`, which is already long for the type checker.
