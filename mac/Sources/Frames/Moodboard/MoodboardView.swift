@@ -581,8 +581,8 @@ struct MoodboardView: View {
         .background(BoardDropAnchor(section: sectionID, hover: { point in
             let over = point != nil
             if over != isDropTarget { withAnimation(Self.lift) { isDropTarget = over } }
-            let node = board.isMindMap ? point.flatMap { node(at: viewport.toCanvas($0), excluding: []) } : nil
-            if node != dropTarget { withAnimation(Self.lift) { dropTarget = node } }
+            let hovered = board.isMindMap ? point.flatMap { self.node(at: viewport.toCanvas($0), excluding: []) } : nil
+            if hovered != dropTarget { withAnimation(Self.lift) { dropTarget = hovered } }
         }, drop: { payload, point in
             let spot = viewport.toCanvas(point)
             let parent = board.isMindMap ? node(at: spot, excluding: []) : nil
