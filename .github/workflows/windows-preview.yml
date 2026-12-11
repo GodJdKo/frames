@@ -1,0 +1,35 @@
+# Fork only (not part of the upstream pull request): builds the Windows installer from main, with sync and
+# Bluetooth (frames-ble.exe), and publishes it as the "windows-preview" pre-release so it can be downloaded
+# with one link. Run it from the Actions tab.
+name: Windows preview
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  windows:
+    if: github.repository != 'fuckofflee/frames'
+    runs-on: windows-latest
+    defaults: { run: { working-directory: windows } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: windows/package-lock.json }
+      - run: npm ci
+      - run: node node_modules/electron/install.js
+      - run: node node_modules/ffmpeg-static/install.js
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build:ble
+      - run: npm run dist -- --publish never
+      - name: Publish the pre-release
+        shell: bash
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release delete windows-preview --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
+          cat > notes.md <<NOTES
+          Frames for Windows 10 and 11, built from main (${GITHUB_SHA::7}): everything from the Mac, plus offline sync over local Wi-Fi and Bluetooth.
+
+          Download **Frames-Windows-Setup.exe** below and open it. Windows may say it protected your PC: click **More info**, then **Run anyway**.
+          NOTES
+          gh release create windows-preview release/Frames-Windows-Setup.exe --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease --title "Frames for Windows (preview, with sync)" --notes-file notes.md
