@@ -4,6 +4,7 @@
 import { Bonjour, Service } from 'bonjour-service'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { hostname } from 'node:os'
 import { Identity, identityFrom, newIdentity } from './channel'
 import { Bluetooth } from './bluetooth'
 import { EngineEvents, FileStore, Library, Peer, PairingRequest, SyncEngine } from './engine'
@@ -23,7 +24,7 @@ export interface Keychain {
 export interface ServiceEvents {
   status(status: SyncStatus): void
   pairing(request: PairingRequest): void
-  pairingEnded(id: string, paired: boolean): void
+  pairingEnded(id: string, paired: boolean, wrongCode?: boolean): void
   fileArrived(name: string): void
 }
 
@@ -42,7 +43,7 @@ export class SyncService {
     this.identity = this.loadIdentity(deviceName, keychain)
     const engineEvents: EngineEvents = {
       pairing: r => events.pairing(r),
-      pairingEnded: (id, paired) => { events.pairingEnded(id, paired); this.publishStatus() },
+      pairingEnded: (id, paired, wrongCode) => { events.pairingEnded(id, paired, wrongCode); this.publishStatus() },
       connections: () => this.publishStatus(),
       peers: peers => { this.savePeers(peers); this.publishStatus() },
       fileArrived: name => events.fileArrived(name),
@@ -61,7 +62,10 @@ export class SyncService {
   async start() {
     const port = await this.engine.listen()
     this.bonjour = new Bonjour()
-    this.bonjour.publish({ name: this.identity.id, type: SERVICE_TYPE, port, txt: { id: this.identity.id, name: this.identity.name, v: '1' } })
+    // The host must end in .local: without it, bonjour-service announces the bare computer name, which a Mac
+    // can't look up, so it never reached this PC.
+    const host = hostname().replace(/\.local\.?$/i, '') + '.local'
+    this.bonjour.publish({ name: this.identity.id, type: SERVICE_TYPE, port, host, txt: { id: this.identity.id, name: this.identity.name, v: '1' } })
     const browser = this.bonjour.find({ type: SERVICE_TYPE })
     browser.on('up', (s: Service) => this.found(s))
     browser.on('down', (s: Service) => { const id = s.txt?.id; if (id) { this.seen.delete(id); this.publishStatus() } })
@@ -113,7 +117,8 @@ export class SyncService {
     const stream = this.bluetooth?.connect(id)
     if (stream) this.engine.connectStream(stream, id, true)
   }
-  confirm(id: string, yes: boolean) { this.engine.confirm(id, yes) }
+  /** The code typed on the device that asked, or undefined to cancel. */
+  confirm(id: string, code?: string) { this.engine.confirm(id, code) }
   forget(id: string) { this.engine.forget(id) }
   localChange() { this.engine.localChange() }
   fetchFiles() { this.engine.fetchFiles() }

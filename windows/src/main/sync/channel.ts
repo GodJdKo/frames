@@ -2,8 +2,8 @@
 // The Mac app (SyncChannel.swift) speaks exactly the same protocol.
 
 import {
-  KeyObject, createCipheriv, createDecipheriv, createHash, createPrivateKey, createPublicKey, diffieHellman,
-  generateKeyPairSync, hkdfSync, sign, verify,
+  KeyObject, createCipheriv, createDecipheriv, createHash, createHmac, createPrivateKey, createPublicKey, diffieHellman,
+  generateKeyPairSync, hkdfSync, randomInt, sign, timingSafeEqual, verify,
 } from 'node:crypto'
 import type { Duplex } from 'node:stream'
 
@@ -91,6 +91,19 @@ export function checkHello(hello: Hello): { key: Buffer; ephemeral: Buffer } {
 
 export interface SessionKeys { send: Buffer; receive: Buffer; code: string }
 
+/** A code to show for pairing: six random digits, never sent; the other device's person types it. */
+export const pairingCode = () => String(randomInt(0, 1_000_000)).padStart(6, '0')
+
+/** Proof that the code was typed, tied to this connection (`binding`, its session code), so it can't be replayed. */
+export const pairingProof = (code: string, binding: string) =>
+  createHmac('sha256', Buffer.from(code, 'utf8')).update(`${PROTOCOL} pair ${binding}`).digest('hex')
+
+export function proofMatches(proof: unknown, code: string, binding: string) {
+  if (typeof proof !== 'string') return false
+  const want = Buffer.from(pairingProof(code, binding), 'utf8'), got = Buffer.from(proof, 'utf8')
+  return want.length === got.length && timingSafeEqual(want, got)
+}
+
 /**
  * Keys for this connection from both fresh keys. The side whose fresh key sorts first sends with the first
  * half. `code` is the six digits both screens show when pairing: equal on both only if nobody sits in between.
@@ -135,7 +148,10 @@ export class Sealer {
 export const enum Kind { Sync = 1, Control = 2, Document = 3, File = 4, Thumbnail = 5 }
 
 export type Control =
-  | { type: 'paired' } // the person confirmed the code on this side
+  // Pairing: the device that asked sends `proof` that the person typed the code the other device shows;
+  // the other answers with a plain 'paired', or 'wrong-code' and hangs up.
+  | { type: 'paired'; proof?: string }
+  | { type: 'wrong-code' }
   | { type: 'send-document' } // the other side joins this library and wants all of it
   | { type: 'want'; name: string; offset: number } // the next part of a picture or video file
   | { type: 'missing'; name: string } // this side doesn't have that file

@@ -200,7 +200,7 @@ function startSync() {
     }, {
       status: status => mainWindow?.webContents.send('sync:status', status),
       pairing: request => mainWindow?.webContents.send('sync:pairing', request),
-      pairingEnded: (id, paired) => mainWindow?.webContents.send('sync:pairingEnded', id, paired),
+      pairingEnded: (id, paired, wrongCode) => mainWindow?.webContents.send('sync:pairingEnded', id, paired, !!wrongCode),
       fileArrived: name => mainWindow?.webContents.send('asset:arrived', name),
     }, new AssetFiles(assetsDir(), join(dir(), 'Sync', 'incoming'), () => readTree(syncDoc!), () => syncFiles().loadDevice().selectedProjectID,
       thumbnailsDir(), makeThumbnail), bluetoothHelper())
@@ -211,7 +211,7 @@ function startSync() {
 }
 ipcMain.handle('sync:status', () => sync?.status() ?? null)
 ipcMain.handle('sync:pair', (_e, id: string) => sync?.pair(id))
-ipcMain.handle('sync:confirm', (_e, id: string, yes: boolean) => sync?.confirm(id, yes))
+ipcMain.handle('sync:confirm', (_e, id: string, code?: string) => sync?.confirm(id, typeof code === 'string' ? code : undefined))
 ipcMain.handle('sync:forget', (_e, id: string) => sync?.forget(id))
 ipcMain.handle('sync:thumbnail', (_e, name: string) => {
   const path = thumbnailPath(thumbnailsDir(), name)

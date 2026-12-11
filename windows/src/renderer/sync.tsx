@@ -1,5 +1,5 @@
 // Sync with the person's other devices: settings and the pairing sheet (docs/sync.md).
-import { useSyncExternalStore } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { tr } from '../shared/i18n'
 import type { SyncStatus } from '../main/sync/service'
 import type { PairingRequest } from '../main/sync/engine'
@@ -24,9 +24,9 @@ export function startSync() {
   window.studio.onAssetArrived(name => { arrivals.set(name, (arrivals.get(name) ?? 0) + 1); arrivalListeners.forEach(l => l()) })
   window.studio.onSyncStatus(status => set({ status }))
   window.studio.onSyncPairing(pairing => set({ pairing, confirmed: false }))
-  window.studio.onSyncPairingEnded((id, paired) => {
+  window.studio.onSyncPairingEnded((id, paired, wrongCode) => {
     if (state.pairing?.id !== id) return
-    announce(paired ? tr('Paired with {0}', state.pairing.name) : tr('Pairing cancelled'))
+    announce(paired ? tr('Paired with {0}', state.pairing.name) : wrongCode ? tr('Wrong code. Pair again to get a new one.') : tr('Pairing cancelled'))
     set({ pairing: undefined, confirmed: false })
   })
   void window.studio.syncStatus().then(status => set({ status }))
@@ -60,25 +60,32 @@ export function SyncSettings() {
   )
 }
 
+/** The device that was asked shows a code; the person types it on the device that asked. */
 export function PairingSheet() {
   const { pairing, confirmed } = useSync()
+  const [typed, setTyped] = useState('')
   if (!pairing) return null
-  const answer = (yes: boolean) => {
-    void window.studio.syncConfirm(pairing.id, yes)
-    if (yes) set({ confirmed: true }); else set({ pairing: undefined })
-  }
+  const cancel = () => { void window.studio.syncConfirm(pairing.id); set({ pairing: undefined }); setTyped('') }
+  const digits = typed.replace(/\D/g, '').slice(0, 6)
+  const send = () => { if (digits.length !== 6 || confirmed) return; void window.studio.syncConfirm(pairing.id, digits); set({ confirmed: true }); setTyped('') }
+  const codeStyle = { fontSize: 32, letterSpacing: 6, textAlign: 'center', fontVariantNumeric: 'tabular-nums', margin: '8px 0' } as const
   return (
-    <Sheet title={tr('Pair with {0}?', pairing.name)} onClose={() => answer(false)} width={400} footer={<>
-      <button className="btn" onClick={() => answer(false)}>{tr('Cancel')}</button>
-      <button className="btn primary" disabled={confirmed} onClick={() => answer(true)}>{tr('Pair')}</button>
+    <Sheet title={tr('Pair with {0}?', pairing.name)} onClose={cancel} width={400} footer={<>
+      <button className="btn" onClick={cancel}>{tr('Cancel')}</button>
+      {pairing.outgoing && <button className="btn primary" disabled={confirmed || digits.length !== 6} onClick={send}>{tr('Pair')}</button>}
     </>}>
       <div className="column">
-        <p className="pairing-code" style={{ fontSize: 32, letterSpacing: 6, textAlign: 'center', fontVariantNumeric: 'tabular-nums', margin: '8px 0' }}>
-          {pairing.code.slice(0, 3)} {pairing.code.slice(3)}
-        </p>
-        <p>{tr('Check that {0} shows the same code, then pair on both devices.', pairing.name)}</p>
-        {pairing.outgoing && <p className="caption">{tr('This device joins the library of {0}. The projects already here are added to it.', pairing.name)}</p>}
-        {confirmed && <p className="caption">{tr('Waiting for {0}…', pairing.name)}</p>}
+        {pairing.outgoing ? <>
+          <p>{tr('Type the code shown on {0}.', pairing.name)}</p>
+          <input className="pairing-code" autoFocus inputMode="numeric" maxLength={7} placeholder="000 000" aria-label={tr('Pairing code')}
+            style={{ ...codeStyle, width: '100%' }} value={digits.length > 3 ? `${digits.slice(0, 3)} ${digits.slice(3)}` : digits} disabled={confirmed}
+            onChange={e => setTyped(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') send() }} />
+          <p className="caption">{tr('This device joins the library of {0}. The projects already here are added to it.', pairing.name)}</p>
+          {confirmed && <p className="caption">{tr('Waiting for {0}…', pairing.name)}</p>}
+        </> : <>
+          <p className="pairing-code" style={codeStyle}>{pairing.code.slice(0, 3)} {pairing.code.slice(3)}</p>
+          <p>{tr('Type this code on {0} to pair. Never share it with anyone else.', pairing.name)}</p>
+        </>}
       </div>
     </Sheet>
   )

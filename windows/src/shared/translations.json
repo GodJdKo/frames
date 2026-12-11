@@ -4132,5 +4132,29 @@
   "Frames dejó de dibujar su ventana.",
   "Frames zeichnet sein Fenster nicht mehr.",
   "Frames ha smesso di disegnare la sua finestra."
+ ],
+ "Wrong code. Pair again to get a new one.": [
+  "Code incorrect. Relancez l’association pour en obtenir un nouveau.",
+  "Código incorrecto. Vuelve a vincular para obtener uno nuevo.",
+  "Falscher Code. Koppel erneut, um einen neuen zu erhalten.",
+  "Codice errato. Riprova l’associazione per riceverne uno nuovo."
+ ],
+ "Type the code shown on {0}.": [
+  "Tapez le code affiché sur {0}.",
+  "Escribe el código que muestra {0}.",
+  "Gib den Code ein, den {0} anzeigt.",
+  "Digita il codice mostrato su {0}."
+ ],
+ "Pairing code": [
+  "Code d’association",
+  "Código de vinculación",
+  "Kopplungscode",
+  "Codice di associazione"
+ ],
+ "Type this code on {0} to pair. Never share it with anyone else.": [
+  "Tapez ce code sur {0} pour l’associer. Ne le donnez à personne d’autre.",
+  "Escribe este código en {0} para vincularlo. No lo compartas con nadie más.",
+  "Gib diesen Code auf {0} ein, um zu koppeln. Teile ihn mit niemand anderem.",
+  "Digita questo codice su {0} per associarlo. Non condividerlo con nessun altro."
  ]
 }

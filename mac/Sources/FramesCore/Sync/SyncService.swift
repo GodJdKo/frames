@@ -24,6 +24,7 @@ public struct NearbyDevice: Equatable, Identifiable, Sendable {
 public struct PairingRequest: Equatable, Sendable {
     public var id: String
     public var name: String
+    /// The six digits to show, on the device that was asked; empty on the device that asked, whose person types them.
     public var code: String
     /// This device asked, and so joins the other device's library.
     public var outgoing: Bool
@@ -52,7 +53,9 @@ public final class SyncService {
     /// A pairing to confirm: shown with its code until both people confirm or one refuses.
     public private(set) var pairing: PairingRequest?
     public private(set) var waitingForOther = false
-    public private(set) var lastPairing: (name: String, paired: Bool)?
+    public private(set) var lastPairing: (name: String, paired: Bool, wrongCode: Bool)?
+    /// Counts endings, so the same device pairing twice is still announced.
+    public private(set) var pairingEndings = 0
 
     @ObservationIgnored private let identity: SyncIdentity
     @ObservationIgnored private let folder: URL
@@ -75,6 +78,8 @@ public final class SyncService {
         var confirmedHere = false
         var confirmedThere = false
         var outgoing = false
+        /// The code this device shows, when the other device asked to pair.
+        var code: String?
         /// Waiting for the other device's whole library, after pairing from this side.
         var joining = false
         var timer: Timer?
@@ -207,14 +212,16 @@ public final class SyncService {
         }
     }
 
-    /// The person confirmed (or refused) the code shown.
-    public func confirm(_ yes: Bool) {
+    /// On the device that asked to pair: the code the person typed, or nil to cancel.
+    /// On the other device, only cancelling does anything: it pairs once the right code is typed over there.
+    public func confirm(code: String?) {
         guard let request = pairing, let link = links[request.id], !link.trusted else { pairing = nil; return }
-        guard yes else { return endPairing(request.id, link) }
+        guard let code, link.outgoing else { return endPairing(request.id, link) }
+        guard !link.confirmedHere else { return }
         link.confirmedHere = true
         waitingForOther = true
-        link.channel.control(["type": "paired"])
-        maybePaired(request.id, link)
+        let digits = code.filter(\.isNumber)
+        link.channel.control(["type": "paired", "proof": SyncProtocol.pairingProof(code: digits, binding: link.channel.code)])
     }
 
     public func forget(_ id: String) {
@@ -309,10 +316,11 @@ public final class SyncService {
         } else {
             // Someone this device doesn't know: they may only pair, and only with the person's say-so.
             link.outgoing = pairing
+            if !pairing { link.code = SyncProtocol.pairingCode() }
             link.timer = Timer.scheduledTimer(withTimeInterval: 180, repeats: false) { [weak self, weak link] _ in
                 MainActor.assumeIsolated { if let self, let link { self.endPairing(id, link) } }
             }
-            self.pairing = PairingRequest(id: id, name: channel.peerName, code: channel.code, outgoing: pairing)
+            self.pairing = PairingRequest(id: id, name: channel.peerName, code: link.code ?? "", outgoing: pairing)
             waitingForOther = false
         }
     }
@@ -339,8 +347,22 @@ public final class SyncService {
                 link.fetching = nil
                 fetchFiles()
             } else if type == "paired", !link.trusted {
+                if !link.outgoing {
+                    // Asked to pair: only the code shown here, typed over there, lets the other device in. One try.
+                    guard let code = link.code,
+                          SyncProtocol.proofMatches(message["proof"] as? String, code: code, binding: link.channel.code) else {
+                        link.channel.control(["type": "wrong-code"])
+                        return endPairing(id, link, wrongCode: true)
+                    }
+                    link.confirmedHere = true
+                    link.channel.control(["type": "paired"])
+                } else if !link.confirmedHere {
+                    return
+                }
                 link.confirmedThere = true
                 maybePaired(id, link)
+            } else if type == "wrong-code", !link.trusted {
+                endPairing(id, link, wrongCode: true)
             } else if type == "send-document", link.trusted {
                 link.state = SyncState()
                 link.channel.send(.document, document.save())
@@ -418,16 +440,21 @@ public final class SyncService {
         }
     }
 
-    private func endPairing(_ id: String, _ link: Link) {
+    private func endPairing(_ id: String, _ link: Link, wrongCode: Bool = false) {
         link.timer?.invalidate()
         if links[id] === link { links[id] = nil }
-        link.channel.close()
-        pairingEnded(id, paired: false)
+        pairingEnded(id, paired: false, wrongCode: wrongCode)
+        // Closed a moment later, so the last message (wrong-code) goes out first.
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 50_000_000)
+            link.channel.close()
+        }
     }
 
-    private func pairingEnded(_ id: String, paired: Bool) {
+    private func pairingEnded(_ id: String, paired: Bool, wrongCode: Bool = false) {
         guard pairing?.id == id else { return }
-        lastPairing = (pairing?.name ?? "", paired)
+        lastPairing = (pairing?.name ?? "", paired, wrongCode)
+        pairingEndings += 1
         pairing = nil
         waitingForOther = false
     }

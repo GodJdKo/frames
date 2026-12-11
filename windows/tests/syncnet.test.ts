@@ -115,12 +115,12 @@ describe('two devices on one network', () => {
     const port = await mac.engine.listen()
     await pc.engine.listen()
     try {
-      // The PC asks to pair with the Mac; both people see the same code and confirm.
+      // The PC asks to pair with the Mac; the Mac shows a code and the person types it on the PC.
       pc.engine.connect('127.0.0.1', port, 'unknown', true)
       await until(() => mac.requests.length === 1 && pc.requests.length === 1)
-      expect(mac.requests[0].code).toBe(pc.requests[0].code)
-      mac.engine.confirm(mac.requests[0].id, true)
-      pc.engine.confirm(pc.requests[0].id, true)
+      expect(mac.requests[0].code).toMatch(/^\d{6}$/)
+      expect(pc.requests[0].code).toBe('')
+      pc.engine.confirm(pc.requests[0].id, mac.requests[0].code)
       await until(() => mac.peers.length === 1 && pc.peers.length === 1)
 
       // The PC joined the Mac's library and brought its own project; the Mac gets it too.
@@ -144,7 +144,7 @@ describe('two devices on one network', () => {
     try {
       stranger.engine.connect('127.0.0.1', port, 'x', true)
       await until(() => mac.requests.length === 1)
-      mac.engine.confirm(mac.requests[0].id, false)
+      mac.engine.confirm(mac.requests[0].id)
       await until(() => mac.engine.connected.length === 0 && stranger.requests.length === 1)
       expect(mac.peers).toEqual([])
     } finally { mac.engine.stop(); stranger.engine.stop() }
@@ -168,8 +168,7 @@ describe('files', () => {
     try {
       pc.engine.connect('127.0.0.1', port, 'x', true)
       await until(() => mac.requests.length === 1 && pc.requests.length === 1)
-      mac.engine.confirm(mac.requests[0].id, true)
-      pc.engine.confirm(pc.requests[0].id, true)
+      pc.engine.confirm(pc.requests[0].id, mac.requests[0].code)
       await until(() => names.every(n => existsSync(join(pc.assets, n))), 8000)
       expect(pc.arrived.sort()).toEqual([...names].sort())
     } finally { mac.engine.stop(); pc.engine.stop() }
@@ -225,9 +224,7 @@ describe('two devices over Bluetooth', () => {
       mac.engine.incoming(macEnd)
       pc.engine.connectStream(pcEnd, macIdentity.id, true)
       await until(() => mac.requests.length === 1 && pc.requests.length === 1)
-      expect(mac.requests[0].code).toBe(pc.requests[0].code)
-      mac.engine.confirm(mac.requests[0].id, true)
-      pc.engine.confirm(pc.requests[0].id, true)
+      pc.engine.confirm(pc.requests[0].id, mac.requests[0].code)
       await until(() => mac.peers.length === 1 && pc.peers.length === 1)
       expect(pc.engine.overBluetooth(macIdentity.id)).toBe(true)
 
@@ -253,5 +250,22 @@ describe('two devices over Bluetooth', () => {
     void handshake(a, newIdentity('Left').identity).catch(() => {})
     b.write(Buffer.alloc(4))
     expect(await closed).toBe(true)
+  })
+})
+
+describe('pairing code', () => {
+  it('a wrong code ends the pairing on both devices', async () => {
+    const mac = device('Mac', library()).d
+    const pc = device('PC', library()).d
+    const port = await mac.engine.listen()
+    try {
+      pc.engine.connect('127.0.0.1', port, 'x', true)
+      await until(() => mac.requests.length === 1 && pc.requests.length === 1)
+      const wrong = mac.requests[0].code === '000000' ? '111111' : '000000'
+      pc.engine.confirm(pc.requests[0].id, wrong)
+      await until(() => mac.engine.connected.length === 0 && pc.engine.connected.length === 0)
+      expect(mac.peers).toEqual([])
+      expect(pc.peers).toEqual([])
+    } finally { mac.engine.stop(); pc.engine.stop() }
   })
 })

@@ -13,6 +13,22 @@ public enum SyncProtocol {
         SHA256.hash(data: publicKey).prefix(16).map { String(format: "%02X", $0) }.joined()
     }
 
+    /// A code to show for pairing: six random digits, never sent; the other device's person types it.
+    public static func pairingCode() -> String { String(format: "%06u", UInt32.random(in: 0..<1_000_000)) }
+
+    /// Proof that the code was typed, tied to this connection (`binding`, its session code), so it can't be replayed.
+    public static func pairingProof(code: String, binding: String) -> String {
+        let mac = HMAC<SHA256>.authenticationCode(for: Data("\(name) pair \(binding)".utf8), using: SymmetricKey(data: Data(code.utf8)))
+        return mac.map { String(format: "%02x", $0) }.joined()
+    }
+
+    public static func proofMatches(_ proof: String?, code: String, binding: String) -> Bool {
+        guard let proof else { return false }
+        let want = Array(pairingProof(code: code, binding: binding).utf8), got = Array(proof.utf8)
+        guard want.count == got.count else { return false }
+        return zip(want, got).reduce(UInt8(0)) { $0 | ($1.0 ^ $1.1) } == 0
+    }
+
     public struct Keys {
         public var send: SymmetricKey
         public var receive: SymmetricKey

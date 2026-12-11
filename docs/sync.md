@@ -66,7 +66,7 @@ After changing the sync code, run `FRAMES_UPDATE_FIXTURES=1 npm test` in `window
 ## Talking to another device
 
 **Finding each other.** Each device announces a Bonjour service of type `_frames-sync._tcp`, named after
-its id, with TXT entries `id`, `name` and `v=1`. Of two paired devices that see each other, the one whose
+its id, with TXT entries `id`, `name` and `v=1`, on the host `<computer name>.local`. Of two paired devices that see each other, the one whose
 id sorts first opens the connection. While it sees the other device and isn't connected to it, it tries
 again every 5 seconds: Bonjour doesn't always announce a device whose connection dropped and came back.
 
@@ -85,16 +85,19 @@ signature fails, ends the connection.
 keys, the one that sorts first (byte by byte) first, HKDF-SHA256 gives 64 bytes with info
 `frames-sync-1 keys`: the side whose fresh key sorts first sends with bytes 0–31 and receives with 32–63.
 HKDF with info `frames-sync-1 code` gives 4 bytes: as a big-endian number modulo 1,000,000, padded to six
-digits, it is the pairing code.
+digits, it is the session code, which binds the pairing proof to this connection (it is not shown).
 
 **Sealed frames.** After the hellos, each frame is ChaCha20-Poly1305 ciphertext followed by its 16-byte
 tag, with a nonce of 4 zero bytes and the frame's number in that direction (from 0, 8 bytes big-endian).
 The first byte of what it opens to says what follows: `1` an Automerge sync message, `2` a JSON control
 message, `3` a whole Automerge document, `4` a piece of a file, `5` a thumbnail (see Files).
 
-**Pairing.** A device that isn't paired may only pair. Both screens show the code; once the person
-confirms on a device, it sends `{ "type": "paired" }`. When a device has confirmed and received the other's
-`paired`, it saves the other in `peers.json`. The device that asked to pair then sends
+**Pairing.** A device that isn't paired may only pair. The device that was asked shows six random digits
+(never sent); the person types them on the device that asked, which sends
+`{ "type": "paired", "proof" }`, `proof` being the HMAC-SHA256, keyed with the typed digits, of
+`frames-sync-1 pair ` followed by the session code, in lower-case hex. If it matches, the asked device answers
+`{ "type": "paired" }`; otherwise it answers `{ "type": "wrong-code" }` and hangs up, so each code gets one
+try. When a device has confirmed and received the other's `paired`, it saves the other in `peers.json`. The device that asked to pair then sends
 `{ "type": "send-document" }`, receives the other's whole document, adds its own projects, templates and
 file details to it (its own version wins where both have the same project), and uses that document from
 then on. This keeps one document history between devices that each had a library of their own.

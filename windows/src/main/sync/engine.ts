@@ -4,7 +4,7 @@
 import * as A from '@automerge/automerge'
 import { Server, createServer, connect } from 'node:net'
 import type { Duplex } from 'node:stream'
-import { Channel, Control, Identity, Kind, filePart, handshake, readFilePart } from './channel'
+import { Channel, Control, Identity, Kind, filePart, handshake, pairingCode, pairingProof, proofMatches, readFilePart } from './channel'
 import type { SyncDoc } from '../syncDoc'
 
 export interface Peer { id: string; name: string; key: string }
@@ -40,13 +40,14 @@ export const FILE_PART = 512 * 1024
 /** Thumbnails are about 5 KB; larger ones are refused. */
 export const THUMBNAIL_LIMIT = 64 * 1024
 
+/** `code`: the six digits to show, on the device that was asked; empty on the device that asked, whose person types them. */
 export interface PairingRequest { id: string; name: string; code: string; outgoing: boolean }
 
 export interface EngineEvents {
   /** Someone wants to pair, or this device asked to: show the code and ask the person to confirm. */
   pairing(request: PairingRequest): void
-  /** A pairing finished (paired true) or was given up. */
-  pairingEnded(id: string, paired: boolean): void
+  /** A pairing finished (paired true) or was given up; `wrongCode` when the typed code didn't match. */
+  pairingEnded(id: string, paired: boolean, wrongCode?: boolean): void
   /** The list of connected devices changed. */
   connections(ids: string[]): void
   /** The list of paired devices changed: save it. */
@@ -63,6 +64,8 @@ interface Link {
   confirmedHere?: boolean
   confirmedThere?: boolean
   outgoing?: boolean
+  /** The code this device shows, when the other device asked to pair. */
+  code?: string
   /** Waiting for the other device's whole library, after pairing from this side. */
   joining?: boolean
   /** The file being fetched from this device, and those it said it doesn't have. */
@@ -178,14 +181,15 @@ export class SyncEngine {
     void this.accept(stream, pairing).finally(() => this.dialing.delete(id))
   }
 
-  /** The person confirmed (or refused) the code shown for a pairing. */
-  confirm(id: string, yes: boolean) {
+  /** On the device that asked to pair: the code the person typed, or cancel (`code` undefined).
+   *  On the other device, only cancelling does anything: it pairs once the right code is typed over there. */
+  confirm(id: string, code?: string) {
     const link = this.links.get(id)
     if (!link || link.trusted) return
-    if (!yes) return this.endPairing(id, link, false)
+    if (code === undefined || !link.outgoing) return this.endPairing(id, link, false)
+    if (link.confirmedHere) return
     link.confirmedHere = true
-    link.channel.control({ type: 'paired' })
-    this.maybePaired(id, link)
+    link.channel.control({ type: 'paired', proof: pairingProof(code.replace(/\D/g, ''), link.channel.code) })
   }
 
   forget(id: string) {
@@ -232,8 +236,9 @@ export class SyncEngine {
     } else {
       // Someone this device doesn't know: they may only pair, and only with the person's say-so.
       link.outgoing = pairing
+      if (!pairing) link.code = pairingCode()
       link.timer = setTimeout(() => this.endPairing(id, link, false), 3 * 60_000)
-      this.events.pairing({ id, name: channel.peer.name, code: channel.code, outgoing: pairing })
+      this.events.pairing({ id, name: channel.peer.name, code: link.code ?? '', outgoing: pairing })
     }
   }
 
@@ -241,8 +246,19 @@ export class SyncEngine {
     if (kind === Kind.Control) {
       const message = JSON.parse(body.toString('utf8')) as Control
       if (message.type === 'paired' && !link.trusted) {
+        if (!link.outgoing) {
+          // Asked to pair: only the code shown here, typed over there, lets the other device in. One try.
+          if (!link.code || !proofMatches(message.proof, link.code, link.channel.code)) {
+            link.channel.control({ type: 'wrong-code' })
+            return this.endPairing(id, link, false, true)
+          }
+          link.confirmedHere = true
+          link.channel.control({ type: 'paired' })
+        } else if (!link.confirmedHere) return
         link.confirmedThere = true
         this.maybePaired(id, link)
+      } else if (message.type === 'wrong-code' && !link.trusted) {
+        this.endPairing(id, link, false, true)
       } else if (message.type === 'want' && link.trusted) {
         const part = link.channel.carriesFiles ? this.files?.read(message.name, message.offset, FILE_PART) : undefined
         if (part) link.channel.send(Kind.File, filePart(message.name, message.offset, part.total, part.data))
@@ -324,10 +340,11 @@ export class SyncEngine {
     }
   }
 
-  private endPairing(id: string, link: Link, paired: boolean) {
+  private endPairing(id: string, link: Link, paired: boolean, wrongCode = false) {
     clearTimeout(link.timer)
-    if (!paired) link.channel.close()
     if (this.links.get(id) === link && !paired) this.links.delete(id)
-    this.events.pairingEnded(id, paired)
+    this.events.pairingEnded(id, paired, wrongCode)
+    // Closed after the event, so the hang-up isn't reported as a second ending; the last message goes out first.
+    if (!paired) setTimeout(() => link.channel.close(), 50)
   }
 }

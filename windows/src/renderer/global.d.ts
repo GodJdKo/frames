@@ -16,14 +16,15 @@ export interface FramesApi {
   onLibraryChanged(handler: (tree: Tree) => void): void
   syncStatus(): Promise<SyncStatus | null>
   syncPair(id: string): Promise<void>
-  syncConfirm(id: string, yes: boolean): Promise<void>
+  /** The code typed on the device that asked to pair, or nothing to cancel. */
+  syncConfirm(id: string, code?: string): Promise<void>
   syncForget(id: string): Promise<void>
   /** The small picture another device sent of a file that hasn't arrived yet, as a data URL. */
   syncThumbnail(name: string): Promise<string | null>
   onAssetArrived(handler: (name: string) => void): void
   onSyncStatus(handler: (status: SyncStatus) => void): void
   onSyncPairing(handler: (request: PairingRequest) => void): void
-  onSyncPairingEnded(handler: (id: string, paired: boolean) => void): void
+  onSyncPairingEnded(handler: (id: string, paired: boolean, wrongCode: boolean) => void): void
   snapshots(): Promise<{ date: string; library: Library }[]>
   storeFile(path: string): Promise<{ fileName: string; original: string }>
   storeBytes(bytes: ArrayBuffer, ext: string): Promise<{ fileName: string }>

@@ -38,36 +38,60 @@ struct SyncSettings: View {
     }
 }
 
-/// Shows the code to compare while two devices pair.
+/// While two devices pair: the device that was asked shows a code, and the person types it on the device that asked.
 struct PairingSheet: View {
     let sync: SyncService
     let request: PairingRequest
+    @State private var typed = ""
+    @FocusState private var focused: Bool
+
+    private var digits: String { String(typed.filter(\.isNumber).prefix(6)) }
 
     var body: some View {
         VStack(spacing: 14) {
             Text("Pair with \(request.name)?").font(.headline)
-            Text(verbatim: "\(request.code.prefix(3)) \(request.code.suffix(3))")
-                .font(.system(size: 34, weight: .medium, design: .rounded).monospacedDigit())
-                .tracking(6)
-            Text("Check that \(request.name) shows the same code, then pair on both devices.")
-                .multilineTextAlignment(.center)
             if request.outgoing {
+                Text("Type the code shown on \(request.name).")
+                    .multilineTextAlignment(.center)
+                TextField("000 000", text: $typed)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 28, weight: .medium, design: .rounded).monospacedDigit())
+                    .multilineTextAlignment(.center)
+                    .frame(width: 180)
+                    .focused($focused)
+                    .disabled(sync.waitingForOther)
+                    .onSubmit(send)
+                    .accessibilityLabel("Pairing code")
+                    .onAppear { focused = true }
                 Text("This device joins the library of \(request.name). The projects already here are added to it.")
                     .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
-            }
-            if sync.waitingForOther {
-                Text("Waiting for \(request.name)…").font(.caption).foregroundStyle(.secondary)
+                if sync.waitingForOther {
+                    Text("Waiting for \(request.name)…").font(.caption).foregroundStyle(.secondary)
+                }
+            } else {
+                Text(verbatim: "\(request.code.prefix(3)) \(request.code.suffix(3))")
+                    .font(.system(size: 34, weight: .medium, design: .rounded).monospacedDigit())
+                    .tracking(6)
+                Text("Type this code on \(request.name) to pair. Never share it with anyone else.")
+                    .multilineTextAlignment(.center)
             }
             HStack {
-                Button("Cancel", role: .cancel) { sync.confirm(false) }
+                Button("Cancel", role: .cancel) { sync.confirm(code: nil) }
                     .keyboardShortcut(.cancelAction)
-                Button("Pair") { sync.confirm(true) }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(sync.waitingForOther)
+                if request.outgoing {
+                    Button("Pair", action: send)
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(sync.waitingForOther || digits.count != 6)
+                }
             }
         }
         .padding(24)
         .frame(width: 380)
+    }
+
+    private func send() {
+        guard digits.count == 6, !sync.waitingForOther else { return }
+        sync.confirm(code: digits)
     }
 }
 
@@ -77,12 +101,13 @@ struct PairingPresenter: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(isPresented: Binding(get: { store.sync?.pairing != nil }, set: { if !$0 { store.sync?.confirm(false) } })) {
+            .sheet(isPresented: Binding(get: { store.sync?.pairing != nil }, set: { if !$0 { store.sync?.confirm(code: nil) } })) {
                 if let sync = store.sync, let request = sync.pairing { PairingSheet(sync: sync, request: request) }
             }
-            .onChange(of: store.sync?.lastPairing?.name) { _, _ in
+            .onChange(of: store.sync?.pairingEndings) { _, _ in
                 guard let ended = store.sync?.lastPairing else { return }
-                store.announce(ended.paired ? String(localized: "Paired with \(ended.name)") : String(localized: "Pairing cancelled"))
+                store.announce(ended.paired ? String(localized: "Paired with \(ended.name)")
+                               : ended.wrongCode ? String(localized: "Wrong code. Pair again to get a new one.") : String(localized: "Pairing cancelled"))
             }
     }
 }
