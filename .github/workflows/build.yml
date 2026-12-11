@@ -58,7 +58,9 @@ jobs:
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then export VERSION="${GITHUB_REF_NAME#v}"; fi
           bash scripts/build_app.sh
-        env: { ARCHS: '--arch arm64 --arch x86_64' } # one app for Apple silicon and Intel
+        # One app for Apple silicon and Intel. On the fork, whose main has sync, Apple silicon only: the Intel half
+        # can't link JxlCoder and Automerge together (each brings Rust's rust_eh_personality).
+        env: { ARCHS: "${{ github.repository == 'fuckofflee/frames' && '--arch arm64 --arch x86_64' || '--arch arm64' }}" }
       - run: ditto -c -k --keepParent build/Frames.app build/Frames-Mac.zip
       - uses: actions/upload-artifact@v7
         with: { name: Frames-Mac, path: mac/build/Frames-Mac.zip, if-no-files-found: error }
