@@ -38,11 +38,20 @@ export function finishPending(id: string) {
 }
 
 const empty: Pending[] = []
-let cache = { list: items, section: '', result: empty }
+// One answer per section, kept until the list changes: two boards on screen at once (a moodboard beside a
+// mind map) must each get the same array back on every read, or React redraws them forever.
+let cachedList = items
+const cache = new Map<string, Pending[]>()
 export function usePending(section: string): Pending[] {
   return useSyncExternalStore(cb => { listeners.add(cb); return () => listeners.delete(cb) }, () => {
-    if (cache.list !== items || cache.section !== section) cache = { list: items, section, result: items.filter(p => p.section === section) }
-    return cache.result
+    if (cachedList !== items) { cachedList = items; cache.clear() }
+    let result = cache.get(section)
+    if (!result) {
+      const found = items.filter(p => p.section === section)
+      result = found.length ? found : empty
+      cache.set(section, result)
+    }
+    return result
   })
 }
 
