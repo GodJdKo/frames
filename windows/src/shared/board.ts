@@ -97,7 +97,13 @@ export function placement(assets: AssetRef[], centre: Point, longSide = 300, gap
 
 export const scaleRange: [number, number] = [0.1, 4]
 /** Between the stored viewport (as both apps save it) and one measured from the top-left of a view of `size`. */
-export const onScreen = (v: Viewport, size: Size): Viewport => ({ offset: [v.offset[0] + size[0] / 2, v.offset[1] + size[1] / 2], scale: v.scale })
+/** A saved view on screen. A broken one (from an old or synced library) shows the board at its actual size rather than freezing the window. */
+export const onScreen = (v: Viewport, size: Size): Viewport => {
+  const ok = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n)
+  const scale = ok(v?.scale) && v.scale > 0 ? Math.min(Math.max(v.scale, scaleRange[0]), scaleRange[1]) : 1
+  const [x, y] = Array.isArray(v?.offset) && ok(v.offset[0]) && ok(v.offset[1]) ? v.offset : [0, 0]
+  return { offset: [x + size[0] / 2, y + size[1] / 2], scale }
+}
 export const toStored = (v: Viewport, size: Size): Viewport => ({ offset: [v.offset[0] - size[0] / 2, v.offset[1] - size[1] / 2], scale: v.scale })
 export const toCanvas = (v: Viewport, p: Point): Point => [(p[0] - v.offset[0]) / v.scale, (p[1] - v.offset[1]) / v.scale]
 export const toScreen = (v: Viewport, r: Rect): Rect => rect(rx(r) * v.scale + v.offset[0], ry(r) * v.scale + v.offset[1], rw(r) * v.scale, rh(r) * v.scale)
