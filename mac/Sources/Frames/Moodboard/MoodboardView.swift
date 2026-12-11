@@ -156,9 +156,8 @@ struct MoodboardView: View {
                     store.edit { $0.transfer(payload.ids, from: payload.from, to: address, move: false, at: .point(spot, parent: parent)) }
                 }
             }))
-            .contextMenu { emptySpotMenu }
-            .background(WorkspaceEvents(onKey: handle, onScroll: scroll, onMagnify: magnify,
-                                        onRightClick: { menuPoint = $0 }))
+            .contextMenu(menuItems: emptySpotMenuView)
+            .background(canvasEvents)
             .onAppear { size = geo.size }
             .onChange(of: geo.size) { _, new in size = new }
         }
@@ -632,6 +631,15 @@ struct MoodboardView: View {
         guard !board.items.isEmpty else { return withAnimation(.snappy) { camera = Viewport() } }
         withAnimation(.snappy) { show(.fitting(CanvasGeometry.union(board.items.map(\.visibleBounds)), in: size)) }
     }
+
+    /// Kept out of `body`, which is already long for the type checker.
+    private var canvasEvents: WorkspaceEvents {
+        WorkspaceEvents(onKey: handle, onScroll: scroll, onMagnify: magnify, onRightClick: noteRightClick)
+    }
+
+    private func noteRightClick(_ point: CGPoint) { menuPoint = point }
+
+    private func emptySpotMenuView() -> AnyView { AnyView(emptySpotMenu) }
 
     /// Right-click on an empty spot: what the bar offers, where the click was.
     @ViewBuilder private var emptySpotMenu: some View {
