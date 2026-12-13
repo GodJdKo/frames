@@ -55,7 +55,11 @@ jobs:
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then export VERSION="${GITHUB_REF_NAME#v}"
           else export VERSION="$(node -p "require('../windows/package.json').version")"; fi
-          bash scripts/build_app.sh
+          # If it fails, the last lines show on the run's page, which needs no sign-in (the full log does).
+          bash scripts/build_app.sh 2>&1 | tee "$RUNNER_TEMP/app.log" || {
+            tail -n 12 "$RUNNER_TEMP/app.log" | cut -c1-300 | sed 's/^/::error::/'
+            exit 1
+          }
         env: { ARCHS: '--arch arm64 --arch x86_64' } # one app for Apple silicon and Intel
       - run: ditto -c -k --keepParent build/Frames.app build/Frames-Mac.zip
       - uses: actions/upload-artifact@v7
