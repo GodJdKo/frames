@@ -7,7 +7,7 @@ import {
 } from '../src/shared/mindmap'
 import { addNote, blockPrefix, deleteNote, findLinks, linkTarget, linkURL, nextPrefix, noteTags, noteTitle, notesLinkingTo, parseLink, sortedNotes, updateNote } from '../src/shared/notes'
 import { embedURL, startSeconds, thumbnailCandidates, videoTitle, watchURL, youTubeID } from '../src/shared/youtube'
-import { leaf, leaves, removing, renewed, settingFraction, split, starterPresets, updating, validNode } from '../src/shared/areas'
+import { arranged, basicLayouts, swapped, unlocked, leaf, leaves, removing, renewed, settingFraction, split, updating, validNode } from '../src/shared/areas'
 
 const text = (t: string, x = 0, y = 0, w = 100, h = 30): CanvasItem => ({ id: uuid(), content: { text: { _0: t, _1: 'small' } }, frame: rect(x, y, w, h), note: '' })
 function mindMap(): { m: Moodboard; root: CanvasItem } {
@@ -195,9 +195,37 @@ describe('areas', () => {
     expect(validNode({ leaf: { _0: { id: 1 } } })).toBe(false)
   })
 
-  it('starts with board, research and writing layouts', () => {
-    const presets = starterPresets({ board: 'Board', research: 'Research', writing: 'Writing' })
-    expect(presets.map(p => leaves(p.root).map(a => a.kind))).toEqual([['board'], ['board', 'browse'], ['notes', 'board']])
+  it('rearranges what is on screen, keeping the areas themselves, with Research last', () => {
+    const board = leaf('board'), web = leaf('browse'), root = split('horizontal', 0.4, web, board)
+    const stacked = arranged(root, basicLayouts[2].root, true)
+    expect(leaves(stacked).map(a => a.id)).toEqual([leaves(board)[0].id, leaves(web)[0].id])
+    expect(leaves(arranged(root, basicLayouts[0].root, true))).toEqual(leaves(board))
+  })
+
+  it('fills new places from what is spare', () => {
+    const three = arranged(leaf('board'), basicLayouts[3].root, true, [{ kind: 'board', sectionID: 'S' }, { kind: 'notes' }])
+    expect(leaves(three).map(a => [a.kind, a.sectionID])).toEqual([['board', undefined], ['board', 'S'], ['notes', undefined]])
+  })
+
+  it('keeps a locked Research on its side through any layout', () => {
+    const lock = (n: ReturnType<typeof leaf>) => updating(n, leaves(n)[0].id, a => ({ ...a, locked: true }))
+    for (const [first, second, side] of [[lock(leaf('browse')), leaf('board'), 0], [leaf('board'), lock(leaf('browse')), 1]] as const) {
+      for (const layout of basicLayouts) {
+        const next = arranged(split('horizontal', 0.5, first, second), layout.root, true)
+        const all = leaves(next)
+        expect(all.filter(a => a.kind === 'browse')).toHaveLength(1)
+        expect(all[side === 0 ? 0 : all.length - 1].locked).toBe(true)
+      }
+    }
+  })
+
+  it('swaps two areas, but not a locked one', () => {
+    const a = leaf('board'), b = leaf('notes'), root = split('horizontal', 0.5, a, b)
+    const ids = [leaves(a)[0].id, leaves(b)[0].id]
+    expect(leaves(swapped(root, ids[0], ids[1])).map(x => x.id)).toEqual([ids[1], ids[0]])
+    const held = updating(root, ids[0], x => ({ ...x, locked: true }))
+    expect(swapped(held, ids[0], ids[1])).toBe(held)
+    expect(leaves(unlocked(held)!).map(x => x.id)).toEqual([ids[1]])
   })
 })
 

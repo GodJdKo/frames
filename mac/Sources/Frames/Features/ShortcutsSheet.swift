@@ -9,7 +9,7 @@ struct ShortcutsSheet: View {
         ("General", [
             ("New Project", "⌘N"), ("New Section", "⌘T"), ("New Note", "⌥⌘N"),
             ("Find in All Projects…", "⌘F"), ("Show or Hide Research", "⇧⌘A"), ("Show or Hide Notes", "⇧⌘N"),
-            ("Hide or Show Sidebar", "⌃⌘S"), ("Keep Above Other Apps", "⌥⌘P"), ("Switch layout preset", "⌘1 … ⌘9"),
+            ("Hide or Show Sidebar", "⌃⌘S"), ("Keep Above Other Apps", "⌥⌘P"), ("Choose a layout", "⌘1 … ⌘9"),
             ("Export Section…", "⌘E"), ("Present Storyboard", "⌘↩"), ("Undo", "⌘Z"), ("Redo", "⇧⌘Z"), ("Settings…", "⌘,"),
         ]),
         ("Boards", [

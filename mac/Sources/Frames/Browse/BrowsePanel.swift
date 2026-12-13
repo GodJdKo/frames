@@ -33,7 +33,7 @@ struct SiteMenu: View {
             }
             .font(.system(size: 12, weight: .semibold))
             .padding(.horizontal, 11)
-            .frame(height: 26)
+            .frame(height: 22)
             .accentSelection(true, radius: Theme.Radius.small)
             .contentShape(Rectangle())
             }
@@ -110,6 +110,8 @@ struct BrowsePanel: View {
     var areaMenu: AnyView?
     /// The area's split, maximize and close buttons, in place of the panel's own.
     var areaButtons: AnyView?
+    /// The area the panel fills, moved by dragging the panel's bar.
+    var areaID: UUID?
 
     @AppStorage("browseSite") private var siteID = "arena"
     /// The sites open as tabs, in order, separated by commas.
@@ -157,6 +159,7 @@ struct BrowsePanel: View {
             .buttonStyle(.plain)
             .padding(.horizontal, 6)
             .frame(height: 34)
+            .modifier(AreaDragHandle(id: areaID))
             if siteID == SiteRef.arena.id {
                 ArenaPanel(project: project)
             } else {
@@ -216,13 +219,13 @@ private struct SiteTab: View {
                 Text(verbatim: name)
                     .lineLimit(1)
                     .padding(.leading, 10)
-                    .frame(height: 26)
+                    .frame(height: 22)
                     .contentShape(Rectangle())
             }
             Button(action: close) {
                 Image(systemName: "xmark")
                     .font(.system(size: 8, weight: .bold))
-                    .frame(width: 14, height: 26)
+                    .frame(width: 14, height: 22)
                     .contentShape(Rectangle())
             }
             .opacity(hovering ? 0.8 : 0)

@@ -1,36 +1,43 @@
 import { tr } from '../shared/i18n'
 import { useSyncExternalStore } from 'react'
 import {
-  Area, AreaAxis, AreaKind, AreaNode, LayoutPreset, leaf, leaves, removing, renewed, replacing, settingFraction, split, starterPresets, updating, validNode,
+  Area, AreaAxis, AreaKind, AreaNode, LayoutPreset, arranged, basicLayouts, leaf, leaves, removing, renewed, replacing, settingFraction, split, swapped,
+  unlocked, updating, validNode,
 } from '../shared/areas'
-import { BoardSection, Project, selectedSection } from '../shared/model'
+import { BoardSection, Project, selectSection, selectedSection } from '../shared/model'
+import { navigate } from './store'
 
-// The window's layout presets, kept between launches, like AreaStore on the Mac.
+// The window's areas and saved layouts, kept between launches, like AreaStore on the Mac.
 
-interface State { presets: LayoutPreset[]; currentID: string; maximized?: string; lastBoard?: string }
-const presetsKey = 'frames.layoutPresets', currentKey = 'frames.layoutPreset'
+interface State { root: AreaNode; saved: LayoutPreset[]; maximized?: string; lastBoard?: string }
+const rootKey = 'frames.areas', savedKey = 'frames.layoutPresets', currentKey = 'frames.layoutPreset'
 
 function load(): State {
-  let presets: LayoutPreset[] = []
+  let presets: LayoutPreset[] = [], root: AreaNode | undefined
   try {
-    const saved = JSON.parse(localStorage.getItem(presetsKey) ?? '[]')
-    if (Array.isArray(saved)) presets = saved.filter(p => p && typeof p.id === 'string' && typeof p.name === 'string' && validNode(p.root))
+    const stored = JSON.parse(localStorage.getItem(savedKey) ?? '[]')
+    if (Array.isArray(stored)) presets = stored.filter(p => p && typeof p.id === 'string' && typeof p.name === 'string' && validNode(p.root))
   } catch { /* unreadable: start again */ }
-  if (!presets.length) {
-    presets = starterPresets({ board: tr('Board'), research: tr('Research'), writing: tr('Writing') })
-    // Research used to be a panel on the right: keep it open if it was.
-    try { if (JSON.parse(localStorage.getItem('frames.settings') ?? '{}').showsBrowser) presets[0].root = split('horizontal', 0.62, presets[0].root, leaf('browse')) } catch { /* no settings yet */ }
+  try { const stored = JSON.parse(localStorage.getItem(rootKey) ?? 'null'); if (validNode(stored)) root = stored } catch { /* as above */ }
+  if (root) return { root, saved: presets }
+  if (presets.length) {
+    // From the layout tabs of earlier versions: the one showing stays on screen, and each becomes a saved layout.
+    const current = presets.find(p => p.id === localStorage.getItem(currentKey)) ?? presets[0]
+    const plain = (n: AreaNode) => 'leaf' in n && n.leaf._0.kind === 'board' && !n.leaf._0.sectionID
+    return { root: current.root, saved: presets.filter(p => !plain(p.root)) }
   }
-  const saved = localStorage.getItem(currentKey)
-  return { presets, currentID: presets.find(p => p.id === saved)?.id ?? presets[0].id }
+  root = leaf('board')
+  // Research used to be a panel on the right: keep it open if it was.
+  try { if (JSON.parse(localStorage.getItem('frames.settings') ?? '{}').showsBrowser) root = split('horizontal', 0.62, root, leaf('browse')) } catch { /* no settings yet */ }
+  return { root, saved: [] }
 }
 
 let state = load()
 const listeners = new Set<() => void>()
 function set(next: Partial<State>) {
   state = { ...state, ...next }
-  localStorage.setItem(presetsKey, JSON.stringify(state.presets))
-  localStorage.setItem(currentKey, state.currentID)
+  localStorage.setItem(rootKey, JSON.stringify(state.root))
+  localStorage.setItem(savedKey, JSON.stringify(state.saved))
   listeners.forEach(l => l())
 }
 set({})
@@ -38,69 +45,62 @@ set({})
 export const getAreas = () => state
 export function useAreas(): State { return useSyncExternalStore(cb => { listeners.add(cb); return () => listeners.delete(cb) }, () => state) }
 
-export const currentPreset = (s = state) => s.presets.find(p => p.id === s.currentID) ?? s.presets[0]
-const root = () => currentPreset().root
-function setRoot(node: AreaNode) {
-  const id = currentPreset().id
-  set({ presets: state.presets.map(p => (p.id === id ? { ...p, root: node } : p)) })
-}
+const root = () => state.root
+const setRoot = (node: AreaNode) => set({ root: node })
 
-// MARK: Presets
+// MARK: Layouts
 
-export function selectPreset(id: string) {
-  if (id === state.currentID || !state.presets.some(p => p.id === id)) return
-  set({ currentID: id, maximized: undefined })
-}
-export function selectPresetAt(index: number) { const p = state.presets[index]; if (p) selectPreset(p.id) }
+/** The section a board area shows: its own, or the one picked in the sidebar. */
+export const areaSection = (area: Area, project: Project): BoardSection =>
+  project.sections.find(s => s.id === area.sectionID) ?? selectedSection(project)
 
-/** A new preset, starting as a copy of the one showing. Returns its id. */
-export function addPreset(): string {
-  const names = new Set(state.presets.map(p => p.name))
-  let n = state.presets.length + 1
-  let name = tr('Layout {0}', n)
-  while (names.has(name)) name = tr('Layout {0}', ++n)
-  const preset: LayoutPreset = { id: crypto.randomUUID().toUpperCase(), name, root: renewed(root()) }
-  set({ presets: [...state.presets, preset], currentID: preset.id, maximized: undefined })
-  return preset.id
+/** Arranges the window as one of the basic layouts, filling new places with sections not on screen. */
+export function applyBasicLayout(index: number, project: Project) {
+  const layout = basicLayouts[index]
+  if (!layout) return
+  const onScreen = new Set(leaves(root()).filter(a => a.kind === 'board').map(a => areaSection(a, project).id))
+  const spare: { kind: AreaKind; sectionID?: string }[] = project.sections.filter(s => !onScreen.has(s.id)).map(s => ({ kind: 'board', sectionID: s.id }))
+  if (!leaves(root()).some(a => a.kind === 'notes')) spare.push({ kind: 'notes' })
+  set({ root: arranged(root(), layout.root, true, spare), maximized: undefined })
 }
-export function duplicatePreset(id: string) {
-  const i = state.presets.findIndex(p => p.id === id)
-  if (i < 0) return
-  const copy: LayoutPreset = { id: crypto.randomUUID().toUpperCase(), name: tr('{0} Copy', state.presets[i].name), root: renewed(state.presets[i].root) }
-  const presets = [...state.presets]
-  presets.splice(i + 1, 0, copy)
-  set({ presets, currentID: copy.id, maximized: undefined })
+export function applySavedLayout(id: string) {
+  const layout = state.saved.find(p => p.id === id)
+  if (layout) set({ root: arranged(root(), layout.root, false), maximized: undefined })
 }
-export function renamePreset(id: string, name: string) {
-  const trimmed = name.trim()
-  if (trimmed) set({ presets: state.presets.map(p => (p.id === id ? { ...p, name: trimmed } : p)) })
+/** Ctrl+1 to Ctrl+5 pick a basic layout, Ctrl+6 to Ctrl+9 the first saved ones. */
+export function applyLayoutAt(index: number, project: Project) {
+  if (index < basicLayouts.length) applyBasicLayout(index, project)
+  else applySavedLayout(state.saved[index - basicLayouts.length]?.id ?? '')
 }
-/** Removes a preset; the last one stays. */
-export function deletePreset(id: string) {
-  const i = state.presets.findIndex(p => p.id === id)
-  if (state.presets.length < 2 || i < 0) return
-  const presets = state.presets.filter(p => p.id !== id)
-  set(id === state.currentID ? { presets, currentID: presets[Math.min(i, presets.length - 1)].id, maximized: undefined } : { presets })
+/** Keeps what is on screen under a name, replacing a saved layout of the same name. False when
+ *  there is nothing to keep, because all there is is locked. */
+export function saveLayout(name: string): boolean {
+  const tree = unlocked(root()), trimmed = name.trim()
+  if (!tree || !trimmed) return false
+  const old = state.saved.find(p => p.name === trimmed)
+  const preset: LayoutPreset = { id: old?.id ?? crypto.randomUUID().toUpperCase(), name: trimmed, root: renewed(tree) }
+  set({ saved: old ? state.saved.map(p => (p.id === old.id ? preset : p)) : [...state.saved, preset] })
+  return true
 }
-export function movePreset(id: string, before: string) {
-  if (id === before) return
-  const moving = state.presets.find(p => p.id === id)
-  if (!moving) return
-  const presets = state.presets.filter(p => p.id !== id)
-  const to = presets.findIndex(p => p.id === before)
-  presets.splice(to < 0 ? presets.length : to, 0, moving)
-  set({ presets })
+export const deleteLayout = (id: string) => set({ saved: state.saved.filter(p => p.id !== id) })
+export function suggestedLayoutName(): string {
+  const names = new Set(state.saved.map(p => p.name))
+  let n = state.saved.length + 1
+  while (names.has(tr('Layout {0}', n))) n++
+  return tr('Layout {0}', n)
 }
 
 // MARK: Areas
 
 export const isSingle = () => leaves(root()).length === 1
+export const swapAreas = (one: string, two: string) => setRoot(swapped(root(), one, two))
+export const toggleLock = (id: string) => setRoot(updating(root(), id, a => { const next: Area = { ...a, locked: !a.locked }; if (!next.locked) delete next.locked; return next }))
 
 /** Halves the area: the new half, right or below, shows the same thing. */
 export function splitArea(id: string, axis: AreaAxis) {
   const area = leaves(root()).find(a => a.id === id)
   if (!area) return
-  const copy: AreaNode = { leaf: { _0: { ...area, id: crypto.randomUUID().toUpperCase() } } }
+  const copy: AreaNode = { leaf: { _0: { ...area, id: crypto.randomUUID().toUpperCase(), locked: undefined } } }
   state = { ...state, maximized: undefined }
   setRoot(replacing(root(), id, split(axis, 0.5, { leaf: { _0: area } }, copy)))
 }
@@ -112,11 +112,11 @@ export function closeArea(id: string) {
   setRoot(rest)
 }
 export function setAreaKind(id: string, kind: AreaKind) {
-  setRoot(updating(root(), id, a => { const next: Area = { ...a, kind }; if (kind !== 'board') delete next.sectionID; return next }))
+  setRoot(updating(root(), id, a => { const next: Area = { ...a, kind }; if (kind !== 'board') delete next.sectionID; if (kind !== 'browse') delete next.locked; return next }))
 }
 /** Shows a section in an area, or with no section, whatever the sidebar picks. */
 export function setAreaSection(id: string, sectionID?: string) {
-  setRoot(updating(root(), id, a => { const next: Area = { ...a, kind: 'board' }; if (sectionID) next.sectionID = sectionID; else delete next.sectionID; return next }))
+  setRoot(updating(root(), id, a => { const next: Area = { ...a, kind: 'board' }; delete next.locked; if (sectionID) next.sectionID = sectionID; else delete next.sectionID; return next }))
 }
 export function setFraction(splitID: string, fraction: number) { setRoot(settingFraction(root(), splitID, fraction)) }
 export function toggleMaximized(id: string) { set({ maximized: state.maximized === id ? undefined : id }) }
@@ -148,7 +148,8 @@ export function openInNewArea(sectionID: string) {
 /** Makes sure a section picked in the sidebar is on screen: the areas following the sidebar show it already; with none, the first board area switches to it. */
 export function reveal(sectionID: string) {
   // Picked in the sidebar: what the browser adds goes there now.
-  if (state.lastBoard) set({ lastBoard: undefined })
+  const last = state.lastBoard
+  if (last) set({ lastBoard: undefined })
   const all = leaves(root())
   const showing = (a: Area) => a.kind === 'board' && (!a.sectionID || a.sectionID === sectionID)
   if (all.some(showing)) {
@@ -156,7 +157,7 @@ export function reveal(sectionID: string) {
     if (max && !showing(max)) set({ maximized: undefined })
     return
   }
-  const target = all.find(a => a.kind === 'board') ?? all.find(a => a.kind !== 'browse') ?? all[0]
+  const target = all.find(a => a.id === active && a.kind === 'board') ?? all.find(a => a.id === last && a.kind === 'board') ?? all.find(a => a.kind === 'board') ?? all.find(a => a.kind !== 'browse') ?? all[0]
   state = { ...state, maximized: undefined }
   setRoot(updating(root(), target.id, a => ({ id: a.id, kind: 'board' })))
 }
@@ -164,15 +165,34 @@ export function reveal(sectionID: string) {
 // MARK: The area being worked in
 
 let active: string | undefined
-/** Called when an area is clicked or focused: it takes the keyboard. */
-export const setActiveArea = (id: string) => {
+/** Called when an area is clicked or focused: it takes the keyboard. A board also becomes the one
+ *  that follows the sidebar, so its section is the one marked there and the next pick there lands in it;
+ *  the other boards keep what they show. */
+export function setActiveArea(id: string, project?: Project) {
   active = id
-  if (id !== state.lastBoard && leaves(root()).some(a => a.id === id && a.kind === 'board')) set({ lastBoard: id })
+  const all = leaves(root()), area = all.find(a => a.id === id)
+  if (!area || area.kind !== 'board') return
+  if (id !== state.lastBoard) set({ lastBoard: id })
+  if (!project) return
+  const shown = areaSection(area, project)
+  const others = all.filter(a => a.kind === 'board' && a.id !== id && !project.sections.some(s => s.id === a.sectionID))
+  if (area.sectionID || others.length) {
+    let tree = root()
+    for (const other of others) tree = updating(tree, other.id, a => ({ ...a, sectionID: areaSection(a, project).id }))
+    setRoot(updating(tree, id, a => ({ id: a.id, kind: 'board' })))
+  }
+  if (project.selectedSectionID !== shown.id) navigate(l => { const p = l.projects.find(x => x.id === project.id); if (p) selectSection(p, shown.id) })
+}
+
+/** Shows a section in an area picked from its menu. */
+export function showInArea(id: string, sectionID: string, project: Project) {
+  setAreaSection(id, sectionID)
+  setActiveArea(id, project)
 }
 
 /** Where the browser adds a pin, block or video: the board area clicked last, else the section open in the sidebar. */
 export function addTarget(project: Project, s = state): BoardSection {
-  const area = leaves(currentPreset(s).root).find(a => a.id === s.lastBoard && a.kind === 'board')
+  const area = leaves(s.root).find(a => a.id === s.lastBoard && a.kind === 'board')
   return project.sections.find(x => x.id === area?.sectionID) ?? selectedSection(project)
 }
 /** Whether the board in this area should answer the keyboard: the area last clicked, or with none, the first board. */

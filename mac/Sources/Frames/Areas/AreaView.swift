@@ -1,127 +1,143 @@
 import SwiftUI
 import FramesCore
 
-/// The project's window content: the layout presets on top, then the preset's areas, which can be
-/// split, resized and changed.
+/// The project's window content: the areas, which can be split, resized, swapped and changed,
+/// under the title bar with the Research button, or under a row of their own in full screen.
 struct AreasView: View {
+    @Environment(LibraryStore.self) private var store
     let project: Project
     var sidebarHidden = false
+    var fullScreen = false
     var showSidebar: () -> Void = {}
     private let areas = AreaStore.shared
+    @State private var drag = AreaDrag()
 
     var body: some View {
         VStack(spacing: 0) {
-            PresetBar(sidebarHidden: sidebarHidden, showSidebar: showSidebar)
+            if fullScreen { fullScreenBar }
             Group {
                 if let id = areas.maximized, let area = areas.root.leaves.first(where: { $0.id == id }) {
-                    AreaLeafView(area: area, project: project)
+                    AreaLeafView(area: area, project: project).id(area.id)
                 } else {
                     AreaNodeView(node: areas.root, project: project)
-                        .id(areas.currentID)
                 }
             }
+            .environment(drag)
+            .overlay(alignment: .topLeading) { ghost }
+            .coordinateSpace(.named(AreaDrag.space))
             .padding([.horizontal, .bottom], 6)
-            .animation(.snappy(duration: 0.22), value: areas.root)
-            .animation(.snappy(duration: 0.22), value: areas.maximized)
-            .animation(.snappy(duration: 0.22), value: areas.currentID)
         }
-        // Starts at the top of the window, level with the sidebar's logo.
-        .ignoresSafeArea(.container, edges: .top)
-        .toolbar(.hidden, for: .windowToolbar)
+        // With no toolbar in full screen, the row can go to the very top.
+        .ignoresSafeArea(.container, edges: fullScreen ? .top : [])
+        .animation(.snappy(duration: 0.22), value: areas.root)
+        .animation(.snappy(duration: 0.22), value: areas.maximized)
+        // In the title bar itself: anything drawn underneath it can't be clicked.
+        .toolbar {
+            if sidebarHidden && !fullScreen {
+                ToolbarItem(placement: .navigation) { WindowFloatControl() }
+            }
+            // Pushes Research to the right-hand end.
+            if #available(macOS 26.0, *) { ToolbarSpacer(.flexible) }
+            if !fullScreen { ToolbarItem(placement: .primaryAction) { ResearchButton() } }
+        }
+        .onChange(of: areas.lastBoard) {
+            if let id = areas.lastBoard { areas.follow(id, in: project, store: store) }
+        }
     }
-}
 
-/// The tabs above the areas: one per layout preset. Whatever is changed in the areas is kept in
-/// the preset showing; the + adds a preset from the current layout.
-private struct PresetBar: View {
-    let sidebarHidden: Bool
-    let showSidebar: () -> Void
-    private let areas = AreaStore.shared
-    @State private var renaming: UUID?
-    @State private var hovered: UUID?
-
-    var body: some View {
-        HStack(spacing: 4) {
+    private var fullScreenBar: some View {
+        HStack(spacing: 8) {
             if sidebarHidden {
-                // The window buttons sit over the left edge when the sidebar is away.
                 Button(action: showSidebar) { Image(systemName: "sidebar.left").frame(width: 28, height: 28).contentShape(Rectangle()) }
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
-                    .padding(.leading, 72)
                     .help("Show the sidebar (⌃⌘S)")
-                WindowFloatControl().padding(.trailing, 8)
+                WindowFloatControl()
             }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 4) {
-                    ForEach(areas.presets) { preset in tab(preset) }
-                    Button {
-                        withAnimation(.snappy) { renaming = areas.addPreset() }
-                    } label: {
-                        Image(systemName: "plus").font(.system(size: 11, weight: .medium))
-                            .frame(width: 24, height: 24).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
-                    .help("New layout preset from the current one")
-                }
-                .padding(.horizontal, sidebarHidden ? 0 : 8)
-                .tourTarget(.presets)
-            }
-            Spacer(minLength: 0)
+            Spacer()
+            ResearchButton()
         }
-        .frame(height: 38)
-        .padding(.top, 6)
-        .background(WindowDragHandle())
+        .padding(.horizontal, 8)
+        .frame(height: 40)
     }
 
-    @ViewBuilder private func tab(_ preset: LayoutPreset) -> some View {
-        let selected = preset.id == areas.currentID
-        HStack(spacing: 5) {
-            if renaming == preset.id {
-                RenameField(initial: preset.name) { name in
-                    renaming = nil
-                    if let name { areas.renamePreset(preset.id, to: name) }
-                }
-                .frame(width: 120)
-            } else {
-                Text(preset.name).lineLimit(1)
+    /// The name of the area being dragged, beside the pointer.
+    @ViewBuilder private var ghost: some View {
+        if let id = drag.dragged, let area = areas.root.leaves.first(where: { $0.id == id }) {
+            Group {
+                if area.kind == .board { Text(AreaStore.section(of: area, in: project).name) } else { Text(area.kind.title) }
             }
-            if hovered == preset.id && areas.presets.count > 1 && renaming != preset.id {
-                Button { withAnimation(.snappy) { areas.deletePreset(preset.id) } } label: {
-                    Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).frame(width: 14, height: 14).contentShape(Rectangle())
+            .font(.system(size: 12, weight: .semibold))
+            .padding(.horizontal, 10)
+            .frame(height: 24)
+            .accentSelection(true)
+            .fixedSize()
+            .offset(x: drag.location.x + 12, y: drag.location.y + 12)
+            .allowsHitTesting(false)
+        }
+    }
+}
+
+/// An area being dragged by its bar onto another, to change places with it.
+@MainActor @Observable
+final class AreaDrag {
+    nonisolated static let space = "areas"
+    var dragged: UUID?
+    var location = CGPoint.zero
+    var target: UUID?
+    @ObservationIgnored var frames: [UUID: CGRect] = [:]
+}
+
+/// Put on an area's bar: dragging it moves the area.
+struct AreaDragHandle: ViewModifier {
+    @Environment(AreaDrag.self) private var drag: AreaDrag?
+    @Environment(LibraryStore.self) private var store
+    let id: UUID?
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
+            .background(WindowDragBlocker())
+            .gesture(DragGesture(minimumDistance: 6, coordinateSpace: .named(AreaDrag.space))
+                .onChanged { value in
+                    let areas = AreaStore.shared
+                    guard let drag, let id, !areas.isSingle, areas.maximized == nil,
+                          areas.root.leaves.first(where: { $0.id == id })?.isLocked == false else { return }
+                    drag.dragged = id
+                    drag.location = value.location
+                    drag.target = areas.root.leaves.first { $0.id != id && drag.frames[$0.id]?.contains(value.location) == true }?.id
                 }
-                .buttonStyle(.plain)
-                .help("Delete this preset")
-            }
+                .onEnded { _ in
+                    guard let drag else { return }
+                    let areas = AreaStore.shared
+                    // Say why nothing moved when the area dragged, or the one dropped on, is locked.
+                    if !areas.isSingle, areas.root.leaves.contains(where: { ($0.id == id || $0.id == drag.target) && $0.isLocked }) {
+                        store.announce(String(localized: "This area is locked. Unlock it to move it."))
+                    } else if let from = drag.dragged, let to = drag.target {
+                        withAnimation(.snappy(duration: 0.22)) { areas.swapAreas(from, to) }
+                    }
+                    drag.dragged = nil
+                    drag.target = nil
+                })
+    }
+}
+
+/// Opens and closes Research.
+private struct ResearchButton: View {
+    private let areas = AreaStore.shared
+
+    var body: some View {
+        Button { withAnimation(.snappy) { areas.toggleBrowse() } } label: {
+            Label("Research", systemImage: "globe")
+                .labelStyle(.titleAndIcon)
+                .font(.system(size: 12, weight: areas.hasBrowse ? .semibold : .regular))
+                .padding(.horizontal, 10)
+                .frame(height: 24)
+                .accentSelection(areas.hasBrowse)
+                .contentShape(Capsule())
         }
-        .font(.system(size: 12, weight: selected ? .semibold : .regular))
-        .padding(.horizontal, 10)
-        .frame(height: 24)
-        .accentSelection(selected, hovered: hovered == preset.id)
-        .contentShape(Capsule())
-        .onHover { hovered = $0 ? preset.id : nil }
-        .onTapGesture {
-            endTextEditing()
-            areas.select(preset.id)
-        }
-        .simultaneousGesture(TapGesture(count: 2).onEnded { renaming = preset.id })
-        .draggable("preset:\(preset.id.uuidString)")
-        .dropDestination(for: String.self) { items, _ in
-            guard let id = items.first.flatMap({ $0.hasPrefix("preset:") ? UUID(uuidString: String($0.dropFirst(7))) : nil }) else { return false }
-            withAnimation(.snappy) { areas.movePreset(id, before: preset.id) }
-            return true
-        }
-        .contextMenu {
-            Button("Rename") { renaming = preset.id }
-            Button("Duplicate") { areas.duplicatePreset(preset.id) }
-            Divider()
-            Button("Delete Preset", role: .destructive) { areas.deletePreset(preset.id) }.disabled(areas.presets.count < 2)
-        }
-        .help("Layout preset: double-click to rename, drag to reorder")
-        // While renaming, its text field stays reachable on its own.
-        .accessibilityElement(children: renaming == preset.id ? .contain : .combine)
-        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction { areas.select(preset.id) }
+        .buttonStyle(.plain)
+        .help("Show or Hide Research")
     }
 }
 
@@ -132,7 +148,7 @@ private struct AreaNodeView: View {
     var body: some View {
         switch node {
         case .leaf(let area):
-            AreaLeafView(area: area, project: project)
+            AreaLeafView(area: area, project: project).id(area.id)
         case .split(let id, let axis, let fraction, let first, let second):
             AreaSplitView(id: id, axis: axis, fraction: fraction, first: first, second: second, project: project)
         }
@@ -199,18 +215,24 @@ private struct AreaLeafView: View {
     let area: Area
     let project: Project
     private let areas = AreaStore.shared
+    @Environment(AreaDrag.self) private var drag
     @State private var hovering = false
 
-    /// The section a board area shows: its own, or the one picked in the sidebar.
-    private var section: BoardSection {
-        area.sectionID.flatMap { id in project.sections.first { $0.id == id } } ?? project.selectedSection
-    }
+    private var section: BoardSection { AreaStore.section(of: area, in: project) }
 
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous).strokeBorder(Theme.hairline))
+            .overlay {
+                if drag.target == area.id {
+                    RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous)
+                        .strokeBorder(area.isLocked ? Color.red : Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: area.isLocked ? [6, 4] : []))
+                }
+            }
+            .opacity(drag.dragged == area.id ? 0.45 : 1)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(AreaDrag.space)) } action: { drag.frames[area.id] = $0 }
             .tourTarget(.area, when: areas.root.leaves.first?.id == area.id || areas.maximized == area.id)
             .onHover { inside in
                 hovering = inside
@@ -223,7 +245,7 @@ private struct AreaLeafView: View {
         switch area.kind {
         case .board:
             VStack(spacing: 0) {
-                header { SectionTitleMenu(area: area, project: project, section: section) }
+                header { Text(section.name).font(.system(size: 12, weight: .semibold)).lineLimit(1) }
                 SectionBoardView(project: project, section: section)
             }
         case .browse:
@@ -231,7 +253,8 @@ private struct AreaLeafView: View {
                         expanded: Binding(get: { areas.maximized == area.id }, set: { _ in areas.toggleMaximized(area.id) }),
                         close: { if areas.isSingle { areas.setKind(area.id, .board) } else { areas.close(area.id) } },
                         areaMenu: AnyView(AreaMenu(area: area, project: project)),
-                        areaButtons: AnyView(AreaButtons(area: area).opacity(hovering ? 1 : 0)))
+                        areaButtons: AnyView(HStack(spacing: 2) { lockButton; AreaButtons(area: area).opacity(hovering ? 1 : 0) }),
+                        areaID: area.id)
                 .tourTarget(.research)
         case .notes:
             VStack(spacing: 0) {
@@ -240,6 +263,18 @@ private struct AreaLeafView: View {
             }
             .background(Theme.canvas)
         }
+    }
+
+    /// Keeps Research where it is.
+    private var lockButton: some View {
+        Button { areas.toggleLock(area.id) } label: {
+            Image(systemName: area.isLocked ? "lock.fill" : "lock.open").font(.system(size: 10, weight: .medium))
+                .frame(width: 22, height: 22)
+                .accentSelection(area.isLocked, radius: 6)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(area.isLocked ? "Unlock Position" : "Lock Position")
     }
 
     /// The bar of an area: what it shows on the left, then its title; split, enlarge and close on the right.
@@ -253,6 +288,7 @@ private struct AreaLeafView: View {
             }
             .padding(.horizontal, 6)
             .frame(height: 34)
+            .modifier(AreaDragHandle(id: area.id))
             Divider().opacity(0.6)
         }
         .background(Theme.panel)
@@ -291,81 +327,33 @@ struct AreaButtons: View {
     }
 }
 
-/// A board area's title: the section it shows, and a menu to show another of the same kind.
-private struct SectionTitleMenu: View {
-    @Environment(LibraryStore.self) private var store
-    let area: Area
-    let project: Project
-    let section: BoardSection
-    private let areas = AreaStore.shared
-
-    var body: some View {
-        let kind = section.kind
-        Menu {
-            ForEach(project.sections.filter { $0.kind == kind }) { other in
-                Button { areas.setSection(area.id, other.id) } label: {
-                    if other.id == section.id { Label(other.name, systemImage: "checkmark") } else { Text(other.name) }
-                }
-            }
-            Button { areas.setSection(area.id, AreaMenu.newSection(kind, in: project, store: store)) } label: {
-                Label("New Section", systemImage: "plus")
-            }
-            Divider()
-            Toggle("Follow the Sidebar", isOn: Binding(
-                get: { area.sectionID == nil },
-                set: { areas.setSection(area.id, $0 ? nil : section.id) }))
-        } label: {
-            // One Text: a borderless menu keeps only the first image and text of a richer label.
-            (Text(section.name).font(.system(size: 12, weight: .semibold))
-                + Text("  ") + Text(Image(systemName: "chevron.down")).font(.system(size: 8, weight: .semibold)).foregroundColor(.secondary))
-                .lineLimit(1)
-                .contentShape(Rectangle())
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help("Choose the section this area shows")
-    }
-}
-
-/// An area's type menu: every kind of board, the notes and Research, then splitting, enlarging or closing it.
+/// An area's menu: what it shows, out of the project's sections, the notes and Research, or a new section.
 struct AreaMenu: View {
     @Environment(LibraryStore.self) private var store
     let area: Area
     let project: Project
     private let areas = AreaStore.shared
 
-    /// The board kind the area shows, if it shows a board.
-    private var boardKind: SectionKind? {
-        guard area.kind == .board else { return nil }
-        let section = area.sectionID.flatMap { id in project.sections.first { $0.id == id } } ?? project.selectedSection
-        return section.kind
-    }
+    private var shown: BoardSection? { area.kind == .board ? AreaStore.section(of: area, in: project) : nil }
 
     var body: some View {
-        let current = boardKind
+        let current = shown
         Menu {
-            Section("Area Type") {
-                ForEach(SectionKind.allCases, id: \.self) { kind in
-                    item(LocalizedStringKey(kind.title), kind.symbol, selected: current == kind) { show(kind) }
-                }
-                item(AreaKind.notes.title, AreaKind.notes.symbol, selected: area.kind == .notes) { areas.setKind(area.id, .notes) }
-                item(AreaKind.browse.title, AreaKind.browse.symbol, selected: area.kind == .browse) { areas.setKind(area.id, .browse) }
+            ForEach(project.sections) { section in
+                item(Text(section.name), section.kind.symbol, selected: current?.id == section.id) { show(section.id) }
             }
+            item(Text(AreaKind.notes.title), AreaKind.notes.symbol, selected: area.kind == .notes) { areas.setKind(area.id, .notes) }
+            item(Text(AreaKind.browse.title), AreaKind.browse.symbol, selected: area.kind == .browse) { areas.setKind(area.id, .browse) }
             Divider()
-            Button { areas.split(area.id, axis: .horizontal) } label: { Label("Split Right", systemImage: "rectangle.split.2x1") }
-            Button { areas.split(area.id, axis: .vertical) } label: { Label("Split Down", systemImage: "rectangle.split.1x2") }
-            if !areas.isSingle {
-                Button { areas.toggleMaximized(area.id) } label: {
-                    areas.maximized == area.id
-                        ? Label("Restore Area", systemImage: "arrow.down.right.and.arrow.up.left")
-                        : Label("Maximize Area", systemImage: "arrow.up.left.and.arrow.down.right")
+            Menu {
+                ForEach(SectionKind.allCases, id: \.self) { kind in
+                    Button { show(Self.newSection(kind, in: project, store: store)) } label: {
+                        Label(LocalizedStringKey(kind.title), systemImage: kind.symbol)
+                    }
                 }
-                Divider()
-                Button(role: .destructive) { areas.close(area.id) } label: { Label("Close Area", systemImage: "xmark") }
-            }
+            } label: { Label("Add Section", systemImage: "plus") }
         } label: {
-            (Text(Image(systemName: current?.symbol ?? area.kind.symbol)).font(.system(size: 11, weight: .medium))
+            (Text(Image(systemName: current?.kind.symbol ?? area.kind.symbol)).font(.system(size: 11, weight: .medium))
                 + Text(" ") + Text(Image(systemName: "chevron.down")).font(.system(size: 7, weight: .bold)))
             .frame(width: 34, height: 24)
             .contentShape(Rectangle())
@@ -374,23 +362,20 @@ struct AreaMenu: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .foregroundStyle(.secondary)
-        .help("Area type: what this area shows")
+        .help("Choose what this area shows")
     }
 
-    private func item(_ title: LocalizedStringKey, _ symbol: String, selected: Bool, action: @escaping () -> Void) -> some View {
+    private func item(_ title: Text, _ symbol: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button { withAnimation(.snappy(duration: 0.22)) { action() } } label: {
-            Label(title, systemImage: selected ? "checkmark" : symbol)
+            Label { title } icon: { Image(systemName: selected ? "checkmark" : symbol) }
         }
     }
 
-    /// Shows a board of this kind: the one showing if it is one, else the sidebar's, else the
-    /// project's first, else a new one.
-    private func show(_ kind: SectionKind) {
-        if boardKind == kind { return }
-        let selected = project.selectedSection
-        let id = selected.kind == kind ? selected.id
-            : project.sections.first { $0.kind == kind }?.id ?? Self.newSection(kind, in: project, store: store)
-        areas.setSection(area.id, id)
+    private func show(_ sectionID: UUID) {
+        areas.setSection(area.id, sectionID)
+        areas.lastBoard = area.id
+        // The library may just have gained the section: read the project as it is now.
+        if let fresh = store.library.projects.first(where: { $0.id == project.id }) { areas.follow(area.id, in: fresh, store: store) }
     }
 
     /// Adds a section of this kind to the project, keeping the sidebar's selection where it was.

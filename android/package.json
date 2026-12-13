@@ -1,6 +1,6 @@
 {
   "name": "frames-android",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "private": true,
   "description": "Frames for Android: the Windows app's interface in a Capacitor shell.",
   "scripts": {

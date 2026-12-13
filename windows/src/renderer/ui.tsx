@@ -14,6 +14,7 @@ export interface UIState {
   recovery: boolean
   settings: boolean
   shortcuts?: boolean
+  saveLayout?: boolean
   present?: { from: number; sectionID: UUID }
   sketch?: { sectionID: UUID; frameID: UUID }
   shot?: { sectionID: UUID; frameID: UUID }
@@ -84,6 +85,7 @@ const paths: Record<string, string> = {
   speaker: 'M4 9.500h4l5-4v13l-5-4H4zM16.500 9a4 4 0 0 1 0 6', speakerOff: 'M4 9.500h4l5-4v13l-5-4H4zM16 9.500l5 5M21 9.500l-5 5',
   text: 'M5 6h14M12 6v13M9 19h6',
   pin: 'M9 3.5h6M10 3.5v6l-3 4h10l-3-4v-6M12 13.5V21', pinFill: 'M9 3.5h6M10 3.5v6l-3 4h10l-3-4v-6zM12 13.5V21',
+  lock: rr(5, 11, 14, 9, 2) + 'M8 11V8a4 4 0 0 1 8 0v3', unlock: rr(5, 11, 14, 9, 2) + 'M8 11V8a4 4 0 0 1 7.6-1.7',
   splitRight: rr(3, 5, 18, 14, 2.5) + 'M12 5v14', splitDown: rr(3, 5, 18, 14, 2.5) + 'M3 12h18',
   note: rr(5, 3, 14, 18, 2.5) + 'M8.5 8h7M8.5 12h7M8.5 16h4',
   mindmap: circle(12, 12, 2.6) + circle(4.5, 6, 1.8) + circle(19.5, 6, 1.8) + circle(4.5, 18, 1.8) + circle(19.5, 18, 1.8) + 'M9.8 10.7L6 7.2M14.2 10.7L18 7.2M9.8 13.3L6 16.8M14.2 13.3L18 16.8',

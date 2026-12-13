@@ -6,6 +6,7 @@ export interface FramesApi {
   /** Android only: where a stored file can be loaded from. */
   assetUrl?(kind: 'asset' | 'background', fileName: string): string
   popupMenu(): Promise<void>
+  setLayouts(layouts: { id: string; name: string }[]): Promise<void>
   setTheme(theme: 'system' | 'light' | 'dark' | 'black'): Promise<void>
   systemAccent(): Promise<string>
   loadLibrary(): Promise<{ library: Library | null; warning?: string }>

@@ -25,6 +25,9 @@ const uuid = () => crypto.randomUUID().toUpperCase()
 const extOf = (name: string) => name.split('.').pop()?.toLowerCase() ?? ''
 const today = () => new Date().toISOString().slice(0, 10)
 
+/** The saved layouts, for the menu. */
+let layouts: { id: string; name: string }[] = []
+
 /** Where the data folder is, as a file address; read once before the interface starts. */
 let root = ''
 /** Files placed on a board this session in the browser preview, where there is no file address. */
@@ -203,7 +206,8 @@ const studio: FramesApi & { assetUrl(kind: 'asset' | 'background', name: string)
     if (!Capacitor.isNativePlatform()) return webUrls.get(name) ?? ''
     return Capacitor.convertFileSrc(`${root}/${folder}/${encodeURIComponent(name)}`)
   },
-  popupMenu: async () => { showMenu(c => menuHandler?.(c)) },
+  popupMenu: async () => { showMenu(c => menuHandler?.(c), layouts) },
+  setLayouts: async list => { layouts = list },
   setTheme: noop,
   systemAccent: async () => '#0A84FF',
 
@@ -301,6 +305,9 @@ const studio: FramesApi & { assetUrl(kind: 'asset' | 'background', name: string)
     }
     return { project: manifest.project, info: manifest.info ?? {} }
   },
+  // A logo of your own isn't offered on Android.
+  chooseLogo: async () => null,
+  keepLogo: noop,
   async chooseBackground() {
     const [path] = await pick('image', false)
     if (!path) return null
@@ -335,7 +342,7 @@ const studio: FramesApi & { assetUrl(kind: 'asset' | 'background', name: string)
   setLanguage: noop,
   reload: async () => location.reload(),
   setFloating: noop, setOpacity: noop,
-  appVersion: async () => (await CapApp.getInfo().catch(() => ({ version: '1.5.0' }))).version,
+  appVersion: async () => (await CapApp.getInfo().catch(() => ({ version: '1.5.1' }))).version,
   checkForUpdates: noop,
   onUpdateAvailable: () => {}, onUpdateProgress: () => {}, onFullScreen: () => {},
   setTitleBarColors: noop,

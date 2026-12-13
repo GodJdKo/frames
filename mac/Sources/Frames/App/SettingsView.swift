@@ -100,8 +100,10 @@ struct SettingsView: View {
             ArenaSettings()
         }
         .formStyle(.grouped)
+        // As tall as fits on the screen; the rest scrolls, and the window can be resized.
         .frame(width: 460)
-        .fixedSize(horizontal: false, vertical: true)
+        .frame(minHeight: 360, maxHeight: .infinity)
+        .background(ResizableSettingsWindow())
     }
 
     private func chooseLogo() {
@@ -140,6 +142,51 @@ struct SettingsView: View {
         .help(LocalizedStringKey(name))
         .accessibilityLabel(LocalizedStringKey(name))
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// A settings window is fixed by default. This one opens as tall as fits on the screen and can be resized.
+private struct ResizableSettingsWindow: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { Probe() }
+    func updateNSView(_ view: NSView, context: Context) {}
+
+    private final class Probe: NSView {
+        private var observation: NSKeyValueObservation?
+
+        private static func scrollToTop(_ view: NSView?) {
+            guard let view else { return }
+            if let scroll = view as? NSScrollView, let document = scroll.documentView {
+                let top = document.isFlipped ? -scroll.contentInsets.top : document.bounds.maxY - scroll.contentView.bounds.height
+                scroll.contentView.scroll(to: NSPoint(x: 0, y: top))
+                scroll.reflectScrolledClipView(scroll.contentView)
+                return
+            }
+            view.subviews.forEach(scrollToTop)
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            observation = nil
+            guard let window else { return }
+            // SwiftUI keeps resetting the style of its settings window, so resizing is put back each time.
+            observation = window.observe(\.styleMask, options: [.initial, .new]) { window, _ in
+                MainActor.assumeIsolated {
+                    if !window.styleMask.contains(.resizable) { window.styleMask.insert(.resizable) }
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak window] in
+                guard let window else { return }
+                let screen = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
+                window.styleMask.insert(.resizable)
+                window.contentMinSize = NSSize(width: 460, height: 360)
+                window.contentMaxSize = NSSize(width: 460, height: screen.height)
+                window.setContentSize(NSSize(width: 460, height: min(720, screen.height - 80)))
+                window.center()
+                // The token field would otherwise take the keyboard and scroll the list down to itself.
+                window.makeFirstResponder(nil)
+                Self.scrollToTop(window.contentView)
+            }
+        }
     }
 }
 

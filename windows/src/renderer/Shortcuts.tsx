@@ -6,7 +6,7 @@ const groups: [string, [string, string][]][] = [
   ['General', [
     ['New Project', 'Ctrl+N'], ['New Section', 'Ctrl+T'], ['New Note', 'Ctrl+Alt+N'],
     ['Find in All Projects…', 'Ctrl+F'], ['Show or Hide Research', 'Ctrl+Shift+A'], ['Show or Hide Notes', 'Ctrl+Shift+N'],
-    ['Hide or Show Sidebar', 'Ctrl+Alt+S'], ['Keep Above Other Apps', 'Ctrl+Alt+P'], ['Switch layout preset', 'Ctrl+1 … Ctrl+9'],
+    ['Hide or Show Sidebar', 'Ctrl+Alt+S'], ['Keep Above Other Apps', 'Ctrl+Alt+P'], ['Choose a layout', 'Ctrl+1 … Ctrl+9'],
     ['Export Section…', 'Ctrl+E'], ['Present Storyboard', 'Ctrl+Enter'], ['Undo', 'Ctrl+Z'], ['Redo', 'Ctrl+Shift+Z'], ['Settings…', 'Ctrl+,'],
   ]],
   ['Boards', [

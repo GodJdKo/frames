@@ -157,15 +157,18 @@ function SettingsSheet() {
         <div className="setting"><span className="caption">{tr('Updating replaces the app only. Your projects and files stay as they are.')}</span></div>
       </div>
 
-      <div className="group-title">{tr('Logo')}</div>
-      <div className="group">
-        <div className="setting" style={{ justifyContent: 'flex-start', gap: 8 }}>
-          <LogoMark size={28} />
-          <button className="btn" onClick={() => void chooseLogo()}>{s.logo ? tr('Change Picture…') : tr('Choose Picture…')}</button>
-          {s.logo && <button className="btn" onClick={() => { setSettings({ logo: '' }); setLogoProblem(undefined); void window.studio.keepLogo('') }}>{tr('Use Neptun Logo')}</button>}
+      {/* Android has nowhere to keep a logo of your own. */}
+      {window.studio.platform !== 'android' && <>
+        <div className="group-title">{tr('Logo')}</div>
+        <div className="group">
+          <div className="setting" style={{ justifyContent: 'flex-start', gap: 8 }}>
+            <LogoMark size={28} />
+            <button className="btn" onClick={() => void chooseLogo()}>{s.logo ? tr('Change Picture…') : tr('Choose Picture…')}</button>
+            {s.logo && <button className="btn" onClick={() => { setSettings({ logo: '' }); setLogoProblem(undefined); void window.studio.keepLogo('') }}>{tr('Use Neptun Logo')}</button>}
+          </div>
+          <div className="setting"><span className="caption">{logoProblem ?? tr('Shown above the sidebar. A square picture or SVG works best.')}</span></div>
         </div>
-        <div className="setting"><span className="caption">{logoProblem ?? tr('Shown above the sidebar. A square picture or SVG works best.')}</span></div>
-      </div>
+      </>}
 
       <div className="group-title">{tr('Background picture')}</div>
       <div className="group">

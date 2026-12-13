@@ -4,7 +4,7 @@ import { boot, edit, getState, redo, setActivity, undo, useApp, warn } from './s
 import { getSettings, setSettings, useSettings } from './settings'
 import { Sidebar, createProject } from './Sidebar'
 import { AreasView } from './Areas'
-import { addPreset, reveal, selectPresetAt, showNotes, toggleBrowse, toggleNotes } from './areaState'
+import { applyBasicLayout, applyLayoutAt, applySavedLayout, deleteLayout, reveal, showNotes, toggleBrowse, toggleNotes, useAreas } from './areaState'
 import { toggleFloating, useWindowFloat } from './WindowFloat'
 import { newNote } from './Notes'
 export { newNote }
@@ -26,6 +26,13 @@ function presentStoryboard() {
 
 function menuCommand(c: string) {
   const p = selectedProject(getState().lib)
+  // The Layout menu: a basic layout by its place, or a saved one by its id.
+  const [, layout, which] = /^layout-(basic|saved|delete):(.+)$/.exec(c) ?? []
+  if (layout) {
+    if (layout === 'delete') deleteLayout(which)
+    else if (!modalOpen() && p) { if (layout === 'saved') applySavedLayout(which); else applyBasicLayout(Number(which), p) }
+    return
+  }
   switch (c) {
     case 'new-project': createProject(); break
     case 'undo': case 'redo':
@@ -40,7 +47,7 @@ function menuCommand(c: string) {
     } break
     case 'new-note': newNote(); break
     case 'notes': toggleNotes(); break
-    case 'new-preset': addPreset(); break
+    case 'layout-save': if (p) setUI({ saveLayout: true }); break
     case 'float': toggleFloating(); break
     case 'export': void exportSection(); break
     case 'present': presentStoryboard(); break
@@ -90,6 +97,9 @@ export function App() {
     return () => clearTimeout(timer)
   }, [ready])
   useWindowFloat()
+  // The main process draws the menus, so it is told the names of the saved layouts.
+  const saved = useAreas().saved
+  useEffect(() => { void window.studio.setLayouts(saved.map(({ id, name }) => ({ id, name }))) }, [saved])
   useEffect(() => {
     const m = matchMedia('(prefers-color-scheme: dark)'), on = () => setSystem(m.matches)
     m.addEventListener('change', on)
@@ -102,6 +112,9 @@ export function App() {
     return () => removeEventListener('focus', read)
   }, [])
   useEffect(() => { void window.studio.setTheme(settings.theme) }, [settings.theme])
+  // In full screen Windows takes its window buttons away, so the room kept for them is given back.
+  const [fullScreen, setFullScreen] = useState(false)
+  useEffect(() => { window.studio.onFullScreen(setFullScreen) }, [])
   const scheme = settings.theme === 'system' ? (system ? 'dark' : 'light') : settings.theme === 'black' ? 'dark' : settings.theme
   const black = settings.theme === 'black'
   useEffect(() => {
@@ -115,8 +128,11 @@ export function App() {
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      // Ctrl+1 to Ctrl+9 switch layout presets, even while typing, like a menu shortcut.
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && /^[1-9]$/.test(e.key) && !modalOpen()) { e.preventDefault(); selectPresetAt(Number(e.key) - 1); return }
+      // Ctrl+1 to Ctrl+9 pick a layout, even while typing, like a menu shortcut.
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && /^[1-9]$/.test(e.key) && !modalOpen()) {
+        const p = selectedProject(getState().lib)
+        e.preventDefault(); if (p) applyLayoutAt(Number(e.key) - 1, p); return
+      }
       if (isTyping(e.target) || modalOpen() || !(e.ctrlKey || e.metaKey)) return
       const k = e.key.toLowerCase()
       if (k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo() }
@@ -128,7 +144,7 @@ export function App() {
 
   if (!ready) return <div className="window" />
   return (
-    <div className={`window ${win ? 'win' : ''}`}>
+    <div className={`window ${win ? 'win' : ''} ${fullScreen ? 'full-screen' : ''}`}>
       {settings.background && <>
         <div className="bg-layer" style={{ backgroundImage: `url("${backgroundUrl(settings.background)}")` }} />
         <div className="bg-dim" style={{ opacity: settings.dim }} />

@@ -4,6 +4,7 @@ import FramesCore
 struct RootView: View {
     @Environment(LibraryStore.self) private var store
     @State private var visibility = NavigationSplitViewVisibility.all
+    @State private var fullScreen = false
     @AppStorage(WindowFloat.floatsKey) private var floats = false
     @AppStorage(WindowFloat.opacityKey) private var opacity = 1.0
 
@@ -18,7 +19,7 @@ struct RootView: View {
         } detail: {
             ZStack {
                 if let project = store.library.selectedProject {
-                    AreasView(project: project, sidebarHidden: visibility == .detailOnly, showSidebar: toggleSidebar)
+                    AreasView(project: project, sidebarHidden: visibility == .detailOnly, fullScreen: fullScreen, showSidebar: toggleSidebar)
                         .id(project.id)
                         .transition(.opacity)
                 } else {
@@ -31,12 +32,14 @@ struct RootView: View {
                 }
             }
             .animation(.easeInOut(duration: 0.18), value: store.library.selectedProjectID)
-            .toolbar(.hidden, for: .windowToolbar)
             .background { StripBackground().ignoresSafeArea() }
             .navigationTitle(store.library.selectedProject?.name ?? "Frames")
         }
         .background { BackgroundImageView().ignoresSafeArea() }
-        .background(WindowChrome())
+        // In full screen the toolbar is a solid bar of its own, so the window draws its own row instead.
+        // Only there: hiding it in a window would take the close and minimise buttons with it.
+        .toolbar(fullScreen ? .hidden : .automatic, for: .windowToolbar)
+        .background(WindowChrome(fullScreen: $fullScreen))
         .tourTarget(.window)
         .background(WindowFloatApplier(floats: floats, opacity: opacity))
         .task {
@@ -102,16 +105,32 @@ private struct StripBackground: View {
     }
 }
 
-/// Hides the window's title text. The title bar otherwise takes the clicks over the top of the
-/// browse panel; the project name is in the sidebar.
+/// Hides the window's title text, and says when the window is in full screen. The title bar otherwise
+/// takes the clicks over the top of the browse panel; the project name is in the sidebar.
 private struct WindowChrome: NSViewRepresentable {
+    @Binding var fullScreen: Bool
+
     func makeNSView(context: Context) -> NSView { Probe() }
-    func updateNSView(_ view: NSView, context: Context) {}
+    func updateNSView(_ view: NSView, context: Context) {
+        (view as? Probe)?.report = { fullScreen = $0 }
+    }
 
     private final class Probe: NSView {
+        var report: ((Bool) -> Void)?
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             window?.titleVisibility = .hidden
+            let center = NotificationCenter.default
+            center.removeObserver(self)
+            guard let window else { return }
+            center.addObserver(self, selector: #selector(entering), name: NSWindow.willEnterFullScreenNotification, object: window)
+            center.addObserver(self, selector: #selector(leaving), name: NSWindow.willExitFullScreenNotification, object: window)
+            // A window can be restored already in full screen.
+            DispatchQueue.main.async { [weak self] in self?.report?(window.styleMask.contains(.fullScreen)) }
         }
+
+        @objc private func entering() { report?(true) }
+        @objc private func leaving() { report?(false) }
     }
 }

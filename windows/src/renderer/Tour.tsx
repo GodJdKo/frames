@@ -9,16 +9,16 @@ interface Step { target?: string; title: string; text: string }
 /** The first-launch walkthrough. Shown once by itself; Help ▸ Show Tour and Settings bring it back. */
 export const steps: Step[] = [
   { title: 'Welcome to Frames', text: 'Frames keeps a project’s references, boards and notes in one window. This short tour shows what each part does. Use the arrow keys or Enter to move, Esc to leave.' },
-  { target: '.logo-wrap', title: 'Menus', text: 'The Frames mark opens the menus: File, Edit, View and Help. Every command and its shortcut is there.' },
+  { target: '.logo-wrap', title: 'Menus', text: 'The Frames mark opens the menus: File, Edit, View, Layout and Help. Every command and its shortcut is there.' },
   { target: '.side-scroll', title: 'Projects', text: 'Every project is listed here: click one to open it. Right-click a project to rename it, give it a colour, save it as a template or back it up. New Project starts blank or from a template (Ctrl+N).' },
   { target: '.add-section', title: 'Sections', text: 'A project is made of sections: Moodboard, Storyboard, Colour Palette, Typography and Mind Map. Add one here (Ctrl+T). Drag sections to reorder them, double-click one to rename it.' },
   { target: '.notes-row', title: 'Notes', text: 'Each project has its own notes. Click to open them next to your boards (Ctrl+Shift+N). Ctrl+Alt+N writes a new note.' },
   { target: '.search-row', title: 'Search', text: 'Find tags, descriptions, text and sources in all your projects at once (Ctrl+F).' },
   { target: '.sidebar .float-control', title: 'Keep on top', text: 'The pin keeps Frames above other apps (Ctrl+Alt+P). The slider makes the window see-through, to compare or trace while you work in another app.' },
-  { target: '.presets', title: 'Layout presets', text: 'Each tab is a saved layout of areas. Switch with Ctrl+1, Ctrl+2… The + makes a new preset from the current layout. Double-click a tab to rename it, drag it to reorder.' },
-  { target: '.area-head', title: 'Areas', text: 'The window is split into areas. The menu at the top left of an area picks what it shows: any board, the notes or Research. Point at an area to split it, enlarge it or close it. Drag the gap between two areas to resize them.' },
+  { target: '.research-toggle', title: 'Layouts', text: 'The Layout menu, under the Frames mark, arranges the window: pick a basic layout or save your own. Ctrl+1 to Ctrl+9 switch between them. This button opens and closes Research.' },
+  { target: '.area-head', title: 'Areas', text: 'The window is split into areas. The menu at the top left of an area picks what it shows, or adds a section. Drag an area by its top bar onto another to swap them, and drag the gap between two to resize them.' },
   { target: '.area', title: 'Boards', text: 'Drop or paste images, videos, GIFs and links onto a board. Each kind of board has its own tools along its top, such as export. Ctrl+Enter presents the storyboard, Ctrl+E exports the section.' },
-  { target: '.browse', title: 'Research', text: 'Research is a browser inside Frames, with Are.na, Pinterest, YouTube and your own favourite sites. Drag what you find straight onto a board. Show or hide it with Ctrl+Shift+A, or pick it in an area’s menu.' },
+  { target: '.browse', title: 'Research', text: 'Research is a browser inside Frames, with Are.na, Pinterest, YouTube and your own favourite sites. Drag what you find straight onto a board. Show or hide it with Ctrl+Shift+A. Lock it to keep it in place.' },
   { target: '.side-bottom .badge-host', title: 'Settings', text: 'Theme, accent colour, background picture, language, updates and storage. An orange dot here means a new version is ready.' },
   { title: 'You’re all set', text: 'See this tour again any time from Help ▸ Show Tour, or from Settings.' },
 ]

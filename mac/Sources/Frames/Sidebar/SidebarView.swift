@@ -257,7 +257,7 @@ struct SidebarView: View {
         .padding(.leading, 28)
         .padding(.trailing, 8)
         .frame(height: 26)
-        .accentSelection(selected, hovered: hovered == section.id, radius: 8)
+        .accentSelection(selected, hovered: hovered == section.id, radius: 8, soft: true)
         .contentShape(Rectangle())
         .onHover { hovered = $0 ? section.id : nil }
         .onTapGesture {

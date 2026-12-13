@@ -1,40 +1,18 @@
-## What's new in 1.5
+## What's new in 1.5.1
 
-The biggest update since Frames came out. The Mac and Windows apps now do the same things.
+A calmer window, with layouts in the menu and workspaces you can arrange by hand.
 
-### New kinds of work
-- **Mind maps** (Mac and Windows): branch ideas out from the middle, place them freely without overlaps, hang pictures from an idea, frame groups and fold branches.
-- **Notes** in Markdown beside your boards. Link a word to a picture, a group, a section or another note, or drop a board element, a section or a colour on a note to link it. Save a note as a `.md` file. New Note is in the File menu.
-- **Areas**: split the window like in Blender, resize the areas, and choose what each one shows (any board, your notes or Research). Save layouts as presets.
-
-### Finding references
-- Browser tabs, YouTube and GifCities built in. Open the page you're looking at in your own browser.
-- Pinterest: videos (including those that only stream), carousel slides, and the right pin is added instead of one from the grid below.
-- Items you add appear on the board you clicked last, and you can watch them arrive.
-
-### Boards
-- YouTube videos play right on a board, and you can capture a frame from them.
-- Animated GIFs stay animated and are scaled without blurring.
-- Copy, cut and paste board elements. Copy a picture, save a copy, or open the page it came from.
-- Drag elements between areas (boards, storyboards, mind maps) and pictures into notes.
-- **+** and **−** move the selection one layer up or down; hold them to go to the very top or bottom.
-- Shift+1 shows the whole moodboard, Shift+2 zooms to the selection. Right-click an empty spot for a menu.
-- Storyboards: pick several frames with Ctrl/⌘-click and Shift-click, duplicate frames.
-- Palettes: copy a category's colours as a list or as CSS, and take colours from anything on screen.
-- On Mac, pictures are stored as JPEG XL to save disk space, and large web pictures keep only a preview.
-
-### The app
-- Choose your own logo in Settings (a picture or SVG). The Neptun mark is the default.
-- Black theme, a new logo, window-style shadows under pictures.
-- Keep the window above other apps, with an opacity slider.
-- A short tour on first launch (Help › Show Tour to see it again) and a Keyboard Shortcuts sheet.
-- An orange dot on the Settings button when a new version is waiting.
-- Selected buttons are filled with your accent colour everywhere.
+### Layouts and workspaces
+- **Layout menu** instead of the tabs above the workspace: Single, Side by Side, Stacked, One Large Two Small and Grid of Four, plus your own with **Save Current Layout**. On Mac it is in the menu bar; on Windows it is in the menu under the Frames logo. ⌘1 to ⌘9 (Ctrl+1 to Ctrl+9) switch between layouts. Your earlier layout tabs are kept under My Layouts.
+- **One menu per workspace**: the icon at its top left lists the project's sections, Notes, Research and **Add Section**.
+- **Swap workspaces** by dragging one by its top bar onto another.
+- **Research** has its own button at the top right and opens on the right.
+- **Lock Research** to keep it where it is, whatever you drag or whichever layout you pick.
+- A section picked in the sidebar opens in the workspace you clicked last.
 
 ### Fixes
-- Two boards on screen no longer redraw each other forever (Windows).
-- A view that fails to draw shows its error instead of a blank window (Windows).
-- Video copies keep their last frames and the right length and size.
-- YouTube error 152 in board tiles.
-
-Sync between your devices is not in this version yet: see [where the project stands](https://github.com/fuckofflee/frames/blob/main/docs/etat-du-projet.md).
+- Mac: the close, minimise and full screen buttons are back.
+- Settings can be resized and scrolled, so nothing runs off the screen.
+- Selected text is readable, and the section in use is marked with a lighter tint of your accent colour.
+- Full screen has no solid bar across the top (Mac) and no empty space beside Research (Windows).
+- The website tabs in Research sit clear of the edge of their card.

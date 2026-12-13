@@ -5,6 +5,7 @@ const call = (channel: string, ...args: unknown[]) => ipcRenderer.invoke(channel
 contextBridge.exposeInMainWorld('studio', {
   platform: process.platform,
   popupMenu: () => call('menu:popup'),
+  setLayouts: (layouts: { id: string; name: string }[]) => call('menu:layouts', layouts),
   setTheme: (theme: string) => call('theme:set', theme),
   systemAccent: () => call('system:accent'),
   loadLibrary: () => call('library:load'),

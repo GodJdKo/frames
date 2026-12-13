@@ -1,3 +1,4 @@
+import { basicLayouts } from '../shared/areas'
 import { setLanguage, tr } from '../shared/i18n'
 import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, protocol, safeStorage, session, shell, systemPreferences } from 'electron'
 import { randomUUID } from 'node:crypto'
@@ -425,6 +426,12 @@ ipcMain.handle('window:float', (_e, on: boolean) => mainWindow?.setAlwaysOnTop(!
 ipcMain.handle('window:opacity', (_e, value: number) => mainWindow?.setOpacity(Math.min(1, Math.max(0.2, Number(value) || 1))))
 ipcMain.handle('app:version', () => app.getVersion())
 ipcMain.handle('update:check', () => checkForUpdates(mainWindow, true))
+/** The saved layouts, by name, for the Layout menu. */
+let layouts: { id: string; name: string }[] = []
+ipcMain.handle('menu:layouts', (_e, list: unknown) => {
+  layouts = Array.isArray(list) ? list.filter(l => l && typeof l.id === 'string' && typeof l.name === 'string').map(({ id, name }) => ({ id, name })) : []
+  buildMenu()
+})
 ipcMain.handle('menu:popup', () => { if (mainWindow) Menu.getApplicationMenu()?.popup({ window: mainWindow }) })
 ipcMain.handle('theme:set', (_e, theme: string) => { if (theme === 'system' || theme === 'light' || theme === 'dark') nativeTheme.themeSource = theme; else if (theme === 'black') nativeTheme.themeSource = 'dark' })
 ipcMain.handle('system:accent', () => {
@@ -540,13 +547,23 @@ function buildMenu() {
       { label: tr('Show or Hide Notes'), accelerator: 'CmdOrCtrl+Shift+N', click: () => send('notes') },
       { label: tr('Hide or Show Sidebar'), accelerator: 'CmdOrCtrl+Alt+S', click: () => send('sidebar') },
       { type: 'separator' },
-      // Ctrl+1 to Ctrl+9 switch presets; the page takes those keys, since the presets change.
-      { label: tr('New Layout Preset'), click: () => send('new-preset') },
-      { type: 'separator' },
       { label: tr('Keep Above Other Apps'), accelerator: 'CmdOrCtrl+Alt+P', click: () => send('float') },
       { type: 'separator' },
       { role: 'togglefullscreen' as const },
       { role: 'toggleDevTools' as const },
+    ] },
+    // The page takes Ctrl+1 to Ctrl+9 itself, so those shortcuts are only shown.
+    { label: tr('Layout'), submenu: [
+      ...basicLayouts.map((l, i) => ({ label: tr(l.name), accelerator: `CmdOrCtrl+${i + 1}`, registerAccelerator: false, click: () => send(`layout-basic:${i}`) })),
+      { type: 'separator' as const },
+      { label: tr('My Layouts'), enabled: false },
+      ...(layouts.length ? layouts.map((l, i) => ({
+        label: l.name.replace(/&/g, '&&'), click: () => send(`layout-saved:${l.id}`),
+        ...(basicLayouts.length + i < 9 ? { accelerator: `CmdOrCtrl+${basicLayouts.length + i + 1}`, registerAccelerator: false } : {}),
+      })) : [{ label: tr('None Saved Yet'), enabled: false }]),
+      { type: 'separator' as const },
+      { label: tr('Save Current Layout…'), click: () => send('layout-save') },
+      ...(layouts.length ? [{ label: tr('Delete Layout'), submenu: layouts.map(l => ({ label: l.name.replace(/&/g, '&&'), click: () => send(`layout-delete:${l.id}`) })) }] : []),
     ] },
     { label: tr('Help'), submenu: [
       { label: tr('Keyboard Shortcuts'), accelerator: 'CmdOrCtrl+/', click: () => send('shortcuts') },

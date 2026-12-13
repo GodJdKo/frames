@@ -33,6 +33,10 @@ struct Area: Codable, Equatable, Identifiable {
     var kind: AreaKind
     /// For a board: the section it keeps showing, or nil to follow the tab bar.
     var sectionID: UUID?
+    /// Keeps Research where it is: it can't be dragged, and layouts leave it on its side.
+    var locked: Bool?
+
+    var isLocked: Bool { locked == true }
 }
 
 enum AreaAxis: String, Codable {
@@ -97,125 +101,127 @@ indirect enum AreaNode: Codable, Equatable {
     }
 }
 
-/// A named arrangement of areas. The tabs above the areas switch between them, and any change
-/// to the areas is kept in the preset showing.
+/// A saved arrangement of areas, listed in the Layout menu.
 struct LayoutPreset: Codable, Equatable, Identifiable {
     var id = UUID()
     var name: String
     var root: AreaNode
 }
 
-/// The window's layout presets, kept between launches.
+/// The layouts every window can use, in the order of their shortcuts.
+struct BasicLayout {
+    let name: LocalizedStringResource
+    let root: AreaNode
+
+    static var all: [BasicLayout] {
+        let board = { AreaNode.leaf(Area(kind: .board)) }
+        func split(_ axis: AreaAxis, _ fraction: Double, _ first: AreaNode, _ second: AreaNode) -> AreaNode {
+            .split(id: UUID(), axis: axis, fraction: fraction, first: first, second: second)
+        }
+        return [
+            BasicLayout(name: "Single", root: board()),
+            BasicLayout(name: "Side by Side", root: split(.horizontal, 0.5, board(), board())),
+            BasicLayout(name: "Stacked", root: split(.vertical, 0.5, board(), board())),
+            BasicLayout(name: "One Large, Two Small", root: split(.horizontal, 0.62, board(), split(.vertical, 0.5, board(), board()))),
+            BasicLayout(name: "Grid of Four", root: split(.vertical, 0.5, split(.horizontal, 0.5, board(), board()), split(.horizontal, 0.5, board(), board()))),
+        ]
+    }
+}
+
+/// The window's areas and saved layouts, kept between launches.
 @MainActor @Observable
 final class AreaStore {
     static let shared = AreaStore()
-    private static let key = "layoutPresets"
+    private static let rootKey = "areas"
+    private static let savedKey = "layoutPresets"
     private static let currentKey = "layoutPreset"
     private static let oldKey = "areaLayout"
 
-    var presets: [LayoutPreset] { didSet { save() } }
-    var currentID: UUID { didSet { UserDefaults.standard.set(currentID.uuidString, forKey: Self.currentKey) } }
+    /// The areas on screen.
+    var root: AreaNode { didSet { Self.store(root, Self.rootKey) } }
+    var saved: [LayoutPreset] { didSet { Self.store(saved, Self.savedKey) } }
     /// The area filling the whole window for now, if any.
     var maximized: UUID?
-    /// The board area clicked last, which the browser adds to.
+    /// The board area clicked last, which the browser adds to and which follows the sidebar.
     var lastBoard: UUID?
     /// The board area under the pointer.
     @ObservationIgnored var hoveredBoard: UUID?
     @ObservationIgnored var clicks: Any?
 
-    var current: LayoutPreset { presets.first { $0.id == currentID } ?? presets[0] }
-
-    /// The areas of the preset showing.
-    var root: AreaNode {
-        get { current.root }
-        set {
-            guard let index = presets.firstIndex(where: { $0.id == currentID }) ?? presets.indices.first else { return }
-            presets[index].root = newValue
-        }
-    }
-
     private init() {
         let defaults = UserDefaults.standard
-        var presets = (defaults.data(forKey: Self.key)).flatMap { try? JSONDecoder().decode([LayoutPreset].self, from: $0) } ?? []
-        if presets.isEmpty {
-            presets = Self.starters
-            // The single layout from before presets becomes the first one.
-            if let data = defaults.data(forKey: Self.oldKey), let saved = try? JSONDecoder().decode(AreaNode.self, from: data) {
-                presets[0].root = saved
+        let presets = Self.load([LayoutPreset].self, Self.savedKey) ?? []
+        if let root = Self.load(AreaNode.self, Self.rootKey) {
+            self.root = root
+            saved = presets
+        } else if let first = presets.first {
+            // From the layout tabs of earlier versions: the one showing stays on screen, and each becomes a saved layout.
+            let current = defaults.string(forKey: Self.currentKey).flatMap(UUID.init(uuidString:))
+            root = (presets.first { $0.id == current } ?? first).root
+            saved = presets.filter { preset in
+                if case .leaf(let area) = preset.root { return area.kind != .board || area.sectionID != nil }
+                return true
             }
+        } else {
+            // The single layout from before presets.
+            root = Self.load(AreaNode.self, Self.oldKey) ?? .leaf(Area(kind: .board))
+            saved = []
         }
-        self.presets = presets
-        let saved = defaults.string(forKey: Self.currentKey).flatMap(UUID.init(uuidString:))
-        currentID = presets.first { $0.id == saved }?.id ?? presets[0].id
-        save()
+        Self.store(root, Self.rootKey)
+        Self.store(saved, Self.savedKey)
         watchClicks()
     }
 
-    /// The three presets a new window starts with.
-    static var starters: [LayoutPreset] {
-        let board = { AreaNode.leaf(Area(kind: .board)) }
-        return [
-            LayoutPreset(name: String(localized: "Board"), root: board()),
-            LayoutPreset(name: String(localized: "Research"),
-                         root: .split(id: UUID(), axis: .horizontal, fraction: 0.62, first: board(), second: .leaf(Area(kind: .browse)))),
-            LayoutPreset(name: String(localized: "Writing"),
-                         root: .split(id: UUID(), axis: .horizontal, fraction: 0.4, first: .leaf(Area(kind: .notes)), second: board())),
-        ]
+    private static func load<T: Decodable>(_ type: T.Type, _ key: String) -> T? {
+        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(type, from: $0) }
     }
 
-    private func save() {
-        if let data = try? JSONEncoder().encode(presets) { UserDefaults.standard.set(data, forKey: Self.key) }
+    private static func store<T: Encodable>(_ value: T, _ key: String) {
+        if let data = try? JSONEncoder().encode(value) { UserDefaults.standard.set(data, forKey: key) }
     }
 
-    // MARK: Presets
+    // MARK: Layouts
 
-    func select(_ id: UUID) {
-        guard id != currentID, presets.contains(where: { $0.id == id }) else { return }
+    /// Arranges the window as one of the basic layouts, filling new places with sections not on screen.
+    func apply(_ layout: BasicLayout, in project: Project) {
+        let onScreen = Set(root.leaves.filter { $0.kind == .board }.map { Self.section(of: $0, in: project).id })
+        var spare = project.sections.filter { !onScreen.contains($0.id) }.map { Area(kind: .board, sectionID: $0.id) }
+        if !root.leaves.contains(where: { $0.kind == .notes }) { spare.append(Area(kind: .notes)) }
         maximized = nil
-        currentID = id
+        root = root.arranged(as: layout.root, keeping: true, spare: spare)
     }
 
-    /// A new preset, starting as a copy of the one showing. Returns its id.
-    @discardableResult func addPreset() -> UUID {
-        let names = Set(presets.map(\.name))
-        var number = presets.count + 1
+    func apply(_ preset: LayoutPreset) {
+        maximized = nil
+        root = root.arranged(as: preset.root, keeping: false)
+    }
+
+    /// Keeps what is on screen under a name, replacing a saved layout of the same name. False when
+    /// there is nothing to keep, because all there is is locked.
+    @discardableResult func saveLayout(_ name: String) -> Bool {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let tree = root.unlocked, !trimmed.isEmpty else { return false }
+        if let index = saved.firstIndex(where: { $0.name == trimmed }) { saved[index].root = tree.renewed() }
+        else { saved.append(LayoutPreset(name: trimmed, root: tree.renewed())) }
+        return true
+    }
+
+    func deleteLayout(_ id: UUID) { saved.removeAll { $0.id == id } }
+
+    var suggestedLayoutName: String {
+        let names = Set(saved.map(\.name))
+        var number = saved.count + 1
         var name = String(localized: "Layout \(String(number))")
         while names.contains(name) { number += 1; name = String(localized: "Layout \(String(number))") }
-        let preset = LayoutPreset(name: name, root: root.renewed())
-        presets.append(preset)
-        select(preset.id)
-        return preset.id
+        return name
     }
 
-    func duplicatePreset(_ id: UUID) {
-        guard let index = presets.firstIndex(where: { $0.id == id }) else { return }
-        let copy = LayoutPreset(name: String(localized: "\(presets[index].name) Copy"), root: presets[index].root.renewed())
-        presets.insert(copy, at: index + 1)
-        select(copy.id)
+    /// The section a board area shows: its own, or the one picked in the sidebar.
+    static func section(of area: Area, in project: Project) -> BoardSection {
+        area.sectionID.flatMap { id in project.sections.first { $0.id == id } } ?? project.selectedSection
     }
 
-    func renamePreset(_ id: UUID, to name: String) {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, let index = presets.firstIndex(where: { $0.id == id }) else { return }
-        presets[index].name = trimmed
-    }
-
-    /// Removes a preset; the last one stays.
-    func deletePreset(_ id: UUID) {
-        guard presets.count > 1, let index = presets.firstIndex(where: { $0.id == id }) else { return }
-        let wasCurrent = id == currentID
-        presets.remove(at: index)
-        if wasCurrent { maximized = nil; currentID = presets[min(index, presets.count - 1)].id }
-    }
-
-    func movePreset(_ id: UUID, before target: UUID) {
-        guard id != target, let from = presets.firstIndex(where: { $0.id == id }) else { return }
-        let preset = presets.remove(at: from)
-        let to = presets.firstIndex { $0.id == target } ?? presets.count
-        presets.insert(preset, at: to)
-    }
-
-    // MARK: Areas
+// MARK: Areas
 
     var isSingle: Bool { root.leaves.count == 1 }
     var hasBrowse: Bool { root.leaves.contains { $0.kind == .browse } }
@@ -225,6 +231,7 @@ final class AreaStore {
         guard let area = root.leaves.first(where: { $0.id == id }) else { return }
         var copy = area
         copy.id = UUID()
+        copy.locked = nil
         maximized = nil
         root = root.replacing(id, with: .split(id: UUID(), axis: axis, fraction: 0.5, first: .leaf(area), second: .leaf(copy)))
     }
@@ -237,11 +244,11 @@ final class AreaStore {
     }
 
     func setKind(_ id: UUID, _ kind: AreaKind) {
-        root = root.updating(id) { $0.kind = kind; if kind != .board { $0.sectionID = nil } }
+        root = root.updating(id) { $0.kind = kind; if kind != .board { $0.sectionID = nil }; if kind != .browse { $0.locked = nil } }
     }
 
     func setSection(_ id: UUID, _ sectionID: UUID?) {
-        root = root.updating(id) { $0.kind = .board; $0.sectionID = sectionID }
+        root = root.updating(id) { $0.kind = .board; $0.sectionID = sectionID; $0.locked = nil }
     }
 
     func setFraction(_ splitID: UUID, _ fraction: Double) {
@@ -249,6 +256,28 @@ final class AreaStore {
     }
 
     func toggleMaximized(_ id: UUID) { maximized = maximized == id ? nil : id }
+
+    func swapAreas(_ one: UUID, _ two: UUID) { root = root.swapping(one, two) }
+
+    func toggleLock(_ id: UUID) { root = root.updating(id) { $0.locked = $0.isLocked ? nil : true } }
+
+    /// A board that is clicked becomes the one following the sidebar, so its section is the one
+    /// marked there and the next pick there lands in it; the other boards keep what they show.
+    func follow(_ id: UUID, in project: Project, store: LibraryStore) {
+        guard let area = root.leaves.first(where: { $0.id == id }), area.kind == .board else { return }
+        let shown = Self.section(of: area, in: project)
+        let others = root.leaves.filter { other in
+            other.kind == .board && other.id != id && !project.sections.contains { $0.id == other.sectionID }
+        }
+        if area.sectionID != nil || !others.isEmpty {
+            var tree = root
+            for other in others { tree = tree.updating(other.id) { $0.sectionID = Self.section(of: other, in: project).id } }
+            root = tree.updating(id) { $0.sectionID = nil }
+        }
+        if project.selectedSectionID != shown.id {
+            store.navigate { $0.updateProject(project.id) { $0.selectSection(shown.id) } }
+        }
+    }
 
     /// ⇧⌘A: closes every Browse area, or opens one on the right.
     func toggleBrowse() {
@@ -266,6 +295,7 @@ final class AreaStore {
     /// show it already; with none, the first board area switches to it.
     func reveal(_ sectionID: UUID) {
         // Picked in the sidebar: what the browser adds goes there now.
+        let last = lastBoard
         if lastBoard != nil { lastBoard = nil }
         let leaves = root.leaves
         if leaves.contains(where: { $0.kind == .board && ($0.sectionID == nil || $0.sectionID == sectionID) }) {
@@ -273,7 +303,7 @@ final class AreaStore {
                !(area.kind == .board && (area.sectionID == nil || area.sectionID == sectionID)) { self.maximized = nil }
             return
         }
-        let target = leaves.first { $0.kind == .board } ?? leaves.first { $0.kind != .browse } ?? leaves[0]
+        let target = leaves.first { $0.id == last && $0.kind == .board } ?? leaves.first { $0.kind == .board } ?? leaves.first { $0.kind != .browse } ?? leaves[0]
         root = root.updating(target.id) { $0.kind = .board; $0.sectionID = nil }
         maximized = nil
     }
@@ -306,6 +336,76 @@ extension AreaStore {
 }
 
 extension AreaNode {
+    /// The layout without its locked areas, which stay put whatever layout is picked.
+    var unlocked: AreaNode? {
+        leaves.filter(\.isLocked).reduce(Optional(self)) { node, area in node?.removing(area.id) }
+    }
+
+    /// Two areas in each other's place. A locked one stays where it is.
+    func swapping(_ one: UUID, _ two: UUID) -> AreaNode {
+        guard let a = leaves.first(where: { $0.id == one }), let b = leaves.first(where: { $0.id == two }),
+              !a.isLocked, !b.isLocked else { return self }
+        func walk(_ node: AreaNode) -> AreaNode {
+            switch node {
+            case .leaf(let area): .leaf(area.id == one ? b : area.id == two ? a : area)
+            case .split(let id, let axis, let fraction, let first, let second):
+                .split(id: id, axis: axis, fraction: fraction, first: walk(first), second: walk(second))
+            }
+        }
+        return walk(self)
+    }
+
+    /// Where the area is in a window of size one by one.
+    func rect(of id: UUID, in frame: CGRect = CGRect(x: 0, y: 0, width: 1, height: 1)) -> CGRect? {
+        switch self {
+        case .leaf(let area):
+            return area.id == id ? frame : nil
+        case .split(_, let axis, let fraction, let first, let second):
+            let (a, b) = frame.divided(atDistance: (axis == .horizontal ? frame.width : frame.height) * fraction,
+                                       from: axis == .horizontal ? .minXEdge : .minYEdge)
+            return first.rect(of: id, in: a) ?? second.rect(of: id, in: b)
+        }
+    }
+
+    /// The window rearranged as `layout`. With `keeping`, the layout shows what is on screen now
+    /// (Research last, so it lands on the right); without, what was saved in it. An area showing
+    /// the same thing keeps its id, and a locked one keeps its side.
+    func arranged(as layout: AreaNode, keeping: Bool, spare: [Area] = []) -> AreaNode {
+        let locked = leaves.first(where: \.isLocked)
+        var unused = leaves.filter { !$0.isLocked }
+        let contents = keeping ? unused.filter { $0.kind != .browse } + unused.filter { $0.kind == .browse } : layout.leaves
+        var next = 0, extra = 0
+        func fill(_ node: AreaNode) -> AreaNode {
+            switch node {
+            case .split(_, let axis, let fraction, let first, let second):
+                let a = fill(first)
+                return .split(id: UUID(), axis: axis, fraction: fraction, first: a, second: fill(second))
+            case .leaf:
+                var want: Area
+                if next < contents.count { want = contents[next]; next += 1 }
+                else if extra < spare.count { want = spare[extra]; extra += 1 }
+                else { want = Area(kind: .board) }
+                if let i = unused.firstIndex(where: { $0.kind == want.kind && $0.sectionID == want.sectionID }) {
+                    return .leaf(unused.remove(at: i))
+                }
+                want.id = UUID()
+                return .leaf(want)
+            }
+        }
+        let tree = fill(layout)
+        guard let locked else { return tree }
+        // A locked Research replaces whatever Research the layout has.
+        let rest = tree.leaves.filter { $0.kind == .browse }.reduce(Optional(tree)) { node, area in node?.removing(area.id) }
+        guard let rest else { return .leaf(locked) }
+        let place = rect(of: locked.id) ?? CGRect(x: 0.62, y: 0, width: 0.38, height: 1)
+        let axis: AreaAxis = place.width > 0.99 && place.height <= 0.99 ? .vertical : .horizontal
+        let before = axis == .vertical ? place.midY < 0.5 : place.midX < 0.5
+        let size = Double(axis == .vertical ? place.height : place.width)
+        let share = size > 0.99 ? 0.38 : min(max(size, 0.2), 0.6)
+        return before ? .split(id: UUID(), axis: axis, fraction: share, first: .leaf(locked), second: rest)
+                      : .split(id: UUID(), axis: axis, fraction: 1 - share, first: rest, second: .leaf(locked))
+    }
+
     /// The same layout with new ids, for a copy that changes on its own.
     func renewed() -> AreaNode {
         switch self {

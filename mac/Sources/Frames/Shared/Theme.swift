@@ -137,12 +137,14 @@ struct AccentSelection: ViewModifier {
     let selected: Bool
     var hovered = false
     var radius: CGFloat = Theme.Radius.medium
+    /// A light shade of the accent, for something selected inside something else that is selected.
+    var soft = false
 
     func body(content: Content) -> some View {
         content
-            .foregroundStyle(selected ? accent.ink : Color.secondary)
+            .foregroundStyle(selected ? (soft ? Color.primary : accent.ink) : Color.secondary)
             .background(RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(selected ? accent : Color.primary.opacity(hovered ? 0.06 : 0)))
+                .fill(selected ? accent.opacity(soft ? 0.24 : 1) : Color.primary.opacity(hovered ? 0.06 : 0)))
     }
 }
 
@@ -157,8 +159,8 @@ extension Color {
 }
 
 extension View {
-    func accentSelection(_ selected: Bool, hovered: Bool = false, radius: CGFloat = Theme.Radius.medium) -> some View {
-        modifier(AccentSelection(selected: selected, hovered: hovered, radius: radius))
+    func accentSelection(_ selected: Bool, hovered: Bool = false, radius: CGFloat = Theme.Radius.medium, soft: Bool = false) -> some View {
+        modifier(AccentSelection(selected: selected, hovered: hovered, radius: radius, soft: soft))
     }
 }
 

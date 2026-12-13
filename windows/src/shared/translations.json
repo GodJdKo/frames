@@ -4048,5 +4048,149 @@
   "Insertar la imagen",
   "Bild einfügen",
   "Inserisci l’immagine"
+ ],
+ "Layout": [
+  "Disposition",
+  "Disposición",
+  "Layout",
+  "Layout"
+ ],
+ "Single": [
+  "Une seule",
+  "Única",
+  "Einzeln",
+  "Singola"
+ ],
+ "Side by Side": [
+  "Côte à côte",
+  "Lado a lado",
+  "Nebeneinander",
+  "Affiancate"
+ ],
+ "Stacked": [
+  "Superposées",
+  "Apiladas",
+  "Übereinander",
+  "Sovrapposte"
+ ],
+ "One Large, Two Small": [
+  "Une grande, deux petites",
+  "Una grande, dos pequeñas",
+  "Eine große, zwei kleine",
+  "Una grande, due piccole"
+ ],
+ "Grid of Four": [
+  "Grille de quatre",
+  "Cuadrícula de cuatro",
+  "Vierer-Raster",
+  "Griglia di quattro"
+ ],
+ "My Layouts": [
+  "Mes dispositions",
+  "Mis disposiciones",
+  "Meine Layouts",
+  "I miei layout"
+ ],
+ "None Saved Yet": [
+  "Aucune enregistrée",
+  "Ninguna guardada",
+  "Noch keine gesichert",
+  "Nessuno salvato"
+ ],
+ "Save Current Layout…": [
+  "Enregistrer la disposition actuelle…",
+  "Guardar la disposición actual…",
+  "Aktuelles Layout sichern…",
+  "Salva il layout attuale…"
+ ],
+ "Save Current Layout": [
+  "Enregistrer la disposition actuelle",
+  "Guardar la disposición actual",
+  "Aktuelles Layout sichern",
+  "Salva il layout attuale"
+ ],
+ "Delete Layout": [
+  "Supprimer une disposition",
+  "Eliminar disposición",
+  "Layout löschen",
+  "Elimina layout"
+ ],
+ "Lock Position": [
+  "Verrouiller la position",
+  "Bloquear la posición",
+  "Position sperren",
+  "Blocca la posizione"
+ ],
+ "Unlock Position": [
+  "Déverrouiller la position",
+  "Desbloquear la posición",
+  "Position entsperren",
+  "Sblocca la posizione"
+ ],
+ "Unlock Research to save it in a layout.": [
+  "Déverrouillez Recherche pour l’enregistrer dans une disposition.",
+  "Desbloquea Investigación para guardarla en una disposición.",
+  "Entsperre Recherche, um sie in einem Layout zu sichern.",
+  "Sblocca Ricerca per salvarla in un layout."
+ ],
+ "This area is locked. Unlock it to move it.": [
+  "Cette zone est verrouillée. Déverrouillez-la pour la déplacer.",
+  "Esta área está bloqueada. Desbloquéala para moverla.",
+  "Dieser Bereich ist gesperrt. Entsperre ihn, um ihn zu verschieben.",
+  "Quest’area è bloccata. Sbloccala per spostarla."
+ ],
+ "Choose what this area shows": [
+  "Choisir ce que montre cette zone",
+  "Elegir qué muestra esta área",
+  "Wählen, was dieser Bereich zeigt",
+  "Scegli cosa mostra quest’area"
+ ],
+ "Choose a layout": [
+  "Choisir une disposition",
+  "Elegir una disposición",
+  "Layout wählen",
+  "Scegli un layout"
+ ],
+ "Layouts": [
+  "Dispositions",
+  "Disposiciones",
+  "Layouts",
+  "Layout"
+ ],
+ "The Frames mark opens the menus: File, Edit, View, Layout and Help. Every command and its shortcut is there.": [
+  "La marque Frames ouvre les menus : Fichier, Édition, Présentation, Disposition et Aide. Chaque commande et son raccourci s’y trouvent.",
+  "La marca de Frames abre los menús: Archivo, Edición, Visualización, Disposición y Ayuda. Ahí está cada orden con su atajo.",
+  "Das Frames-Zeichen öffnet die Menüs: Ablage, Bearbeiten, Darstellung, Layout und Hilfe. Dort steht jeder Befehl mit seinem Kurzbefehl.",
+  "Il marchio di Frames apre i menu: File, Modifica, Vista, Layout e Aiuto. Lì trovi ogni comando con la sua scorciatoia."
+ ],
+ "The Layout menu, under the Frames mark, arranges the window: pick a basic layout or save your own. Ctrl+1 to Ctrl+9 switch between them. This button opens and closes Research.": [
+  "Le menu Disposition, sous la marque Frames, organise la fenêtre : choisissez une disposition de base ou enregistrez la vôtre. Ctrl+1 à Ctrl+9 passent de l’une à l’autre. Ce bouton ouvre et ferme Recherche.",
+  "El menú Disposición, bajo la marca de Frames, organiza la ventana: elige una disposición básica o guarda la tuya. Ctrl+1 a Ctrl+9 cambian entre ellas. Este botón abre y cierra Investigación.",
+  "Das Menü Layout unter dem Frames-Zeichen ordnet das Fenster: Wähle ein Grundlayout oder sichere dein eigenes. Mit Strg+1 bis Strg+9 wechselst du. Diese Taste öffnet und schließt Recherche.",
+  "Il menu Layout, sotto il marchio di Frames, organizza la finestra: scegli un layout di base o salva il tuo. Da Ctrl+1 a Ctrl+9 passi dall’uno all’altro. Questo pulsante apre e chiude Ricerca."
+ ],
+ "The window is split into areas. The menu at the top left of an area picks what it shows, or adds a section. Drag an area by its top bar onto another to swap them, and drag the gap between two to resize them.": [
+  "La fenêtre est découpée en zones. Le menu en haut à gauche d’une zone choisit ce qu’elle montre, ou ajoute une section. Faites glisser une zone par sa barre du haut sur une autre pour les échanger, et l’espace entre deux zones pour les redimensionner.",
+  "La ventana se divide en áreas. El menú arriba a la izquierda de un área elige qué muestra o añade una sección. Arrastra un área por su barra superior sobre otra para intercambiarlas, y el hueco entre dos para cambiar su tamaño.",
+  "Das Fenster ist in Bereiche geteilt. Das Menü oben links in einem Bereich wählt, was er zeigt, oder fügt einen Abschnitt hinzu. Ziehe einen Bereich an seiner Leiste auf einen anderen, um sie zu tauschen, und den Spalt zwischen zweien, um ihre Größe zu ändern.",
+  "La finestra è divisa in aree. Il menu in alto a sinistra di un’area sceglie cosa mostra, o aggiunge una sezione. Trascina un’area dalla barra superiore su un’altra per scambiarle, e lo spazio tra due per ridimensionarle."
+ ],
+ "Research is a browser inside Frames, with Are.na, Pinterest, YouTube and your own favourite sites. Drag what you find straight onto a board. Show or hide it with Ctrl+Shift+A. Lock it to keep it in place.": [
+  "Recherche est un navigateur dans Frames, avec Are.na, Pinterest, YouTube et vos propres sites favoris. Faites glisser ce que vous trouvez directement sur une planche. Affichez-le ou masquez-le avec Ctrl+Maj+A. Verrouillez-le pour le garder en place.",
+  "Investigación es un navegador dentro de Frames, con Are.na, Pinterest, YouTube y tus sitios favoritos. Arrastra lo que encuentres directamente a un tablero. Muéstralo u ocúltalo con Ctrl+Shift+A. Bloquéalo para que no se mueva.",
+  "Recherche ist ein Browser in Frames, mit Are.na, Pinterest, YouTube und deinen eigenen Lieblingsseiten. Ziehe Fundstücke direkt auf ein Board. Ein- und ausblenden mit Strg+Umschalt+A. Sperre sie, damit sie an ihrem Platz bleibt.",
+  "Ricerca è un browser dentro Frames, con Are.na, Pinterest, YouTube e i tuoi siti preferiti. Trascina ciò che trovi direttamente su una tavola. Mostralo o nascondilo con Ctrl+Shift+A. Bloccalo per tenerlo al suo posto."
+ ],
+ "The Layout menu, at the top of the screen, arranges the window: pick a basic layout or save your own. ⌘1 to ⌘9 switch between them. The Research button at the top right opens and closes Research.": [
+  "Le menu Disposition, en haut de l’écran, organise la fenêtre : choisissez une disposition de base ou enregistrez la vôtre. ⌘1 à ⌘9 passent de l’une à l’autre. Le bouton Recherche, en haut à droite, ouvre et ferme Recherche.",
+  "El menú Disposición, en la parte superior de la pantalla, organiza la ventana: elige una disposición básica o guarda la tuya. ⌘1 a ⌘9 cambian entre ellas. El botón Investigación, arriba a la derecha, abre y cierra Investigación.",
+  "Das Menü Layout oben am Bildschirm ordnet das Fenster: Wähle ein Grundlayout oder sichere dein eigenes. Mit ⌘1 bis ⌘9 wechselst du. Die Taste Recherche oben rechts öffnet und schließt Recherche.",
+  "Il menu Layout, in cima allo schermo, organizza la finestra: scegli un layout di base o salva il tuo. Da ⌘1 a ⌘9 passi dall’uno all’altro. Il pulsante Ricerca in alto a destra apre e chiude Ricerca."
+ ],
+ "Research is a browser inside Frames, with Are.na, Pinterest, YouTube and your own favourite sites. Drag what you find straight onto a board. Show or hide it with ⇧⌘A. Lock it to keep it in place.": [
+  "Recherche est un navigateur dans Frames, avec Are.na, Pinterest, YouTube et vos propres sites favoris. Faites glisser ce que vous trouvez directement sur une planche. Affichez-le ou masquez-le avec ⇧⌘A. Verrouillez-le pour le garder en place.",
+  "Investigación es un navegador dentro de Frames, con Are.na, Pinterest, YouTube y tus sitios favoritos. Arrastra lo que encuentres directamente a un tablero. Muéstralo u ocúltalo con ⇧⌘A. Bloquéalo para que no se mueva.",
+  "Recherche ist ein Browser in Frames, mit Are.na, Pinterest, YouTube und deinen eigenen Lieblingsseiten. Ziehe Fundstücke direkt auf ein Board. Ein- und ausblenden mit ⇧⌘A. Sperre sie, damit sie an ihrem Platz bleibt.",
+  "Ricerca è un browser dentro Frames, con Are.na, Pinterest, YouTube e i tuoi siti preferiti. Trascina ciò che trovi direttamente su una tavola. Mostralo o nascondilo con ⇧⌘A. Bloccalo per tenerlo al suo posto."
  ]
 }

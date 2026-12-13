@@ -2,13 +2,13 @@ import { Boundary } from './Boundary'
 import { tr } from '../shared/i18n'
 import { createContext, useRef, useState } from 'react'
 import { Area, AreaAxis, AreaNode, leaves } from '../shared/areas'
-import { BoardSection, Project, SectionKind, addSection, kindOf, kindTitle, moodboardOf, paletteOf, storyboardOf } from '../shared/model'
-import { edit } from './store'
+import { Project, SectionKind, addSection, kindOf, kindTitle, moodboardOf, paletteOf, storyboardOf } from '../shared/model'
+import { announce, edit, getState } from './store'
 import {
-  addPreset, closeArea, currentPreset, deletePreset, duplicatePreset, isSingle, movePreset, renamePreset, selectPreset, setActiveArea, setAreaKind,
-  setAreaSection, setFraction, splitArea, toggleMaximized, useAreas,
+  areaSection, closeArea, isSingle, saveLayout, setActiveArea, setAreaKind, setAreaSection, setFraction, showInArea, splitArea, suggestedLayoutName,
+  swapAreas, toggleBrowse, toggleLock, toggleMaximized, useAreas,
 } from './areaState'
-import { Icon, IconButton, MenuButton, MenuItem, Rename, divider, endTextEditing, sectionIcon, useContextMenu } from './ui'
+import { Icon, IconButton, MenuButton, MenuItem, Sheet, divider, sectionIcon, setUI, useUI } from './ui'
 import { setSettings, useSettings } from './settings'
 import { sectionKinds } from './Sidebar'
 import { MoodboardView } from './Moodboard'
@@ -21,116 +21,159 @@ import { WindowFloatControl } from './WindowFloat'
 /** The area a board is drawn in, so only the one being worked in answers the keyboard. */
 export const AreaContext = createContext<string | undefined>(undefined)
 
-/** The project's window content: the layout presets on top, then the preset's areas, which can be split, resized and changed. */
+/** The project's window content: a slim bar, then the areas, which can be split, resized, swapped and changed. */
 export function AreasView({ project }: { project: Project }) {
-  const areas = useAreas()
-  const preset = currentPreset(areas)
-  const maximized = areas.maximized ? leaves(preset.root).find(a => a.id === areas.maximized) : undefined
   return (
     <main className="main areas-main">
-      <PresetBar />
-      <div className="areas" key={preset.id}>
-        {maximized ? <AreaLeaf area={maximized} project={project} /> : <AreaNodeView node={preset.root} project={project} />}
-      </div>
+      <TopBar />
+      <Areas project={project} />
+      <SaveLayoutSheet />
     </main>
   )
 }
 
-/** The tabs above the areas: one per layout preset. Whatever is changed in the areas is kept in the preset showing; the + adds a preset from the current layout. */
-function PresetBar() {
+/** Above the areas: the Research button, and the window's controls while the sidebar is away. */
+function TopBar() {
   const areas = useAreas()
   const settings = useSettings()
-  const [renaming, setRenaming] = useState<string>()
-  const menu = useContextMenu()
+  const research = leaves(areas.root).some(a => a.kind === 'browse')
   return (
     <div className={`preset-bar drag ${settings.sidebarHidden ? 'bare' : ''}`}>
       {settings.sidebarHidden && <>
         <IconButton name="sidebar" title={tr('Show the sidebar (Ctrl+Alt+S)')} onClick={() => setSettings({ sidebarHidden: false })} />
         <WindowFloatControl />
       </>}
-      <div className="presets no-drag">
-        {areas.presets.map((preset, index) => {
-          const selected = preset.id === areas.currentID
-          return (
-            <div key={preset.id} className={`preset ${selected ? 'selected sel' : ''}`} draggable={renaming !== preset.id} role="tab" aria-selected={selected}
-              title={tr('Layout preset: double-click to rename, drag to reorder') + (index < 9 ? ` (Ctrl+${index + 1})` : '')}
-              onClick={() => { endTextEditing(); selectPreset(preset.id) }}
-              onDoubleClick={() => setRenaming(preset.id)}
-              onDragStart={e => e.dataTransfer.setData('text/plain', `preset:${preset.id}`)}
-              onDragOver={e => e.preventDefault()}
-              onDrop={e => { const t = e.dataTransfer.getData('text/plain'); if (t.startsWith('preset:')) { e.preventDefault(); movePreset(t.slice(7), preset.id) } }}
-              onContextMenu={e => menu.open(e, [
-                { label: tr('Rename'), onClick: () => setRenaming(preset.id) },
-                { label: tr('Duplicate'), onClick: () => duplicatePreset(preset.id) },
-                divider,
-                { label: tr('Delete Preset'), danger: true, disabled: areas.presets.length < 2, onClick: () => deletePreset(preset.id) },
-              ])}>
-              {renaming === preset.id
-                ? <Rename initial={preset.name} style={{ width: 120 }} onDone={n => { setRenaming(undefined); if (n) renamePreset(preset.id, n) }} />
-                : <span>{preset.name}</span>}
-              {areas.presets.length > 1 && renaming !== preset.id &&
-                <button className="x" title={tr('Delete this preset')} aria-label={tr('Delete this preset')} onClick={e => { e.stopPropagation(); deletePreset(preset.id) }}><Icon name="x" size={8} /></button>}
-            </div>
-          )
-        })}
-        <button className="icon-btn add-tab" title={tr('New layout preset from the current one')} aria-label={tr('New layout preset from the current one')}
-          onClick={() => setRenaming(addPreset())}><Icon name="plus" size={13} /></button>
-      </div>
       <div className="push" />
-      {menu.element}
+      <button className={`research-toggle no-drag ${research ? 'sel' : ''}`} aria-pressed={research} title={tr('Show or Hide Research') + ' (Ctrl+Shift+A)'} onClick={toggleBrowse}>
+        <Icon name="globe" size={13} />{tr('Research')}
+      </button>
     </div>
   )
 }
 
-function AreaNodeView({ node, project }: { node: AreaNode; project: Project }) {
-  if ('leaf' in node) return <AreaLeaf area={node.leaf._0} project={project} />
-  return <AreaSplit {...node.split} project={project} />
+/** Asks what to call the layout on screen. */
+function SaveLayoutSheet() {
+  const open = useUI(s => !!s.saveLayout)
+  return open ? <SaveLayoutForm /> : null
+}
+function SaveLayoutForm() {
+  const [name, setName] = useState(suggestedLayoutName)
+  const [problem, setProblem] = useState(false)
+  const close = () => setUI({ saveLayout: false })
+  const save = () => { if (saveLayout(name)) close(); else if (name.trim()) setProblem(true) }
+  return (
+    <Sheet title={tr('Save Current Layout')} width={320} onClose={close} footer={<>
+      <button className="btn" onClick={close}>{tr('Cancel')}</button>
+      <button className="btn primary" disabled={!name.trim()} onClick={save}>{tr('Save')}</button>
+    </>}>
+      <input className="layout-name" autoFocus aria-label={tr('Name')} value={name} maxLength={40} spellCheck={false}
+        onFocus={e => e.target.select()} onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') save() }} />
+      {problem && <p className="secondary">{tr('Unlock Research to save it in a layout.')}</p>}
+    </Sheet>
+  )
+}
+
+/** A length inside the areas: a share of the whole, plus or minus some pixels for the seams. */
+interface Length { pct: number; px: number }
+const at = (l: Length) => `calc(${l.pct * 100}% + ${l.px}px)`
+const plus = (a: Length, b: Length): Length => ({ pct: a.pct + b.pct, px: a.px + b.px })
+const share = (l: Length, f: number): Length => ({ pct: l.pct * f, px: (l.px - seam) * f })
+interface Box { x: Length; y: Length; w: Length; h: Length }
+type Seam = { id: string; axis: AreaAxis; box: Box; line: Box }
+
+/** Where every area and seam goes. */
+function place(node: AreaNode, box: Box, areas: { area: Area; box: Box }[], seams: Seam[]) {
+  if ('leaf' in node) { areas.push({ area: node.leaf._0, box }); return }
+  const { id, axis, fraction, first, second } = node.split
+  const horizontal = axis === 'horizontal'
+  const f = Math.min(Math.max(fraction, 0.05), 0.95)
+  const size = horizontal ? box.w : box.h, start = horizontal ? box.x : box.y
+  const a = share(size, f), line = { pct: 0, px: seam }
+  const b = { pct: size.pct - a.pct, px: size.px - a.px - seam }
+  const lineAt = plus(start, a), after = plus(lineAt, line)
+  place(first, horizontal ? { ...box, w: a } : { ...box, h: a }, areas, seams)
+  seams.push({ id, axis, box, line: horizontal ? { ...box, x: lineAt, w: line } : { ...box, y: lineAt, h: line } })
+  place(second, horizontal ? { ...box, x: after, w: b } : { ...box, y: after, h: b }, areas, seams)
+}
+const styleOf = (b: Box) => ({ left: at(b.x), top: at(b.y), width: at(b.w), height: at(b.h) })
+
+/** The areas are siblings placed by the layout, so moving one never reloads what is in it. */
+function Areas({ project }: { project: Project }) {
+  const areas = useAreas()
+  const ref = useRef<HTMLDivElement>(null)
+  const [dragging, setDragging] = useState<AreaAxis>()
+  const [move, setMove] = useState<{ id: string; title: string; x: number; y: number; over?: string; refused?: boolean }>()
+  const whole: Box = { x: { pct: 0, px: 0 }, y: { pct: 0, px: 0 }, w: { pct: 1, px: 0 }, h: { pct: 1, px: 0 } }
+  const slots: { area: Area; box: Box }[] = [], seams: Seam[] = []
+  place(areas.root, whole, slots, seams)
+  // A stable order in the page, whatever order they are shown in.
+  slots.sort((a, b) => a.area.id.localeCompare(b.area.id))
+  const maximized = slots.some(s => s.area.id === areas.maximized) ? areas.maximized : undefined
+
+  const startResize = (e: React.PointerEvent, s: Seam) => {
+    e.preventDefault()
+    const r = ref.current!.getBoundingClientRect()
+    const horizontal = s.axis === 'horizontal'
+    const px = (l: Length, of: number) => l.pct * of + l.px
+    const origin = horizontal ? r.left + px(s.box.x, r.width) : r.top + px(s.box.y, r.height)
+    const total = (horizontal ? px(s.box.w, r.width) : px(s.box.h, r.height)) - seam
+    // The smallest an area gets, so its controls stay usable.
+    const minimum = horizontal ? 240 : 160
+    const low = Math.min(minimum, total / 2), high = Math.max(total - minimum, total / 2)
+    setDragging(s.axis)
+    const drag = (m: PointerEvent) => setFraction(s.id, Math.min(Math.max((horizontal ? m.clientX : m.clientY) - origin - seam / 2, low), high) / Math.max(total, 1))
+    const up = () => { setDragging(undefined); removeEventListener('pointermove', drag); removeEventListener('pointerup', up) }
+    addEventListener('pointermove', drag); addEventListener('pointerup', up)
+  }
+
+  /** An area dragged by its bar onto another changes places with it. */
+  const startMove = (e: React.PointerEvent, area: Area) => {
+    const t = e.target as Element
+    if (e.button !== 0 || !t.closest('.area-head') || t.closest('button, input, select, a, .site-tab, .menu') || slots.length < 2 || maximized) return
+    const x = e.clientX, y = e.clientY
+    const title = area.kind === 'board' ? areaSection(area, project).name : area.kind === 'notes' ? tr('Notes') : tr('Research')
+    let moving = false, over: Area | undefined
+    const drag = (m: PointerEvent) => {
+      if (!moving && Math.hypot(m.clientX - x, m.clientY - y) < 6) return
+      if (area.locked) { announce(tr('This area is locked. Unlock it to move it.')); return stop() }
+      moving = true
+      const hit = document.elementFromPoint(m.clientX, m.clientY)?.closest('[data-area]')?.getAttribute('data-area')
+      over = slots.find(s => s.area.id === hit && s.area.id !== area.id)?.area
+      setMove({ id: area.id, title, x: m.clientX, y: m.clientY, over: over?.id, refused: over?.locked })
+    }
+    const stop = () => { setMove(undefined); removeEventListener('pointermove', drag); removeEventListener('pointerup', up); removeEventListener('pointercancel', stop) }
+    const up = () => {
+      if (moving && over) { if (over.locked) announce(tr('This area is locked. Unlock it to move it.')); else swapAreas(area.id, over.id) }
+      stop()
+    }
+    addEventListener('pointermove', drag); addEventListener('pointerup', up); addEventListener('pointercancel', stop)
+  }
+
+  return (
+    <div ref={ref} className={`areas ${dragging ? `live ${dragging}` : ''} ${move ? 'moving' : ''}`}>
+      {slots.map(({ area, box }) => (
+        <div key={area.id} data-area={area.id} onPointerDown={e => startMove(e, area)}
+          className={`area-slot ${move?.id === area.id ? 'lifted' : ''} ${move?.over === area.id ? (move.refused ? 'refused' : 'target') : ''}`}
+          style={maximized === area.id ? { inset: 0, zIndex: 2 } : { ...styleOf(box), visibility: maximized ? 'hidden' : undefined }}>
+          <AreaLeaf area={area} project={project} />
+        </div>
+      ))}
+      {!maximized && seams.map(s => (
+        <div key={s.id} className={`area-seam no-drag ${s.axis}`} style={styleOf(s.line)} title={tr('Drag to resize')} onPointerDown={e => startResize(e, s)}><i /></div>
+      ))}
+      {move && <div className="area-ghost" style={{ left: move.x + 12, top: move.y + 12 }}>{move.title}</div>}
+    </div>
+  )
 }
 
 const seam = 6
-/** Two layouts with a draggable seam between them. */
-function AreaSplit({ id, axis, fraction, first, second, project }: { id: string; axis: AreaAxis; fraction: number; first: AreaNode; second: AreaNode; project: Project }) {
-  const box = useRef<HTMLDivElement>(null)
-  const [dragging, setDragging] = useState(false)
-  const horizontal = axis === 'horizontal'
-  // The smallest an area gets, so its controls stay usable.
-  const minimum = horizontal ? 240 : 160
-  const startDrag = (e: React.PointerEvent) => {
-    e.preventDefault()
-    const el = box.current!
-    const r = el.getBoundingClientRect()
-    const total = (horizontal ? r.width : r.height) - seam
-    const low = Math.min(minimum, total / 2), high = Math.max(total - minimum, total / 2)
-    setDragging(true)
-    const move = (m: PointerEvent) => {
-      const at = horizontal ? m.clientX - r.left : m.clientY - r.top
-      setFraction(id, Math.min(Math.max(at - seam / 2, low), high) / Math.max(total, 1))
-    }
-    const up = () => { setDragging(false); removeEventListener('pointermove', move); removeEventListener('pointerup', up) }
-    addEventListener('pointermove', move); addEventListener('pointerup', up)
-  }
-  const share = `calc((100% - ${seam}px) * ${Math.min(Math.max(fraction, 0.05), 0.95)})`
-  return (
-    <div ref={box} className={`area-split ${axis} ${dragging ? 'live' : ''}`}>
-      <div className="area-part" style={{ flex: `0 0 ${share}`, minWidth: horizontal ? Math.min(minimum, 120) : undefined, minHeight: horizontal ? undefined : Math.min(minimum, 100) }}>
-        <AreaNodeView node={first} project={project} />
-      </div>
-      <div className="area-seam no-drag" title={tr('Drag to resize')} onPointerDown={startDrag}><i /></div>
-      <div className="area-part grow"><AreaNodeView node={second} project={project} /></div>
-    </div>
-  )
-}
-
-/** The section a board area shows: its own, or the one picked in the sidebar. */
-export const areaSection = (area: Area, project: Project): BoardSection =>
-  project.sections.find(s => s.id === area.sectionID) ?? project.sections.find(s => s.id === project.selectedSectionID) ?? project.sections[0]
 
 /** One area: a rounded frame with a bar on top, drawn as its kind. */
 function AreaLeaf({ area, project }: { area: Area; project: Project }) {
   const settings = useSettings()
   return (
     <AreaContext.Provider value={area.id}>
-      <section className={`area ${settings.background ? 'over-picture' : ''}`} onPointerDownCapture={() => setActiveArea(area.id)} onFocusCapture={() => setActiveArea(area.id)}>
+      <section className={`area ${settings.background ? 'over-picture' : ''}`} onPointerDownCapture={() => setActiveArea(area.id, project)} onFocusCapture={() => setActiveArea(area.id)}>
         {area.kind === 'board' && <BoardArea area={area} project={project} />}
         {area.kind === 'notes' && <>
           <div className="area-head">
@@ -141,7 +184,7 @@ function AreaLeaf({ area, project }: { area: Area; project: Project }) {
           </div>
           <NotesArea project={project} />
         </>}
-        {area.kind === 'browse' && <BrowsePanel areaMenu={<AreaMenu area={area} project={project} />} areaButtons={<AreaButtons area={area} />} />}
+        {area.kind === 'browse' && <BrowsePanel areaMenu={<AreaMenu area={area} project={project} />} areaButtons={<><AreaLock area={area} /><AreaButtons area={area} /></>} />}
       </section>
     </AreaContext.Provider>
   )
@@ -154,7 +197,7 @@ function BoardArea({ area, project }: { area: Area; project: Project }) {
   return <>
     <div className="area-head">
       <AreaMenu area={area} project={project} />
-      <SectionTitleMenu area={area} project={project} section={section} />
+      <span className="area-title ellipsis">{section.name}</span>
       <div className="push" />
       <AreaButtons area={area} />
     </div>
@@ -169,6 +212,12 @@ function BoardArea({ area, project }: { area: Area; project: Project }) {
       </Boundary>
     </div>
   </>
+}
+
+/** Keeps Research where it is. */
+function AreaLock({ area }: { area: Area }) {
+  return <IconButton name={area.locked ? 'lock' : 'unlock'} size={13} className={`area-lock ${area.locked ? 'sel' : ''}`}
+    title={area.locked ? tr('Unlock Position') : tr('Lock Position')} onClick={() => toggleLock(area.id)} />
 }
 
 /** The quick buttons of an area's bar, shown when the pointer is over the area. */
@@ -202,51 +251,26 @@ export function newSectionKeepingSelection(kind: SectionKind, project: Project):
   return id
 }
 
-/** An area's type menu: every kind of board, the notes and Research, then splitting, enlarging or closing it. */
+/** An area's menu: what it shows, out of the project's sections, the notes and Research, or a new section. */
 export function AreaMenu({ area, project }: { area: Area; project: Project }) {
-  const areas = useAreas()
-  const current = area.kind === 'board' ? kindOf(areaSection(area, project)) : undefined
-  const show = (kind: SectionKind) => {
-    if (current === kind) return
-    const selected = project.sections.find(s => s.id === project.selectedSectionID)
-    const id = selected && kindOf(selected) === kind ? selected.id
-      : project.sections.find(s => kindOf(s) === kind)?.id ?? newSectionKeepingSelection(kind, project)
-    setAreaSection(area.id, id)
-  }
+  const shown = area.kind === 'board' ? areaSection(area, project) : undefined
+  const show = (kind: 'notes' | 'browse') => { setAreaKind(area.id, kind); setActiveArea(area.id) }
   const items = (): MenuItem[] => [
-    { label: tr('Area Type'), disabled: true },
-    ...sectionKinds.map(k => ({ label: tr(kindTitle[k]), icon: sectionIcon[k], checked: current === k, onClick: () => show(k) })),
-    { label: tr('Notes'), icon: 'note', checked: area.kind === 'notes', onClick: () => setAreaKind(area.id, 'notes') },
-    { label: tr('Research'), icon: 'globe', checked: area.kind === 'browse', onClick: () => setAreaKind(area.id, 'browse') },
+    ...project.sections.map(s => ({ label: s.name, icon: sectionIcon[kindOf(s)], checked: shown?.id === s.id, onClick: () => showInArea(area.id, s.id, project) })),
+    { label: tr('Notes'), icon: 'note', checked: area.kind === 'notes', onClick: () => show('notes') },
+    { label: tr('Research'), icon: 'globe', checked: area.kind === 'browse', onClick: () => show('browse') },
     divider,
-    { label: tr('Split Right'), icon: 'splitRight', onClick: () => splitArea(area.id, 'horizontal') },
-    { label: tr('Split Down'), icon: 'splitDown', onClick: () => splitArea(area.id, 'vertical') },
-    ...(isSingle() ? [] : [
-      { label: areas.maximized === area.id ? tr('Restore Area') : tr('Maximize Area'), icon: areas.maximized === area.id ? 'restore' : 'maximize', onClick: () => toggleMaximized(area.id) },
-      divider,
-      { label: tr('Close Area'), icon: 'x', danger: true, onClick: () => closeArea(area.id) },
-    ]),
+    { label: tr('Add Section'), icon: 'plus', items: sectionKinds.map(k => ({ label: tr(kindTitle[k]), icon: sectionIcon[k], onClick: () => {
+      const id = newSectionKeepingSelection(k, project)
+      setAreaSection(area.id, id)
+      const fresh = getState().lib.projects.find(p => p.id === project.id)
+      if (fresh) setActiveArea(area.id, fresh)
+    } })) },
   ]
-  const icon = current ? sectionIcon[current] : area.kind === 'notes' ? 'note' : 'globe'
+  const icon = shown ? sectionIcon[kindOf(shown)] : area.kind === 'notes' ? 'note' : 'globe'
   return (
-    <MenuButton className="area-type no-drag" title={tr('Area type: what this area shows')} items={items}>
+    <MenuButton className="area-type no-drag" title={tr('Choose what this area shows')} items={items}>
       <Icon name={icon} size={13} /><Icon name="down" size={8} />
-    </MenuButton>
-  )
-}
-
-/** A board area's title: the section it shows, and a menu to show another of the same kind. */
-function SectionTitleMenu({ area, project, section }: { area: Area; project: Project; section: BoardSection }) {
-  const kind = kindOf(section)
-  const items = (): MenuItem[] => [
-    ...project.sections.filter(s => kindOf(s) === kind).map(s => ({ label: s.name, checked: s.id === section.id, onClick: () => setAreaSection(area.id, s.id) })),
-    { label: tr('New Section'), icon: 'plus', onClick: () => setAreaSection(area.id, newSectionKeepingSelection(kind, project)) },
-    divider,
-    { label: tr('Follow the Sidebar'), checked: !area.sectionID, onClick: () => setAreaSection(area.id, area.sectionID ? undefined : section.id) },
-  ]
-  return (
-    <MenuButton className="area-section no-drag" title={tr('Choose the section this area shows')} items={items}>
-      <span className="ellipsis">{section.name}</span><Icon name="down" size={8} />
     </MenuButton>
   )
 }

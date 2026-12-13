@@ -3,7 +3,8 @@
 // Kept with the app's settings, in the same shape the Mac keeps them (AreaLayout.swift).
 
 export type AreaKind = 'board' | 'browse' | 'notes'
-export interface Area { id: string; kind: AreaKind; sectionID?: string }
+/** `locked` keeps Research where it is: it can't be dragged, and layouts leave it on its side. */
+export interface Area { id: string; kind: AreaKind; sectionID?: string; locked?: boolean }
 export type AreaAxis = 'horizontal' | 'vertical'
 /** `fraction` is the share of the first part, left or top. */
 export type AreaNode =
@@ -53,12 +54,79 @@ export function renewed(n: AreaNode): AreaNode {
   return { split: { ...n.split, id: newID(), first: renewed(n.split.first), second: renewed(n.split.second) } }
 }
 
-/** The three presets a new window starts with. */
-export const starterPresets = (names: { board: string; research: string; writing: string }): LayoutPreset[] => [
-  { id: newID(), name: names.board, root: leaf('board') },
-  { id: newID(), name: names.research, root: split('horizontal', 0.62, leaf('board'), leaf('browse')) },
-  { id: newID(), name: names.writing, root: split('horizontal', 0.4, leaf('notes'), leaf('board')) },
+// MARK: Layouts
+
+/** The layouts every window can use, in the order of their shortcuts. */
+export const basicLayouts: { name: string; root: AreaNode }[] = [
+  { name: 'Single', root: leaf('board') },
+  { name: 'Side by Side', root: split('horizontal', 0.5, leaf('board'), leaf('board')) },
+  { name: 'Stacked', root: split('vertical', 0.5, leaf('board'), leaf('board')) },
+  { name: 'One Large, Two Small', root: split('horizontal', 0.62, leaf('board'), split('vertical', 0.5, leaf('board'), leaf('board'))) },
+  { name: 'Grid of Four', root: split('vertical', 0.5, split('horizontal', 0.5, leaf('board'), leaf('board')), split('horizontal', 0.5, leaf('board'), leaf('board'))) },
 ]
+
+/** The layout without its locked areas, which stay put whatever layout is picked. */
+export function unlocked(n: AreaNode): AreaNode | undefined {
+  return leaves(n).filter(a => a.locked).reduce<AreaNode | undefined>((node, a) => node && removing(node, a.id), n)
+}
+
+type Content = Pick<Area, 'kind' | 'sectionID'>
+const sameContent = (a: Content, b: Content) => a.kind === b.kind && a.sectionID === b.sectionID
+
+/** The slots of `shape` filled with `contents` in order, then from `spare`. An area already showing
+ *  the same thing moves to its new place with its id, so what is in it is not loaded again. */
+function fill(shape: AreaNode, contents: Content[], spare: Content[], old: Area[]): AreaNode {
+  const unused = [...old]
+  let next = 0, extra = 0
+  const walk = (n: AreaNode): AreaNode => {
+    if ('split' in n) return split(n.split.axis, n.split.fraction, walk(n.split.first), walk(n.split.second))
+    const want = contents[next++] ?? spare[extra++] ?? { kind: 'board' as const }
+    const i = unused.findIndex(a => sameContent(a, want))
+    if (i >= 0) return { leaf: { _0: unused.splice(i, 1)[0] } }
+    return leaf(want.kind, want.sectionID)
+  }
+  return walk(shape)
+}
+
+/** Where the area is in a window of size one by one. */
+export function areaRects(n: AreaNode, x = 0, y = 0, w = 1, h = 1): { id: string; x: number; y: number; w: number; h: number }[] {
+  if ('leaf' in n) return [{ id: n.leaf._0.id, x, y, w, h }]
+  const { axis, fraction: f, first, second } = n.split
+  return axis === 'horizontal'
+    ? [...areaRects(first, x, y, w * f, h), ...areaRects(second, x + w * f, y, w * (1 - f), h)]
+    : [...areaRects(first, x, y, w, h * f), ...areaRects(second, x, y + h * f, w, h * (1 - f))]
+}
+
+/** The window rearranged as `layout`. With `keeping`, the layout shows what is on screen now (Research
+ *  last, so it lands on the right); without, it shows what was saved in it. A locked area keeps its side. */
+export function arranged(current: AreaNode, layout: AreaNode, keeping: boolean, spare: Content[] = []): AreaNode {
+  const all = leaves(current), locked = all.find(a => a.locked), free = all.filter(a => !a.locked)
+  const contents = keeping ? [...free.filter(a => a.kind !== 'browse'), ...free.filter(a => a.kind === 'browse')] : leaves(layout)
+  const tree = fill(layout, contents, spare, free)
+  if (!locked) return tree
+  // A locked Research replaces whatever Research the layout has.
+  const rest = leaves(tree).filter(a => a.kind === 'browse').reduce<AreaNode | undefined>((n, a) => n && removing(n, a.id), tree)
+  const kept: AreaNode = { leaf: { _0: locked } }
+  if (!rest) return kept
+  const r = areaRects(current).find(a => a.id === locked.id)!
+  const tall = r.h > 0.99, wide = r.w > 0.99
+  const axis: AreaAxis = wide && !tall ? 'vertical' : 'horizontal'
+  const before = axis === 'vertical' ? r.y + r.h / 2 < 0.5 : r.x + r.w / 2 < 0.5
+  const size = axis === 'vertical' ? r.h : r.w
+  const share = size > 0.99 ? 0.38 : Math.min(Math.max(size, 0.2), 0.6)
+  return before ? split(axis, share, kept, rest) : split(axis, 1 - share, rest, kept)
+}
+
+/** Two areas in each other's place. A locked one stays where it is. */
+export function swapped(n: AreaNode, one: string, two: string): AreaNode {
+  const a = leaves(n).find(x => x.id === one), b = leaves(n).find(x => x.id === two)
+  if (!a || !b || a.locked || b.locked) return n
+  const walk = (m: AreaNode): AreaNode => {
+    if ('leaf' in m) return m.leaf._0.id === one ? { leaf: { _0: b } } : m.leaf._0.id === two ? { leaf: { _0: a } } : m
+    return { split: { ...m.split, first: walk(m.split.first), second: walk(m.split.second) } }
+  }
+  return walk(n)
+}
 
 /** A layout read back from storage, or undefined when it doesn't hold together. */
 export function validNode(n: unknown, depth = 0): n is AreaNode {

@@ -86,8 +86,6 @@ struct FramesApp: App {
                 Button("Show or Hide Notes") { withAnimation(.snappy) { AreaStore.shared.toggleNotes() } }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
                 Divider()
-                LayoutCommands()
-                Divider()
                 Button("Keep Above Other Apps") {
                     let defaults = UserDefaults.standard
                     defaults.set(!defaults.bool(forKey: WindowFloat.floatsKey), forKey: WindowFloat.floatsKey)
@@ -96,9 +94,14 @@ struct FramesApp: App {
             }
         }
 
+        .commands {
+            CommandMenu("Layout") { LayoutCommands(store: store) }
+        }
+
         Settings {
             SettingsView().environment(store).modifier(Themed())
         }
+        .windowResizability(.contentSize)
     }
 
     private func present() {
@@ -156,15 +159,59 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-/// The layout presets in the View menu: ⌘1 to ⌘9 switch between them.
+/// The Layout menu: ⌘1 to ⌘5 pick a basic layout, ⌘6 to ⌘9 the first saved ones.
 private struct LayoutCommands: View {
+    let store: LibraryStore
     private let areas = AreaStore.shared
 
     var body: some View {
-        ForEach(Array(areas.presets.prefix(9).enumerated()), id: \.element.id) { index, preset in
-            Toggle(preset.name, isOn: Binding(get: { areas.currentID == preset.id }, set: { _ in areas.select(preset.id) }))
-                .keyboardShortcut(KeyEquivalent(Character(String(index + 1))))
+        let basics = BasicLayout.all
+        ForEach(Array(basics.enumerated()), id: \.offset) { index, layout in
+            Button { arrange { if let project = store.library.selectedProject { areas.apply(layout, in: project) } } } label: {
+                Text(layout.name)
+            }
+            .keyboardShortcut(KeyEquivalent(Character(String(index + 1))))
         }
-        Button("New Layout Preset") { withAnimation(.snappy) { _ = areas.addPreset() } }
+        Divider()
+        Section("My Layouts") {
+            if areas.saved.isEmpty { Button("None Saved Yet") {}.disabled(true) }
+            ForEach(Array(areas.saved.enumerated()), id: \.element.id) { index, preset in
+                let number = basics.count + index + 1
+                Button(preset.name) { arrange { areas.apply(preset) } }
+                    .keyboardShortcut(number <= 9 ? KeyboardShortcut(KeyEquivalent(Character(String(number)))) : nil)
+            }
+        }
+        Divider()
+        Button("Save Current Layout…") { save() }
+        if !areas.saved.isEmpty {
+            Menu("Delete Layout") {
+                ForEach(areas.saved) { preset in
+                    Button(preset.name) { areas.deleteLayout(preset.id) }
+                }
+            }
+        }
+    }
+
+    private func arrange(_ change: () -> Void) {
+        NSApp.keyWindow?.makeFirstResponder(nil)
+        withAnimation(.snappy(duration: 0.22)) { change() }
+    }
+
+    /// Asks what to call the layout on screen.
+    private func save() {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Save Current Layout")
+        let field = NSTextField(string: areas.suggestedLayoutName)
+        field.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
+        alert.accessoryView = field
+        alert.addButton(withTitle: String(localized: "Save"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.window.initialFirstResponder = field
+        guard alert.runModal() == .alertFirstButtonReturn, !areas.saveLayout(field.stringValue) else { return }
+        if areas.root.unlocked == nil {
+            let problem = NSAlert()
+            problem.messageText = String(localized: "Unlock Research to save it in a layout.")
+            problem.runModal()
+        }
     }
 }
