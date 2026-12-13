@@ -218,7 +218,7 @@ Plus de détails (en anglais) : [mac/README.md](mac/README.md) · [windows/READM
 | `android/` | Une première version Android : l’interface Windows dans une coque Capacitor ([détails](android/README.md)) |
 | `site/` | Le site web ([comment il est fait et hébergé](site/README.md)) |
 | `docs/etat-du-projet.md` | Où en est le projet : chantiers en cours, problèmes connus, la suite |
-| `.github/workflows` | `build.yml` compile les deux apps ; `pages.yml` publie le site ; `android.yml` compile l’aperçu Android à la demande ; `windows-preview.yml` permet à un fork de publier ses propres versions Windows de test |
+| `.github/workflows` | `build.yml` compile les deux apps ; `pages.yml` publie le site ; `android.yml` compile l’aperçu Android à la demande ; `windows-preview.yml` permet à un fork de publier ses propres versions Mac et Windows de test |
 
 ### Compilation et versions
 

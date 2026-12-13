@@ -218,7 +218,7 @@ More detail: [mac/README.md](mac/README.md) · [windows/README.md](windows/READM
 | `android/` | An early Android version: the Windows interface in a Capacitor shell ([details](android/README.md)) |
 | `site/` | The website ([how it's built and hosted](site/README.md)) |
 | `docs/etat-du-projet.md` | Where the project stands: work in progress, known problems, what's next (in French) |
-| `.github/workflows` | `build.yml` builds both apps; `pages.yml` publishes the website; `android.yml` builds the Android preview on demand; `windows-preview.yml` lets a fork publish its own Windows test builds |
+| `.github/workflows` | `build.yml` builds both apps; `pages.yml` publishes the website; `android.yml` builds the Android preview on demand; `windows-preview.yml` lets a fork publish its own Mac and Windows test builds |
 
 ### Builds and releases
 

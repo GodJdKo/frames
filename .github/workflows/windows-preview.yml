@@ -1,10 +1,13 @@
-# Fork only (not part of the upstream pull request): builds the Windows installer from main and publishes it as release v1.5.<run>, the fork's latest. Installed copies of these
-# builds look for updates on this fork (publish owner set below), so they update themselves from the next one on.
-# Run it from the Actions tab. Fixed download link: releases/latest/download/Frames-Windows-Setup.exe
-name: Windows preview
+# Fork only (never runs on fuckofflee/frames): builds Frames for Mac and Windows from the chosen branch and
+# publishes both as release v1.5.<run>, the fork's latest. Run it from the Actions tab (Preview release › Run workflow).
+# Installed Windows copies of these builds look for updates on this fork (publish owner set below), so they update
+# themselves from the next one on. The Mac app keeps looking for updates on fuckofflee/frames.
+# Fixed download links: releases/latest/download/Frames-Mac.zip and releases/latest/download/Frames-Windows-Setup.exe
+name: Preview release
 on: workflow_dispatch
 permissions:
-  contents: write
+  contents: read
+
 jobs:
   windows:
     if: github.repository != 'fuckofflee/frames'
@@ -16,9 +19,7 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: windows/package-lock.json }
       - name: Number this build
         shell: bash
-        run: |
-          echo "VERSION=1.5.$((GITHUB_RUN_NUMBER + 10))" >> "$GITHUB_ENV"
-          npm version "1.5.$((GITHUB_RUN_NUMBER + 10))" --no-git-tag-version --allow-same-version
+        run: npm version "1.5.$((GITHUB_RUN_NUMBER + 10))" --no-git-tag-version --allow-same-version
       - run: npm ci
       - run: node node_modules/electron/install.js
       - run: node node_modules/ffmpeg-static/install.js
@@ -26,20 +27,67 @@ jobs:
       - run: npm test
       # Updates come from this fork, not from fuckofflee/frames.
       - run: npm run dist -- --publish never "-c.publish.owner=${{ github.repository_owner }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Frames-Windows
+          path: |
+            windows/release/Frames-Windows-Setup.exe
+            windows/release/Frames-Windows-Setup.exe.blockmap
+            windows/release/latest.yml
+          if-no-files-found: error
+
+  mac:
+    if: github.repository != 'fuckofflee/frames'
+    runs-on: macos-15
+    defaults: { run: { working-directory: mac } }
+    steps:
+      - uses: actions/checkout@v7
+      - run: swift test
+      # Version 1.5, not 1.5.<run>: the Mac app compares it with fuckofflee/frames' releases to offer updates.
+      - name: Build the app
+        run: bash scripts/build_app.sh
+        env: { ARCHS: '--arch arm64 --arch x86_64' } # one app for Apple silicon and Intel
+      - run: ditto -c -k --keepParent build/Frames.app build/Frames-Mac.zip
+      - uses: actions/upload-artifact@v7
+        with: { name: Frames-Mac, path: mac/build/Frames-Mac.zip, if-no-files-found: error }
+
+  publish:
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with: { sparse-checkout: RELEASE_NOTES.md, sparse-checkout-cone-mode: false }
+      - uses: actions/download-artifact@v8
+        with: { path: downloads, merge-multiple: true }
       - name: Publish the release
-        shell: bash
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          gh release delete windows-preview --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
-          cat > notes.md <<NOTES
-          Frames for Windows 10 and 11, built from main (${GITHUB_SHA::7}): the same as the Mac version.
+          VERSION="1.5.$((GITHUB_RUN_NUMBER + 10))"
+          # Links to the main repository's files point at this build's own copy instead.
+          sed "s#https://github.com/fuckofflee/frames/blob/main/#https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/#g" RELEASE_NOTES.md > notes.md
+          cat >> notes.md <<NOTES
 
           ## Choose your download below, under Assets
 
-          Download **Frames-Windows-Setup.exe** and open it. Windows may say it protected your PC: click **More info**, then **Run anyway**. Installed copies update themselves.
+          | Your computer | File |
+          |---|---|
+          | **Mac** (macOS 14 or later, Apple silicon and Intel) | \`Frames-Mac.zip\` |
+          | **Windows** (10 or 11, 64-bit) | \`Frames-Windows-Setup.exe\` |
+
+          Ignore the "Source code" files.
+
+          **First launch.** Frames isn't signed with a paid certificate, so your computer asks once:
+          - **Mac:** unzip, move Frames to Applications and open it. When macOS blocks it, go to System Settings › Privacy & Security and choose **Open Anyway**.
+          - **Windows:** run the installer. If "Windows protected your PC" appears, choose **More info**, then **Run anyway**.
+
+          Your projects are kept when you install over an older version.
+
+          <sub>Built from ${GITHUB_REF_NAME} (${GITHUB_SHA::7}).</sub>
           NOTES
-          gh release create "v$VERSION" release/Frames-Windows-Setup.exe release/Frames-Windows-Setup.exe.blockmap release/latest.yml \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Frames $VERSION for Windows" --notes-file notes.md
+          gh release create "v$VERSION" downloads/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "Frames $VERSION for Mac and Windows" --notes-file notes.md
           # Keep the three newest of these builds.
           gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,createdAt --jq '[.[] | select(.tagName | test("^v1\\.5\\.[0-9]+$"))] | sort_by(.createdAt) | reverse | .[3:] | .[].tagName' |
             while read -r tag; do gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes; done
