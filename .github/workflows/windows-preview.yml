@@ -1,5 +1,4 @@
-# Fork only (not part of the upstream pull request): builds the Windows installer from main, with sync and
-# Bluetooth (frames-ble.exe), and publishes it as release v1.5.<run>, the fork's latest. Installed copies of these
+# Fork only (not part of the upstream pull request): builds the Windows installer from main and publishes it as release v1.5.<run>, the fork's latest. Installed copies of these
 # builds look for updates on this fork (publish owner set below), so they update themselves from the next one on.
 # Run it from the Actions tab. Fixed download link: releases/latest/download/Frames-Windows-Setup.exe
 name: Windows preview
@@ -25,7 +24,6 @@ jobs:
       - run: node node_modules/ffmpeg-static/install.js
       - run: npm run typecheck
       - run: npm test
-      - run: npm run build:ble
       # Updates come from this fork, not from fuckofflee/frames.
       - run: npm run dist -- --publish never "-c.publish.owner=${{ github.repository_owner }}"
       - name: Publish the release
@@ -34,14 +32,14 @@ jobs:
         run: |
           gh release delete windows-preview --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
           cat > notes.md <<NOTES
-          Frames for Windows 10 and 11, built from main (${GITHUB_SHA::7}): everything from the Mac, plus offline sync over local Wi-Fi and Bluetooth.
+          Frames for Windows 10 and 11, built from main (${GITHUB_SHA::7}): the same as the Mac version.
 
           ## Choose your download below, under Assets
 
           Download **Frames-Windows-Setup.exe** and open it. Windows may say it protected your PC: click **More info**, then **Run anyway**. Installed copies update themselves.
           NOTES
           gh release create "v$VERSION" release/Frames-Windows-Setup.exe release/Frames-Windows-Setup.exe.blockmap release/latest.yml \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Frames $VERSION for Windows (with sync)" --notes-file notes.md
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Frames $VERSION for Windows" --notes-file notes.md
           # Keep the three newest of these builds.
           gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,createdAt --jq '[.[] | select(.tagName | test("^v1\\.5\\.[0-9]+$"))] | sort_by(.createdAt) | reverse | .[3:] | .[].tagName' |
             while read -r tag; do gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes; done
