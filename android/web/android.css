@@ -1,0 +1,36 @@
+/* Frames on a phone: the Windows interface, made to fit a narrow touch screen. */
+
+.android body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+.android input, .android textarea, .android [contenteditable] { -webkit-user-select: text; user-select: text; }
+.android .window { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+
+/* The sidebar slides over the board instead of taking a column of its own. */
+.android .sidebar { position: fixed; z-index: 60; left: 0; top: env(safe-area-inset-top); bottom: env(safe-area-inset-bottom); width: min(300px, 84vw); margin: 8px;
+  box-shadow: 0 10px 40px rgba(0,0,0,.28); animation: android-drawer .18s ease-out; }
+.android .window:has(> .sidebar)::after { content: ''; position: fixed; inset: 0; z-index: 55; background: rgba(0,0,0,.28); }
+@keyframes android-drawer { from { transform: translateX(-24px); opacity: 0 } }
+.android .sidebar .project-row, .android .sidebar .section-row { min-height: 40px; }
+
+/* No window to pin, no keyboard shortcuts to show. */
+.android .float-control, .android kbd { display: none !important; }
+
+/* Bigger targets for fingers. */
+.android .preset-bar { height: 52px; }
+.android .preset-bar .icon-btn { min-width: 36px; min-height: 36px; }
+/* The board's tool bar fits the screen width and scrolls sideways when it has more than fits. */
+.android .floating-bar { max-width: calc(100% - 16px); overflow-x: auto; scrollbar-width: none; height: 44px; border-radius: 22px; gap: 18px; }
+.android .floating-bar:not(.top) { right: 8px; bottom: 10px; }
+.android .floating-bar > * { flex: none; }
+.android .floating-bar .icon-btn { width: 26px; height: 32px; }
+.android .mood-over .handle { width: 14px; height: 14px; margin: -7px 0 0 -7px; }
+.android .mood-over .handle::after { inset: -12px; }
+.android .mood-over .handle.rotate { width: 16px; height: 16px; margin: -8px 0 0 -8px; top: -28px; }
+
+/* The menu that the Frames button opens. */
+.android-menu { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.3); display: flex; align-items: flex-end; justify-content: center; }
+.android-menu-panel { width: 100%; max-width: 520px; max-height: 80vh; overflow-y: auto; background: var(--card); color: var(--text); border-radius: 18px 18px 0 0;
+  padding: 8px 8px calc(12px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 30px rgba(0,0,0,.25); animation: android-sheet .2s ease-out; }
+.android-menu-panel button { display: block; width: 100%; text-align: left; padding: 13px 16px; font: inherit; font-size: 16px; color: inherit; background: none; border: 0; border-radius: 10px; }
+.android-menu-panel button:active { background: var(--hover, rgba(127,127,127,.15)); }
+.android-menu-divider { height: 1px; margin: 4px 12px; background: var(--hair); }
+@keyframes android-sheet { from { transform: translateY(40px); opacity: 0 } }
