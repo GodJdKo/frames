@@ -39,6 +39,8 @@ jobs:
   mac:
     if: github.repository != 'fuckofflee/frames'
     runs-on: macos-26
+    # The Xcode the app is tested with. The runner's newer default can't link the JPEG XL library (ljxl_rust).
+    env: { DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer }
     defaults: { run: { working-directory: mac } }
     steps:
       - uses: actions/checkout@v7

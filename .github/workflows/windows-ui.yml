@@ -18,7 +18,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
-        with: { node-version: 22, cache: npm, cache-dependency-path: windows/package-lock.json }
+        # x64 on both, as the installer is: there is no ARM build of FFmpeg, and Windows 11 on ARM runs x64 apps.
+        with: { node-version: 22, architecture: x64, cache: npm, cache-dependency-path: windows/package-lock.json }
       - run: npm ci
       - run: node node_modules/electron/install.js
       - run: npm run build
