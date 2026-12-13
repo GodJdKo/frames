@@ -1,3 +1,4 @@
+import { LogoMark, logoUrl } from './LogoMark'
 import { languages, tr } from '../shared/i18n'
 import { flush } from './store'
 import { ShortcutsSheet } from './Shortcuts'
@@ -7,7 +8,7 @@ import {
   selectSection, setInfo, setTemplate,
 } from '../shared/model'
 import { edit, navigate, useApp } from './store'
-import { setSettings, useSettings } from './settings'
+import { setSettings, useSettings, getSettings } from './settings'
 import { ColorWell, Icon, IconButton, MenuButton, Sheet, Toggle, sectionIcon, setUI, useUI } from './ui'
 import { assetUrl } from './media'
 import { addFonts } from './Moodboard'
@@ -98,6 +99,22 @@ function SettingsSheet() {
       if (name) { setSettings({ background: name }); setProblem(undefined) }
     } catch { setProblem(tr('That file couldn’t be used as a picture.')) }
   }
+  const [logoProblem, setLogoProblem] = useState<string>()
+  const chooseLogo = async () => {
+    try {
+      const name = await window.studio.chooseLogo()
+      if (!name) return
+      // Only a file that actually draws replaces the current logo.
+      const image = new Image()
+      image.src = logoUrl(name)
+      await image.decode()
+      setSettings({ logo: name }); setLogoProblem(undefined)
+      await window.studio.keepLogo(name)
+    } catch {
+      setLogoProblem(tr('That file couldn’t be used as a picture.'))
+      await window.studio.keepLogo(getSettings().logo)
+    }
+  }
   return (
     <Sheet onClose={close} width={460} className="settings">
       <div className="settings-head">{tr('Frames Settings')}<IconButton name="x" size={12} title={tr('Close')} onClick={close} /></div>
@@ -138,6 +155,16 @@ function SettingsSheet() {
           <button className="btn" onClick={() => void window.studio.checkForUpdates()}>{tr('Check for Updates…')}</button>
         </div>
         <div className="setting"><span className="caption">{tr('Updating replaces the app only. Your projects and files stay as they are.')}</span></div>
+      </div>
+
+      <div className="group-title">{tr('Logo')}</div>
+      <div className="group">
+        <div className="setting" style={{ justifyContent: 'flex-start', gap: 8 }}>
+          <LogoMark size={28} />
+          <button className="btn" onClick={() => void chooseLogo()}>{s.logo ? tr('Change Picture…') : tr('Choose Picture…')}</button>
+          {s.logo && <button className="btn" onClick={() => { setSettings({ logo: '' }); setLogoProblem(undefined); void window.studio.keepLogo('') }}>{tr('Use Neptun Logo')}</button>}
+        </div>
+        <div className="setting"><span className="caption">{logoProblem ?? tr('Shown above the sidebar. A square picture or SVG works best.')}</span></div>
       </div>
 
       <div className="group-title">{tr('Background picture')}</div>

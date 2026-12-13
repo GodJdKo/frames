@@ -26,6 +26,8 @@ contextBridge.exposeInMainWorld('studio', {
   readProjectFile: (path?: string) => call('project:read', path),
   chooseBackground: () => call('background:choose'),
   clearBackground: () => call('background:clear'),
+  chooseLogo: () => call('logo:choose'),
+  keepLogo: (name: string) => call('logo:keep', name),
   arena: (path: string, query?: Record<string, string>) => call('arena:get', path, query),
   arenaToken: () => call('arena:tokenState'),
   setArenaToken: (token: string | null) => call('arena:setToken', token),

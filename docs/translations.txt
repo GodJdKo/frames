@@ -667,3 +667,9 @@ Your work is saved. Send this message to whoever helps you with Frames:|Votre tr
 Copy|Copier|Copiar|Kopieren|Copia
 Show Another Section|Afficher une autre section|Mostrar otra sección|Anderen Abschnitt zeigen|Mostra un’altra sezione
 Frames stopped drawing its window.|Frames a cessé d’afficher sa fenêtre.|Frames dejó de dibujar su ventana.|Frames zeichnet sein Fenster nicht mehr.|Frames ha smesso di disegnare la sua finestra.
+Logo|Logo|Logotipo|Logo|Logo
+Use Neptun Logo|Utiliser le logo Neptun|Usar el logotipo de Neptun|Neptun-Logo verwenden|Usa il logo Neptun
+Shown above the sidebar. A square picture or SVG works best.|Affiché au-dessus de la barre latérale. Une image carrée ou un SVG convient le mieux.|Se muestra encima de la barra lateral. Lo ideal es una imagen cuadrada o un SVG.|Wird über der Seitenleiste angezeigt. Am besten eignet sich ein quadratisches Bild oder ein SVG.|Appare sopra la barra laterale. L’ideale è un’immagine quadrata o un SVG.
+Insert a Link|Insérer un lien|Insertar un enlace|Link einfügen|Inserisci un link
+Insert the Video’s Picture|Insérer l’image de la vidéo|Insertar la imagen del vídeo|Bild des Videos einfügen|Inserisci l’immagine del video
+Insert the Picture|Insérer l’image|Insertar la imagen|Bild einfügen|Inserisci l’immagine

@@ -27,6 +27,7 @@ if (process.env.FRAMES_DATA_DIR) app.setPath('userData', join(dataDir(), 'Profil
 const dir = () => { const d = dataDir(); mkdirSync(d, { recursive: true }); return d }
 const assetsDir = () => { const d = join(dir(), 'Assets'); mkdirSync(d, { recursive: true }); return d }
 const backgroundDir = () => { const d = join(dir(), 'Background'); mkdirSync(d, { recursive: true }); return d }
+const logoDir = () => { const d = join(dir(), 'Logo'); mkdirSync(d, { recursive: true }); return d }
 const libraryFile = () => join(dir(), 'library.json')
 const snapshotsDir = () => join(dir(), 'Backups')
 
@@ -348,6 +349,18 @@ ipcMain.handle('background:choose', async () => {
 })
 ipcMain.handle('background:clear', () => { for (const f of readdirSync(backgroundDir())) rmSync(join(backgroundDir(), f), { force: true }) })
 
+// A logo of your own, shown above the sidebar instead of the Neptun mark.
+ipcMain.handle('logo:choose', async () => {
+  const r = await dialog.showOpenDialog({ properties: ['openFile'], filters: named([{ name: 'Images', extensions: ['svg', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'avif'] }]) })
+  if (r.canceled) return null
+  const ext = extname(r.filePaths[0]).slice(1).toLowerCase()
+  const name = `${randomUUID().toUpperCase()}.${ext}`
+  copyFileSync(r.filePaths[0], join(logoDir(), name))
+  return name
+})
+/** Removes every stored logo but the one in use. */
+ipcMain.handle('logo:keep', (_e, keep: string) => { for (const f of readdirSync(logoDir())) if (f !== keep) rmSync(join(logoDir(), f), { force: true }) })
+
 // MARK: Are.na
 
 const tokenFile = () => join(dir(), 'arena-token.bin')
@@ -556,7 +569,7 @@ else {
     protocol.handle('frames-asset', async request => {
       const url = new URL(request.url)
       const name = decodeURIComponent(url.pathname.replace(/^\//, ''))
-      const base = url.hostname === 'background' ? backgroundDir() : assetsDir()
+      const base = url.hostname === 'background' ? backgroundDir() : url.hostname === 'logo' ? logoDir() : assetsDir()
       if (!plainName(name) || !existsSync(join(base, name)) || !statSync(join(base, name)).isFile()) return new Response('Not found', { status: 404 })
       // Pictures may be drawn onto a canvas for export, so they are served with permission to be read.
       const res = await net.fetch(pathToFileURL(join(base, name)).toString())

@@ -1757,6 +1757,12 @@
   "Name des Abschnitts",
   "Nome della sezione"
  ],
+ "Sections are always listed under the open project in the sidebar.": [
+  "Les sections sont toujours listées sous le projet ouvert dans la barre latérale.",
+  "Las secciones siempre aparecen bajo el proyecto abierto en la barra lateral.",
+  "Abschnitte werden in der Seitenleiste immer unter dem geöffneten Projekt angezeigt.",
+  "Le sezioni sono sempre elencate sotto il progetto aperto nella barra laterale."
+ ],
  "Send to Back": [
   "Mettre à l’arrière-plan",
   "Enviar al fondo",
@@ -1816,6 +1822,18 @@
   "Mostrar descripciones",
   "Beschreibungen einblenden",
   "Mostra descrizioni"
+ ],
+ "Show or Hide Browser": [
+  "Afficher ou masquer le navigateur",
+  "Mostrar u ocultar el navegador",
+  "Browser ein- oder ausblenden",
+  "Mostra o nascondi il browser"
+ ],
+ "Show section tabs above the board": [
+  "Afficher les onglets de section au-dessus du tableau",
+  "Mostrar pestañas de sección sobre el tablero",
+  "Abschnitts-Tabs über dem Board zeigen",
+  "Mostra i pannelli delle sezioni sopra la tavola"
  ],
  "Show the sidebar (Ctrl+Alt+S)": [
   "Afficher la barre latérale (Ctrl+Alt+S)",
@@ -3551,24 +3569,6 @@
   "Wird importiert…",
   "Importazione…"
  ],
- "Insert a Link": [
-  "Insérer un lien",
-  "Insertar un enlace",
-  "Link einfügen",
-  "Inserisci un link"
- ],
- "Insert the Picture": [
-  "Insérer l’image",
-  "Insertar la imagen",
-  "Bild einfügen",
-  "Inserisci l’immagine"
- ],
- "Insert the Video’s Picture": [
-  "Insérer l’image de la vidéo",
-  "Insertar la imagen del vídeo",
-  "Bild des Videos einfügen",
-  "Inserisci l’immagine del video"
- ],
  "Copy Image": [
   "Copier l’image",
   "Copiar imagen",
@@ -3983,24 +3983,6 @@
   "In deinem Browser öffnen",
   "Apri nel tuo browser"
  ],
- "Sections are always listed under the open project in the sidebar.": [
-  "Les sections sont toujours listées sous le projet ouvert dans la barre latérale.",
-  "Las secciones siempre aparecen bajo el proyecto abierto en la barra lateral.",
-  "Abschnitte werden in der Seitenleiste immer unter dem geöffneten Projekt angezeigt.",
-  "Le sezioni sono sempre elencate sotto il progetto aperto nella barra laterale."
- ],
- "Show or Hide Browser": [
-  "Afficher ou masquer le navigateur",
-  "Mostrar u ocultar el navegador",
-  "Browser ein- oder ausblenden",
-  "Mostra o nascondi il browser"
- ],
- "Show section tabs above the board": [
-  "Afficher les onglets de section au-dessus du tableau",
-  "Mostrar pestañas de sección sobre el tablero",
-  "Abschnitts-Tabs über dem Board zeigen",
-  "Mostra i pannelli delle sezioni sopra la tavola"
- ],
  "This part of Frames could not be shown.": [
   "Cette partie de Frames n’a pas pu être affichée.",
   "Esta parte de Frames no se pudo mostrar.",
@@ -4030,5 +4012,41 @@
   "Frames dejó de dibujar su ventana.",
   "Frames zeichnet sein Fenster nicht mehr.",
   "Frames ha smesso di disegnare la sua finestra."
+ ],
+ "Logo": [
+  "Logo",
+  "Logotipo",
+  "Logo",
+  "Logo"
+ ],
+ "Use Neptun Logo": [
+  "Utiliser le logo Neptun",
+  "Usar el logotipo de Neptun",
+  "Neptun-Logo verwenden",
+  "Usa il logo Neptun"
+ ],
+ "Shown above the sidebar. A square picture or SVG works best.": [
+  "Affiché au-dessus de la barre latérale. Une image carrée ou un SVG convient le mieux.",
+  "Se muestra encima de la barra lateral. Lo ideal es una imagen cuadrada o un SVG.",
+  "Wird über der Seitenleiste angezeigt. Am besten eignet sich ein quadratisches Bild oder ein SVG.",
+  "Appare sopra la barra laterale. L’ideale è un’immagine quadrata o un SVG."
+ ],
+ "Insert a Link": [
+  "Insérer un lien",
+  "Insertar un enlace",
+  "Link einfügen",
+  "Inserisci un link"
+ ],
+ "Insert the Video’s Picture": [
+  "Insérer l’image de la vidéo",
+  "Insertar la imagen del vídeo",
+  "Bild des Videos einfügen",
+  "Inserisci l’immagine del video"
+ ],
+ "Insert the Picture": [
+  "Insérer l’image",
+  "Insertar la imagen",
+  "Bild einfügen",
+  "Inserisci l’immagine"
  ]
 }

@@ -28,7 +28,7 @@ struct SidebarView: View {
             .background(WindowDragHandle())
             // Under the window buttons: the logo, the keep-above pin and the opacity slider.
             HStack(spacing: 0) {
-                LogoMark().frame(width: 30, height: 22)
+                LogoMark().frame(width: 26, height: 26)
                 Spacer(minLength: 10)
                 WindowFloatControl(sliderWidth: 90).tourTarget(.float)
             }

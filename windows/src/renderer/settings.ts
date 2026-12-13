@@ -6,6 +6,7 @@ export interface Settings {
   accent: string // "#RRGGBB", or "" to follow the Windows accent colour
   showTabs: boolean
   background: string // file name in the data folder, or ""
+  logo: string // file name of your own logo, or "" for the Neptun mark
   dim: number
   showsBrowser: boolean
   browseWidth: number
@@ -21,7 +22,7 @@ export interface Settings {
   tourSeen: boolean // the first-launch tour was shown
 }
 const defaults: Settings = {
-  theme: 'system', accent: '', showTabs: true, background: '', dim: 0.35,
+  theme: 'system', accent: '', showTabs: true, background: '', logo: '', dim: 0.35,
   showsBrowser: false, browseWidth: 440, browseExpanded: false, browseSite: 'arena', browseTabs: [], sidebarHidden: false,
   arenaShowsWebsite: true, language: 'system', autoUpdate: true, floats: false, opacity: 1,
   tourSeen: false,

@@ -24,6 +24,7 @@ The biggest update since Frames came out. The Mac and Windows apps now do the sa
 - On Mac, pictures are stored as JPEG XL to save disk space, and large web pictures keep only a preview.
 
 ### The app
+- Choose your own logo in Settings (a picture or SVG). The Neptun mark is the default.
 - Black theme, a new logo, window-style shadows under pictures.
 - Keep the window above other apps, with an opacity slider.
 - A short tour on first launch (Help › Show Tour to see it again) and a Keyboard Shortcuts sheet.

@@ -27,6 +27,8 @@ export interface FramesApi {
   readProjectFile(path?: string): Promise<{ project: Project; info: Record<string, AssetInfo> } | null>
   chooseBackground(): Promise<string | null>
   clearBackground(): Promise<void>
+  chooseLogo(): Promise<string | null>
+  keepLogo(name: string): Promise<void>
   arena(path: string, query?: Record<string, string>): Promise<any>
   arenaToken(): Promise<{ connected: boolean; user?: { name: string }; problem?: string }>
   setArenaToken(token: string | null): Promise<{ connected: boolean; user?: { name: string } }>

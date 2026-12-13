@@ -11,6 +11,8 @@ struct SettingsView: View {
     @AppStorage("language") private var language = "system"
     @AppStorage(Updater.automaticKey) private var checksForUpdates = true
     @State private var problem: String?
+    @AppStorage(AppLogo.fileKey) private var logo = ""
+    @State private var logoProblem: String?
 
     private static let palette: [(name: String, hex: String)] = [
         ("Yellow", "#EDFF00"), ("Blue", "#0A84FF"), ("Purple", "#8E5CD9"), ("Pink", "#E8508B"),
@@ -71,6 +73,16 @@ struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
 
+            Section("Logo") {
+                HStack {
+                    LogoMark().frame(width: 28, height: 28)
+                    Button(logo.isEmpty ? "Choose Picture…" : "Change Picture…", action: chooseLogo)
+                    if !logo.isEmpty { Button("Use Neptun Logo") { AppLogo.reset(); logoProblem = nil } }
+                }
+                Text(LocalizedStringKey(logoProblem ?? "Shown above the sidebar. A square picture or SVG works best."))
+                    .font(.caption).foregroundStyle(logoProblem == nil ? Color.secondary : Color.red)
+            }
+
             Section("Background picture") {
                 HStack {
                     Button(background.isEmpty ? "Choose Picture…" : "Change Picture…", action: choosePicture)
@@ -90,6 +102,14 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 460)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func chooseLogo() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image, .svg]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do { try AppLogo.choose(url); logoProblem = nil }
+        catch { logoProblem = "That file couldn't be used as a picture." }
     }
 
     private func choosePicture() {
