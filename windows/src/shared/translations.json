@@ -3983,6 +3983,24 @@
   "In deinem Browser öffnen",
   "Apri nel tuo browser"
  ],
+ "Sections are always listed under the open project in the sidebar.": [
+  "Les sections sont toujours listées sous le projet ouvert dans la barre latérale.",
+  "Las secciones siempre aparecen bajo el proyecto abierto en la barra lateral.",
+  "Abschnitte werden in der Seitenleiste immer unter dem geöffneten Projekt angezeigt.",
+  "Le sezioni sono sempre elencate sotto il progetto aperto nella barra laterale."
+ ],
+ "Show or Hide Browser": [
+  "Afficher ou masquer le navigateur",
+  "Mostrar u ocultar el navegador",
+  "Browser ein- oder ausblenden",
+  "Mostra o nascondi il browser"
+ ],
+ "Show section tabs above the board": [
+  "Afficher les onglets de section au-dessus du tableau",
+  "Mostrar pestañas de sección sobre el tablero",
+  "Abschnitts-Tabs über dem Board zeigen",
+  "Mostra i pannelli delle sezioni sopra la tavola"
+ ],
  "This part of Frames could not be shown.": [
   "Cette partie de Frames n’a pas pu être affichée.",
   "Esta parte de Frames no se pudo mostrar.",

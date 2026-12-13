@@ -1,6 +1,39 @@
-## What's new
-- Pressing Backspace or Delete while browsing now deletes the selected picture in the workspace instead of acting on the website. Typing in a website's search box still works as usual.
-- The ✕ on a section tab now only closes that tab. The section stays in your project; reopen it from the sidebar. To delete a section, right-click it in the sidebar and choose Delete Section.
-- Lines you draw on a moodboard are now separate objects, no longer grouped together.
-- Drawings and text can be made bigger or smaller (Size buttons, or drag a text corner).
-- Frames can now update itself: it checks for a new version when you are online and asks before installing. Your projects and files are kept.
+## What's new in 1.5
+
+The biggest update since Frames came out. The Mac and Windows apps now do the same things.
+
+### New kinds of work
+- **Mind maps** (Mac and Windows): branch ideas out from the middle, place them freely without overlaps, hang pictures from an idea, frame groups and fold branches.
+- **Notes** in Markdown beside your boards. Link a word to a picture, a group, a section or another note, or drop a board element, a section or a colour on a note to link it. Save a note as a `.md` file. New Note is in the File menu.
+- **Areas**: split the window like in Blender, resize the areas, and choose what each one shows (any board, your notes or Research). Save layouts as presets.
+
+### Finding references
+- Browser tabs, YouTube and GifCities built in. Open the page you're looking at in your own browser.
+- Pinterest: videos (including those that only stream), carousel slides, and the right pin is added instead of one from the grid below.
+- Items you add appear on the board you clicked last, and you can watch them arrive.
+
+### Boards
+- YouTube videos play right on a board, and you can capture a frame from them.
+- Animated GIFs stay animated and are scaled without blurring.
+- Copy, cut and paste board elements. Copy a picture, save a copy, or open the page it came from.
+- Drag elements between areas (boards, storyboards, mind maps) and pictures into notes.
+- **+** and **−** move the selection one layer up or down; hold them to go to the very top or bottom.
+- Shift+1 shows the whole moodboard, Shift+2 zooms to the selection. Right-click an empty spot for a menu.
+- Storyboards: pick several frames with Ctrl/⌘-click and Shift-click, duplicate frames.
+- Palettes: copy a category's colours as a list or as CSS, and take colours from anything on screen.
+- On Mac, pictures are stored as JPEG XL to save disk space, and large web pictures keep only a preview.
+
+### The app
+- Black theme, a new logo, window-style shadows under pictures.
+- Keep the window above other apps, with an opacity slider.
+- A short tour on first launch (Help › Show Tour to see it again) and a Keyboard Shortcuts sheet.
+- An orange dot on the Settings button when a new version is waiting.
+- Selected buttons are filled with your accent colour everywhere.
+
+### Fixes
+- Two boards on screen no longer redraw each other forever (Windows).
+- A view that fails to draw shows its error instead of a blank window (Windows).
+- Video copies keep their last frames and the right length and size.
+- YouTube error 152 in board tiles.
+
+Sync between your devices is not in this version yet: see [where the project stands](https://github.com/fuckofflee/frames/blob/main/docs/etat-du-projet.md).

@@ -3,6 +3,8 @@ import type { Library, Project, AssetInfo } from '../shared/model'
 export interface FontFace2 { path: string; family: string; style: string; postScript: string }
 export interface FramesApi {
   platform: string
+  /** Android only: where a stored file can be loaded from. */
+  assetUrl?(kind: 'asset' | 'background', fileName: string): string
   popupMenu(): Promise<void>
   setTheme(theme: 'system' | 'light' | 'dark' | 'black'): Promise<void>
   systemAccent(): Promise<string>
