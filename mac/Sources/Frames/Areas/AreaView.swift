@@ -36,8 +36,10 @@ struct AreasView: View {
             if sidebarHidden && !fullScreen {
                 ToolbarItem(placement: .navigation) { WindowFloatControl() }
             }
-            // Pushes Research to the right-hand end.
+            // Pushes Research to the right-hand end. The spacer needs the macOS 26 SDK (Swift 6.2).
+            #if compiler(>=6.2)
             if #available(macOS 26.0, *) { ToolbarSpacer(.flexible) }
+            #endif
             if !fullScreen { ToolbarItem(placement: .primaryAction) { ResearchButton() } }
         }
         .onChange(of: areas.lastBoard) {

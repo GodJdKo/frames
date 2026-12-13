@@ -38,7 +38,7 @@ jobs:
 
   mac:
     if: github.repository != 'fuckofflee/frames'
-    runs-on: macos-15
+    runs-on: macos-26
     defaults: { run: { working-directory: mac } }
     steps:
       - uses: actions/checkout@v7
