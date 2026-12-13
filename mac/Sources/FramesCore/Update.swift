@@ -77,7 +77,8 @@ public enum UpdateFeed {
             var line = raw.trimmingCharacters(in: .whitespaces)
             if line.hasPrefix("#") { return nil }
             if line.hasPrefix("- ") || line.hasPrefix("* ") { line = "• " + line.dropFirst(2) }
-            return line
+            // A dialog shows Markdown's marks as they are.
+            return line.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "`", with: "")
         }
         var result = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
         while result.contains("\n\n\n") { result = result.replacingOccurrences(of: "\n\n\n", with: "\n\n") }

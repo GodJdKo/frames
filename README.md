@@ -10,8 +10,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/fuckofflee/frames/releases/latest/download/Frames-Mac.zip"><b>⬇ Mac</b></a> ·
-  <a href="https://github.com/fuckofflee/frames/releases/latest/download/Frames-Windows-Setup.exe"><b>⬇ Windows</b></a> ·
+  <a href="https://github.com/fuckofflee/frames/releases/latest/download/Frames-Mac.zip"><img src="docs/images/download-mac.svg" width="270" alt="Download Frames for Mac"></a>
+  &nbsp;&nbsp;
+  <a href="https://github.com/fuckofflee/frames/releases/latest/download/Frames-Windows-Setup.exe"><img src="docs/images/download-windows.svg" width="270" alt="Download Frames for Windows"></a>
+</p>
+
+<p align="center">
   <a href="https://fuckofflee.github.io/frames/">Website</a> ·
   <a href="#tell-us-what-you-think">Give feedback</a> ·
   <a href="#for-developers">For developers</a>
@@ -19,16 +23,16 @@
 
 <p align="center"><b>English</b> · <a href="README.fr.md">Français</a></p>
 
-<p align="center"><sub>Version 1.5 · <a href="#new-in-15">What's new</a> · <a href="docs/etat-du-projet.md">Where the project stands</a></sub></p>
+<p align="center"><sub>Version 1.5.1 · <a href="#new-in-151">What's new</a> · <a href="docs/etat-du-projet.md">Where the project stands</a></sub></p>
 
-![The built-in browser open beside a moodboard, showing Japanese prints with an add button on one of them](docs/images/browse.png)
+![Research open on the right of a moodboard, showing Japanese prints on a museum website](docs/images/browse.png)
 
 Free, no account, works offline. Your projects stay on your computer.
 
 **Contents**
 
 - [Download](#download)
-- [New in 1.5](#new-in-15)
+- [New in 1.5.1](#new-in-151)
 - [What it looks like](#what-it-looks-like)
 - [Getting started](#getting-started)
 - [What you can do](#what-you-can-do)
@@ -57,13 +61,23 @@ Frames is made by people, not a company, so it isn't signed with a paid Apple or
 
 After that, Frames keeps itself up to date: when a new version is ready, a small orange dot appears on the Settings button, and it asks before installing. Your projects are kept.
 
+## New in 1.5.1
+
+- **Layout menu** instead of tabs above the workspace: five basic layouts, plus your own. It is in the menu bar on Mac and under the Frames logo on Windows.
+- **One menu per workspace** for its sections, Notes, Research and **Add Section**.
+- **Drag a workspace** by its top bar onto another to swap them.
+- **Research** has its own button, opens on the right and can be **locked** in place.
+- Fixes: the Mac window buttons are back, Settings fits the screen, and selected text is readable.
+
+The full list is in the [release notes](RELEASE_NOTES.md).
+
 ## New in 1.5
 
 The biggest update since Frames came out. Both apps now do the same things.
 
 - 🧠 **Mind maps** on Mac and Windows: branch ideas out from the middle, hang pictures from them, frame groups, fold branches.
 - 📝 **Notes** in Markdown beside your boards. Link a word to a picture, a section or another note, or drop something on a note to link it. Save a note as a `.md` file.
-- 🪟 **Split the window into areas**, like in Blender: each area shows a board, your notes or the browser. Save the layouts you like.
+- 🪟 **Split the window into areas**, like in Blender: each area shows a board, your notes or Research. Save the layouts you like.
 - 🌐 **A better browser**: tabs, YouTube, GifCities, Pinterest videos and carousels. Items you add appear on the board you clicked last.
 - ▶️ **YouTube on your boards**: videos play in place and you can capture a frame.
 - 🎞 **GIFs stay animated**, and pictures are stored as JPEG XL on Mac to save space.
@@ -72,12 +86,20 @@ The biggest update since Frames came out. Both apps now do the same things.
 - 🖤 **Black theme**, a new logo, and **keep the window on top** with an opacity slider.
 - 👋 **A short tour** on first launch (Help › Show Tour to see it again), and an orange dot on Settings when an update is waiting.
 
-The full list is in the [release notes](RELEASE_NOTES.md).
-
 ## What it looks like
 
-### Browse without leaving your board
-Look through Are.na, Pinterest or any website right inside Frames. Drag a picture onto your board, or press the **+** that appears on it. No downloads folder to sort through.
+### Research without leaving your board
+Look through Are.na, Pinterest or any website right inside Frames, with the **Research** button. Drag a picture onto your board, or press the **+** that appears on it. No downloads folder to sort through.
+
+### Mind map
+Branch ideas out from a central one. Spacing is automatic, each branch keeps its colour, and you can hang pictures from any idea, frame groups and fold branches.
+
+![A mind map with four coloured branches, some ending in pictures](docs/images/mindmap.png)
+
+### Notes
+Write in Markdown beside your boards. Link a word to a section, a picture or another note, drop a picture into the text, and tick off a list.
+
+![A note with a heading, links to other sections and a picture, open beside a moodboard](docs/images/notes.png)
 
 ### Moodboard
 Drop or paste images and videos, move them freely, add text, notes, colour chips and sketches.
@@ -104,7 +126,7 @@ Compare fonts side by side with your own sample text.
 
 <sub>Screenshots are from the Windows app. The Mac app has the same layout.</sub>
 
-<sub>Artworks shown are public domain (CC0) from the [Cleveland Museum of Art](https://www.clevelandart.org/open-access): [Wearing Blanket](https://clevelandart.org/art/1921.560); [Charles Sheeler, Church Street El](https://clevelandart.org/art/1977.43); [Tōshūsai Sharaku, actor Ichikawa Ebizō IV](https://clevelandart.org/art/1930.205); [Odilon Redon, Vase of Flowers](https://clevelandart.org/art/1958.46); [Theo van Rysselberghe, Poster for the Lembrée Gallery](https://clevelandart.org/art/1968.257); [Piet Mondrian, Composition with Red, Yellow, and Blue](https://clevelandart.org/art/1967.215); [Henri de Toulouse-Lautrec, May Milton](https://clevelandart.org/art/1952.10); [Fourth-Phase Chief Blanket Style Rug](https://clevelandart.org/art/1937.903); [Pim van Os, Geometric Abstraction](https://clevelandart.org/art/1993.143); [Louis Comfort Tiffany, Vase](https://clevelandart.org/art/1997.304); [Utagawa Hiroshige, Evening Snow at Kambara](https://clevelandart.org/art/1985.317); [Tunic Fragments with Bird-Headed Creature](https://clevelandart.org/art/2005.53); [Georgia O'Keeffe, Morning Glory with Black](https://clevelandart.org/art/1958.42); [Paul Gustav Fischer, poster for an exhibition of posters](https://clevelandart.org/art/2009.581); [Jaromír Funke, Composition](https://clevelandart.org/art/1986.38); [Raymond Jonson, Rock at Sea](https://clevelandart.org/art/2009.269). The prints in the browser are by Utagawa Hiroshige, shown on the Cleveland Museum of Art website.</sub>
+<sub>Artworks shown are public domain (CC0) from the [Cleveland Museum of Art](https://www.clevelandart.org/open-access): [Wearing Blanket](https://clevelandart.org/art/1921.560); [Charles Sheeler, Church Street El](https://clevelandart.org/art/1977.43); [Odilon Redon, Vase of Flowers](https://clevelandart.org/art/1958.46); [Theo van Rysselberghe, Poster for the Lembrée Gallery](https://clevelandart.org/art/1968.257); [Piet Mondrian, Composition with Red, Yellow, and Blue](https://clevelandart.org/art/1967.215); [Henri de Toulouse-Lautrec, May Milton](https://clevelandart.org/art/1952.10); [Fourth-Phase Chief Blanket Style Rug](https://clevelandart.org/art/1937.903); [Louis Comfort Tiffany, Vase](https://clevelandart.org/art/1997.304); [Utagawa Hiroshige, Evening Snow at Kambara](https://clevelandart.org/art/1985.317); [Tunic Fragments with Bird-Headed Creature](https://clevelandart.org/art/2005.53); [Georgia O'Keeffe, Morning Glory with Black](https://clevelandart.org/art/1958.42). The prints in the Research area are by Utagawa Hiroshige, shown on the Cleveland Museum of Art website.</sub>
 </details>
 
 ## Getting started
@@ -112,7 +134,7 @@ Compare fonts side by side with your own sample text.
 1. Open Frames. Click **New Project** in the sidebar and give it a name.
 2. A project starts with a moodboard. Click **+** to add a storyboard, colour palette or typography board or a mind map.
 3. Drag images or videos from your computer onto a board.
-4. Open the browser to look through Are.na, Pinterest or any website beside your board, and drag in what you like.
+4. Click **Research** to look through Are.na, Pinterest or any website beside your board, and drag in what you like.
 5. Use the share button to export.
 
 ## What you can do
@@ -124,7 +146,7 @@ Compare fonts side by side with your own sample text.
 | **Storyboard** | Drag to reorder, scene headings, blank frames to draw on, soundtrack, present |
 | **Mind map** | Branch ideas out from the middle, hang pictures from them, frame groups, fold branches |
 | **Notes** | Write in Markdown beside your boards, link words to a picture, a section or another note, save a note as Markdown |
-| **Your layout** | Split the window into areas, choose what each one shows, and save layouts you like |
+| **Your layout** | Split the window into areas, choose what each one shows, drag them to swap places, pick or save layouts in the Layout menu |
 | **Video** | Play videos on boards, crop them; YouTube links play in place and you can capture a frame |
 | **Export** | Moodboard as PNG, storyboard as PDF or MP4, shot list as CSV, whole project as a pitch deck |
 | **Organise** | Search across projects, tags and sources, templates, copy, paste or drag between boards and areas |
@@ -138,7 +160,8 @@ Compare fonts side by side with your own sample text.
 | New project | ⌘N | Ctrl+N |
 | New section | ⌘T | Ctrl+T |
 | Search all projects | ⌘F | Ctrl+F |
-| Show or hide the browser | ⇧⌘A | Ctrl+Shift+A |
+| Show or hide Research | ⇧⌘A | Ctrl+Shift+A |
+| Switch layout | ⌘1 to ⌘9 | Ctrl+1 to Ctrl+9 |
 | Show or hide the sidebar | ⌃⌘S | Ctrl+Alt+S |
 | Present a storyboard | ⌘↩ | Ctrl+Enter |
 | Export | ⌘E | Ctrl+E |

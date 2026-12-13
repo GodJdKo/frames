@@ -125,7 +125,7 @@ final class UpdateTests: XCTestCase {
 final class ReleaseNotesTests: XCTestCase {
     func testOnlyWhatChangedIsShown() {
         let body = "## What's new\r\n- Fixed **A**\r\n- Fixed B\r\n\r\n\r\n\r\n## Choose your download below, under Assets\r\n\r\n| Mac | x |"
-        XCTAssertEqual(UpdateFeed.whatsNew(in: body), "• Fixed **A**\n• Fixed B")
+        XCTAssertEqual(UpdateFeed.whatsNew(in: body), "• Fixed A\n• Fixed B")
         XCTAssertEqual(UpdateFeed.whatsNew(in: ""), "")
         XCTAssertLessThanOrEqual(UpdateFeed.whatsNew(in: String(repeating: "word ", count: 1000)).count, 1201)
     }

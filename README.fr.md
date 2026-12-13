@@ -10,8 +10,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/fuckofflee/frames/releases/latest/download/Frames-Mac.zip"><b>⬇ Mac</b></a> ·
-  <a href="https://github.com/fuckofflee/frames/releases/latest/download/Frames-Windows-Setup.exe"><b>⬇ Windows</b></a> ·
+  <a href="https://github.com/fuckofflee/frames/releases/latest/download/Frames-Mac.zip"><img src="docs/images/download-mac-fr.svg" width="270" alt="Télécharger Frames pour Mac"></a>
+  &nbsp;&nbsp;
+  <a href="https://github.com/fuckofflee/frames/releases/latest/download/Frames-Windows-Setup.exe"><img src="docs/images/download-windows-fr.svg" width="270" alt="Télécharger Frames pour Windows"></a>
+</p>
+
+<p align="center">
   <a href="https://fuckofflee.github.io/frames/fr.html">Site web</a> ·
   <a href="#donnez-nous-votre-avis">Donner son avis</a> ·
   <a href="#pour-les-développeurs">Pour les développeurs</a>
@@ -19,16 +23,16 @@
 
 <p align="center"><a href="README.md">English</a> · <b>Français</b></p>
 
-<p align="center"><sub>Version 1.5 · <a href="#nouveau-dans-la-15">Nouveautés</a> · <a href="docs/etat-du-projet.md">Où en est le projet</a></sub></p>
+<p align="center"><sub>Version 1.5.1 · <a href="#nouveau-dans-la-151">Nouveautés</a> · <a href="docs/etat-du-projet.md">Où en est le projet</a></sub></p>
 
-![Le navigateur intégré ouvert à côté d’un moodboard, montrant des estampes japonaises avec un bouton d’ajout sur l’une d’elles](docs/images/browse.png)
+![Recherche ouverte à droite d’un moodboard, montrant des estampes japonaises sur le site d’un musée](docs/images/browse.png)
 
 Gratuit, sans compte, fonctionne hors ligne. Vos projets restent sur votre ordinateur.
 
 **Sommaire**
 
 - [Télécharger](#télécharger)
-- [Nouveau dans la 1.5](#nouveau-dans-la-15)
+- [Nouveau dans la 1.5.1](#nouveau-dans-la-151)
 - [Aperçu](#aperçu)
 - [Premiers pas](#premiers-pas)
 - [Ce que vous pouvez faire](#ce-que-vous-pouvez-faire)
@@ -57,13 +61,23 @@ Frames est fait par des personnes, pas par une entreprise : il n’est donc pas 
 
 Ensuite, Frames se tient à jour tout seul : quand une nouvelle version est prête, un petit point orange apparaît sur le bouton des réglages, et il demande avant d’installer. Vos projets sont conservés.
 
+## Nouveau dans la 1.5.1
+
+- **Un menu Disposition** à la place des onglets au-dessus de l’espace de travail : cinq dispositions de base, plus les vôtres. Il est dans la barre des menus sur Mac et sous le logo Frames sous Windows.
+- **Un seul menu par zone** pour ses sections, les notes, Recherche et **Ajouter une section**.
+- **Glissez une zone** par sa barre du haut sur une autre pour les échanger.
+- **Recherche** a son propre bouton, s’ouvre à droite et peut être **verrouillée** en place.
+- Corrections : les boutons de fenêtre sont de retour sur Mac, les réglages tiennent à l’écran et le texte sélectionné est lisible.
+
+La liste complète est dans les [notes de version](RELEASE_NOTES.md) (en anglais).
+
 ## Nouveau dans la 1.5
 
 La plus grosse mise à jour depuis la sortie de Frames. Les deux apps font maintenant les mêmes choses.
 
 - 🧠 **Cartes mentales** sur Mac et Windows : des idées qui partent du centre, des images accrochées, des groupes encadrés, des branches repliables.
 - 📝 **Notes** en Markdown à côté de vos planches. Reliez un mot à une image, une section ou une autre note, ou déposez quelque chose sur une note pour le relier. Enregistrez une note en fichier `.md`.
-- 🪟 **Découpez la fenêtre en zones**, comme dans Blender : chaque zone affiche une planche, vos notes ou le navigateur. Gardez les dispositions qui vous plaisent.
+- 🪟 **Découpez la fenêtre en zones**, comme dans Blender : chaque zone affiche une planche, vos notes ou Recherche. Gardez les dispositions qui vous plaisent.
 - 🌐 **Un meilleur navigateur** : onglets, YouTube, GifCities, vidéos et carrousels Pinterest. Ce que vous ajoutez arrive sur la dernière planche cliquée.
 - ▶️ **YouTube sur vos planches** : les vidéos se lisent sur place et vous pouvez capturer une image.
 - 🎞 **Les GIF restent animés**, et sur Mac les images sont stockées en JPEG XL pour prendre moins de place.
@@ -72,12 +86,20 @@ La plus grosse mise à jour depuis la sortie de Frames. Les deux apps font maint
 - 🖤 **Thème noir**, un nouveau logo, et **fenêtre toujours au premier plan** avec un curseur d’opacité.
 - 👋 **Une courte visite guidée** au premier lancement (Aide › Afficher la visite pour la revoir), et un point orange sur Réglages quand une mise à jour attend.
 
-La liste complète est dans les [notes de version](RELEASE_NOTES.md) (en anglais).
-
 ## Aperçu
 
-### Naviguez sans quitter votre planche
-Parcourez Are.na, Pinterest ou n’importe quel site directement dans Frames. Glissez une image sur votre planche, ou cliquez sur le **+** qui apparaît dessus. Plus de dossier de téléchargements à trier.
+### Cherchez sans quitter votre planche
+Parcourez Are.na, Pinterest ou n’importe quel site directement dans Frames, avec le bouton **Recherche**. Glissez une image sur votre planche, ou cliquez sur le **+** qui apparaît dessus. Plus de dossier de téléchargements à trier.
+
+### Carte mentale
+Faites partir des idées d’une idée centrale. L’espacement est automatique, chaque branche garde sa couleur, et vous pouvez accrocher des images à une idée, encadrer des groupes et replier des branches.
+
+![Une carte mentale avec quatre branches de couleur, certaines terminées par des images](docs/images/mindmap.png)
+
+### Notes
+Écrivez en Markdown à côté de vos planches. Reliez un mot à une section, une image ou une autre note, placez une image dans le texte et cochez une liste.
+
+![Une note avec un titre, des liens vers d’autres sections et une image, ouverte à côté d’un moodboard](docs/images/notes.png)
 
 ### Moodboard
 Déposez ou collez des images et des vidéos, déplacez-les librement, ajoutez du texte, des notes, des pastilles de couleur et des croquis.
@@ -104,7 +126,7 @@ Comparez des polices côte à côte avec votre propre texte d’exemple.
 
 <sub>Les captures viennent de l’application Windows. L’application Mac a la même disposition.</sub>
 
-<sub>Les œuvres visibles dans les captures sont dans le domaine public (CC0), issues du [Cleveland Museum of Art](https://www.clevelandart.org/open-access) : [Wearing Blanket](https://clevelandart.org/art/1921.560) ; [Charles Sheeler, Church Street El](https://clevelandart.org/art/1977.43) ; [Tōshūsai Sharaku, l’acteur Ichikawa Ebizō IV](https://clevelandart.org/art/1930.205) ; [Odilon Redon, Vase de fleurs](https://clevelandart.org/art/1958.46) ; [Theo van Rysselberghe, affiche pour la galerie Lembrée](https://clevelandart.org/art/1968.257) ; [Piet Mondrian, Composition avec rouge, jaune et bleu](https://clevelandart.org/art/1967.215) ; [Henri de Toulouse-Lautrec, May Milton](https://clevelandart.org/art/1952.10) ; [Fourth-Phase Chief Blanket Style Rug](https://clevelandart.org/art/1937.903) ; [Pim van Os, Geometric Abstraction](https://clevelandart.org/art/1993.143) ; [Louis Comfort Tiffany, Vase](https://clevelandart.org/art/1997.304) ; [Utagawa Hiroshige, Neige du soir à Kambara](https://clevelandart.org/art/1985.317) ; [Tunic Fragments with Bird-Headed Creature](https://clevelandart.org/art/2005.53) ; [Georgia O'Keeffe, Morning Glory with Black](https://clevelandart.org/art/1958.42) ; [Paul Gustav Fischer, affiche pour une exposition d’affiches](https://clevelandart.org/art/2009.581) ; [Jaromír Funke, Composition](https://clevelandart.org/art/1986.38) ; [Raymond Jonson, Rock at Sea](https://clevelandart.org/art/2009.269). Les estampes affichées dans le navigateur sont d’Utagawa Hiroshige, présentées sur le site du Cleveland Museum of Art.</sub>
+<sub>Les œuvres visibles dans les captures sont dans le domaine public (CC0), issues du [Cleveland Museum of Art](https://www.clevelandart.org/open-access) : [Wearing Blanket](https://clevelandart.org/art/1921.560) ; [Charles Sheeler, Church Street El](https://clevelandart.org/art/1977.43) ; [Odilon Redon, Vase de fleurs](https://clevelandart.org/art/1958.46) ; [Theo van Rysselberghe, affiche pour la galerie Lembrée](https://clevelandart.org/art/1968.257) ; [Piet Mondrian, Composition avec rouge, jaune et bleu](https://clevelandart.org/art/1967.215) ; [Henri de Toulouse-Lautrec, May Milton](https://clevelandart.org/art/1952.10) ; [Fourth-Phase Chief Blanket Style Rug](https://clevelandart.org/art/1937.903) ; [Louis Comfort Tiffany, Vase](https://clevelandart.org/art/1997.304) ; [Utagawa Hiroshige, Neige du soir à Kambara](https://clevelandart.org/art/1985.317) ; [Tunic Fragments with Bird-Headed Creature](https://clevelandart.org/art/2005.53) ; [Georgia O'Keeffe, Morning Glory with Black](https://clevelandart.org/art/1958.42). Les estampes affichées dans Recherche sont d’Utagawa Hiroshige, présentées sur le site du Cleveland Museum of Art.</sub>
 </details>
 
 ## Premiers pas
@@ -112,7 +134,7 @@ Comparez des polices côte à côte avec votre propre texte d’exemple.
 1. Ouvrez Frames. Cliquez sur **Nouveau projet** dans la barre latérale et donnez-lui un nom.
 2. Un projet commence par un moodboard. Cliquez sur **+** pour ajouter un storyboard, une palette de couleurs ou une planche typographique ou une carte mentale.
 3. Glissez des images ou des vidéos de votre ordinateur sur une planche.
-4. Ouvrez le navigateur pour explorer Are.na, Pinterest ou n’importe quel site à côté de votre planche, et glissez-y ce qui vous plaît.
+4. Cliquez sur **Recherche** pour explorer Are.na, Pinterest ou n’importe quel site à côté de votre planche, et glissez-y ce qui vous plaît.
 5. Utilisez le bouton de partage pour exporter.
 
 ## Ce que vous pouvez faire
@@ -124,7 +146,7 @@ Comparez des polices côte à côte avec votre propre texte d’exemple.
 | **Storyboard** | Réordonner par glisser-déposer, titres de scène, vignettes vierges à dessiner, bande-son, présentation |
 | **Carte mentale** | Faire partir des idées du centre, y accrocher des images, encadrer des groupes, replier des branches |
 | **Notes** | Écrire en Markdown à côté de vos planches, relier des mots à une image, une section ou une autre note, enregistrer une note en Markdown |
-| **Votre disposition** | Diviser la fenêtre en zones, choisir ce que chacune affiche, garder les dispositions qui vous plaisent |
+| **Votre disposition** | Diviser la fenêtre en zones, choisir ce que chacune affiche, les glisser pour les échanger, choisir ou enregistrer des dispositions dans le menu Disposition |
 | **Vidéo** | Lire et recadrer des vidéos sur les planches ; les liens YouTube se lisent sur place et vous pouvez en capturer une image |
 | **Exporter** | Moodboard en PNG, storyboard en PDF ou MP4, liste des plans en CSV, projet entier en dossier de présentation |
 | **Organiser** | Recherche dans tous les projets, mots-clés et sources, modèles, copier, coller ou glisser entre planches et zones |
@@ -138,7 +160,8 @@ Comparez des polices côte à côte avec votre propre texte d’exemple.
 | Nouveau projet | ⌘N | Ctrl+N |
 | Nouvelle section | ⌘T | Ctrl+T |
 | Rechercher dans tous les projets | ⌘F | Ctrl+F |
-| Afficher ou masquer le navigateur | ⇧⌘A | Ctrl+Maj+A |
+| Afficher ou masquer Recherche | ⇧⌘A | Ctrl+Maj+A |
+| Changer de disposition | ⌘1 à ⌘9 | Ctrl+1 à Ctrl+9 |
 | Afficher ou masquer la barre latérale | ⌃⌘S | Ctrl+Alt+S |
 | Présenter un storyboard | ⌘↩ | Ctrl+Entrée |
 | Exporter | ⌘E | Ctrl+E |
