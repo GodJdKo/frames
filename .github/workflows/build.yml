@@ -1,5 +1,6 @@
 # Builds both apps on every push to fuckofflee/frames and on every pull request, except one that only changes documentation, screenshots, the website or the licence.
-# Pushing a tag such as v1.0.0 always builds, and also publishes them as a download.
+# A push to main whose version (windows/package.json) has no release yet publishes one, tagging it itself.
+# So to release: raise the version, rewrite RELEASE_NOTES.md and push main. Pushing a tag such as v1.0.0 also works.
 name: Build
 on:
   push:
@@ -52,7 +53,8 @@ jobs:
       - name: Build the app
         shell: bash
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then export VERSION="${GITHUB_REF_NAME#v}"; fi
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then export VERSION="${GITHUB_REF_NAME#v}"
+          else export VERSION="$(node -p "require('../windows/package.json').version")"; fi
           bash scripts/build_app.sh
         env: { ARCHS: '--arch arm64 --arch x86_64' } # one app for Apple silicon and Intel
       - run: ditto -c -k --keepParent build/Frames.app build/Frames-Mac.zip
@@ -60,19 +62,25 @@ jobs:
         with: { name: Frames-Mac, path: mac/build/Frames-Mac.zip, if-no-files-found: error }
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'fuckofflee/frames')
     needs: [windows, mac]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
-        with: { sparse-checkout: RELEASE_NOTES.md, sparse-checkout-cone-mode: false }
+        with: { sparse-checkout: "RELEASE_NOTES.md\nwindows/package.json", sparse-checkout-cone-mode: false }
       - uses: actions/download-artifact@v8
         with: { path: downloads, merge-multiple: true }
       - name: Publish the release
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then TAG="$GITHUB_REF_NAME"
+          else TAG="v$(jq -r .version windows/package.json)"; fi
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "$TAG is already released. Raise the version in windows/package.json to publish a new one."
+            exit 0
+          fi
           # What changed comes first: installed copies show everything above the download table.
           cp RELEASE_NOTES.md notes.md
           cat >> notes.md <<'NOTES'
@@ -89,4 +97,4 @@ jobs:
           **First launch.** Mac: open Frames, then System Settings › Privacy & Security › Open Anyway.
           Windows: More info › Run anyway.
           NOTES
-          gh release create "$GITHUB_REF_NAME" downloads/* --repo "$GITHUB_REPOSITORY" --title "Frames ${GITHUB_REF_NAME#v} for Mac and Windows" --notes-file notes.md
+          gh release create "$TAG" downloads/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Frames ${TAG#v} for Mac and Windows" --notes-file notes.md
