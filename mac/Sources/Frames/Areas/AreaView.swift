@@ -352,7 +352,7 @@ struct AreaMenu: View {
             item(Text(AreaKind.browse.title), AreaKind.browse.symbol, selected: area.kind == .browse) { areas.setKind(area.id, .browse) }
             Divider()
             Menu {
-                ForEach(SectionKind.allCases, id: \.self) { kind in
+                ForEach(SectionKind.addable, id: \.self) { kind in
                     Button { show(Self.newSection(kind, in: project, store: store)) } label: {
                         Label(LocalizedStringKey(kind.title), systemImage: kind.symbol)
                     }

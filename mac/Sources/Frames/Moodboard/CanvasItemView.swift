@@ -12,6 +12,18 @@ enum TextMetrics {
         return ceil(bounds.height) + 8
     }
 
+    /// The height a text element needs at its own width, in its own typeface.
+    static func height(_ item: CanvasItem) -> CGFloat {
+        guard case .text(let string, let size) = item.content else { return item.frame.height }
+        var measured = string.isEmpty ? " " : string
+        if measured.hasSuffix("\n") { measured += " " }
+        let bounds = (measured as NSString).boundingRect(
+            with: CGSize(width: item.frame.width - 8, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading],
+            attributes: [.font: item.textFont(size: item.textPoints ?? size.points)])
+        return ceil(bounds.height) + 8
+    }
+
     /// A mind map node is as wide as its text on one line, within limits.
     static func nodeWidth(_ string: String, points: CGFloat) -> CGFloat {
         let longest = string.split(separator: "\n", omittingEmptySubsequences: false).map { line in
@@ -46,6 +58,8 @@ struct CanvasItemView: View {
     var node: NodeLook? = nil
     /// Mind map: Tab while writing adds a branch below.
     var onTab: (() -> Void)? = nil
+    /// Mind map mode: dragging from the thick edge of a hovered element pulls a string out of it.
+    var onLink: ((CGPoint, Bool) -> Void)? = nil
 
     @Environment(\.accent) private var accent
     @State private var hovering = false
@@ -75,7 +89,17 @@ struct CanvasItemView: View {
                         .allowsHitTesting(false)
                 }
             }
+            .overlay {
+                // Mind map mode: the edge of what is under the pointer thickens a lot; pull from it to link.
+                if onLink != nil && hovering {
+                    RoundedRectangle(cornerRadius: cornerRadius == 0 ? 4 : cornerRadius + 3, style: .continuous)
+                        .strokeBorder(accent.opacity(0.75), lineWidth: 6)
+                        .padding(-5)
+                        .allowsHitTesting(false)
+                }
+            }
             .onHover { hovering = $0 }
+            .overlay { if let onLink { linkEdge(onLink) } }
             .overlay { if showsHandles { handles } }
             .overlay(alignment: .top) { if showsHandles { rotateHandle } }
             .overlay(alignment: .bottomLeading) {
@@ -118,7 +142,8 @@ struct CanvasItemView: View {
                     }
                 }
         case .text(_, let textSize):
-            let font = Font.system(size: (item.textPoints ?? textSize.points) * scale)
+            let font = Font(item.textFont(size: max((item.textPoints ?? textSize.points) * scale, 1)))
+            let align = item.align ?? .left
             Group {
                 if editing == .text(item.id) {
                     FocusedField(prompt: node == nil ? "Write something" : "Idea", text: $text, onFinish: onFinishEditing,
@@ -128,8 +153,10 @@ struct CanvasItemView: View {
                 }
             }
             .font(font)
+            .multilineTextAlignment(align == .center ? .center : align == .right ? .trailing : .leading)
             .foregroundStyle(item.color.map { Color.accent(from: $0) } ?? .primary)
-            .frame(width: max(screenSize.width - 8 * scale, 1), alignment: .topLeading)
+            .frame(width: max(screenSize.width - 8 * scale, 1),
+                   alignment: align == .center ? .top : align == .right ? .topTrailing : .topLeading)
             .fixedSize(horizontal: false, vertical: true)
             .padding(4 * scale)
         }
@@ -181,6 +208,20 @@ struct CanvasItemView: View {
             .frame(width: max(screenSize.width, 140), alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    /// A band along the edge: dragging from it pulls a string to another element.
+    private func linkEdge(_ onLink: @escaping (CGPoint, Bool) -> Void) -> some View {
+        Color.clear
+            .padding(-8)
+            .contentShape(EdgeBand(width: 9), eoFill: true)
+            .onHover { inside in
+                if inside { NSCursor.crosshair.push() } else { NSCursor.pop() }
+            }
+            .highPriorityGesture(DragGesture(minimumDistance: 2, coordinateSpace: .named(space))
+                .onChanged { onLink($0.location, false) }
+                .onEnded { onLink($0.location, true) })
+            .help("Drag from the edge to link to another element")
     }
 
     private var rotateHandle: some View {
@@ -246,5 +287,17 @@ struct FocusedField: View {
         .onAppear { DispatchQueue.main.async { focused = true } }
         .onExitCommand(perform: onFinish)
         .onChange(of: focused) { was, now in if was && !now { onFinish() } }
+    }
+}
+
+/// The edge of a rectangle, `width` wide on each side of the line, filled even-odd.
+struct EdgeBand: Shape {
+    let width: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path(rect)
+        let inner = rect.insetBy(dx: width * 2, dy: width * 2)
+        if inner.width > 0 && inner.height > 0 { path.addRect(inner) }
+        return path
     }
 }

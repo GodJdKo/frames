@@ -272,6 +272,7 @@ export function scaleItems(m: Moodboard, ids: Set<UUID>, factor: number, measure
       const h = textHeight(i.content.text._0, textPoints[i.content.text._1] * next, w, measure)
       i.frame = rect(cx - w / 2, cy - h / 2, w, h)
       setFontScale(i, next)
+      delete i.textStyle
     } else if ('drawing' in i.content) {
       const w = Math.max(rw(i.frame) * factor, 4), h = Math.max(rh(i.frame) * factor, 4)
       i.frame = rect(cx - w / 2, cy - h / 2, w, h)
@@ -281,7 +282,7 @@ export function scaleItems(m: Moodboard, ids: Set<UUID>, factor: number, measure
 export function recolor(m: Moodboard, ids: Set<UUID>, hex: string) {
   for (const i of m.items) {
     if (!ids.has(i.id)) continue
-    if ('text' in i.content) i.color = hex
+    if ('text' in i.content) { i.color = hex; delete i.textStyle }
     else if ('drawing' in i.content) for (const s of i.content.drawing._0.strokes) s.color = hex
   }
 }
@@ -332,7 +333,9 @@ export function eraseAt(m: Moodboard, p: Point, radius: number) {
 
 // MARK: Typography
 
-export const specimenHeight = (s: FontSpecimen, width: number) => 22 + Math.max(1, Math.ceil((s.sample.length * s.points * 0.52) / Math.max(width, 1))) * s.points * 1.3
+/** The sample is shown twice side by side, black on white and white on black, because type looks heavier light on dark. */
+export const specimenHeight = (s: FontSpecimen, width: number) =>
+  22 + 16 + Math.max(1, Math.ceil((s.sample.length * s.points * 0.52) / Math.max((width - 6) / 2 - 16, 1))) * s.points * 1.3
 export function addSpecimens(m: Moodboard, list: FontSpecimen[], origin: Point): Set<UUID> {
   const width = 520
   let y = origin[1]

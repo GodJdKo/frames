@@ -46,6 +46,9 @@ struct MoodboardView: View {
     /// One press of + or -, so holding it on to the very top or bottom undoes as one step.
     @State private var layerPress = ""
     @State private var layerHeld = false
+    /// The bar above the selection: its colour and text settings panels.
+    @State private var showsColours = false
+    @State private var showsTextSettings = false
 
     private static let lift = Animation.spring(response: 0.28, dampingFraction: 0.72)
     private static let settleSpring = Animation.spring(response: 0.38, dampingFraction: 0.78)
@@ -99,7 +102,6 @@ struct MoodboardView: View {
                 VStack(spacing: 0) {
                     if board.purpose == .typography { typographyBar }
                     if board.isMindMap { mindBar }
-                    colourBar
                 }
             }
         }
@@ -168,8 +170,11 @@ struct MoodboardView: View {
         let next = min(max(before * Double(dragged / max(item.frame.width, 1)), Moodboard.fontScaleRange.lowerBound),
                        Moodboard.fontScaleRange.upperBound)
         let width = item.frame.width * CGFloat(next / before)
+        var measured = item
+        measured.fontScale = next
+        measured.frame.size.width = width
         let frame = CGRect(x: corner.isLeft ? item.frame.maxX - width : item.frame.minX, y: item.frame.minY, width: width,
-                           height: TextMetrics.height(string, points: textSize.points * CGFloat(next), width: width))
+                           height: TextMetrics.height(measured))
         return (frame, next)
     }
 
@@ -226,7 +231,10 @@ struct MoodboardView: View {
             },
             space: Self.space,
             node: nodeLook(item),
-            onTab: board.isMindMap ? { addMindChild(of: item.id) } : nil)
+            onTab: board.isMindMap ? { addMindChild(of: item.id) } : nil,
+            onLink: board.isMindMap && editing == nil && !sketching ? { location, ended in
+                pullString(from: item.id, to: location, moved: true, ended: ended)
+            } : nil)
         .frame(width: rect.width, height: rect.height, alignment: .topLeading)
         // Extends past the edges so the corner and rotate handles can be grabbed.
         .contentShape(HandleArea(active: selection == [item.id]))
@@ -464,30 +472,12 @@ struct MoodboardView: View {
             }
             Divider()
         }
-        if case .text(let string, let current) = item.content {
+        if case .text = item.content {
             Button("Edit Text") { selection = [item.id]; editing = .text(item.id) }
-            Menu("Text Size") {
-                ForEach(TextSize.allCases, id: \.self) { value in
-                    Toggle(LocalizedStringKey(value.rawValue.capitalized), isOn: Binding(get: { value == current && item.fontScale == nil }, set: { _ in
-                        edit { $0.update(item.id) {
-                            $0.content = .text(string, value)
-                            $0.fontScale = nil
-                            $0.frame.size.height = TextMetrics.height(string, points: value.points, width: $0.frame.width)
-                        } }
-                    }))
-                }
-            }
         } else {
             Button(item.note.isEmpty ? "Add Note" : "Edit Note") { selection = [item.id]; editing = .note(item.id) }
         }
         if case .swatch(let hex) = item.content { Button("Copy \(hex)") { copyText(hex) } }
-        if colourableContent(item) {
-            Menu("Colour") {
-                ForEach(Array(zip(ColorRow.swatches, ["Black", "White", "Grey", "Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Pink"])), id: \.0) { hex, name in
-                    Button(name) { recolour(targets, hex) }
-                }
-            }
-        }
         if let asset = item.asset {
             Button("Replace…") { replace(item.id) }
             Button("Crop…") { sheet = .crop(item: item.id) }
@@ -515,13 +505,6 @@ struct MoodboardView: View {
         Button("Duplicate") { duplicate(targets) }
         Divider()
         Button("Delete", role: .destructive) { delete(targets) }
-    }
-
-    private func colourableContent(_ item: CanvasItem) -> Bool {
-        switch item.content {
-        case .text, .drawing: true
-        case .image, .swatch, .font: false
-        }
     }
 
     // MARK: Canvas
@@ -648,6 +631,7 @@ struct MoodboardView: View {
                         .transition(.opacity)
                 }
                 if board.isMindMap { mindHandles }
+                if !sketching, interaction == nil, marquee == nil, linkDrag == nil { selectionBar }
             }
             if let x = guides.vertical {
                 Rectangle().fill(accent).frame(width: 1, height: geo.size.height)
@@ -680,7 +664,7 @@ struct MoodboardView: View {
 
     /// Right-click on an empty spot: what the bar offers, where the click was.
     @ViewBuilder private var emptySpotMenu: some View {
-        if !board.isMindMap && board.purpose != .typography && !sketching {
+        if board.purpose != .typography && !sketching {
             let point = viewport.toCanvas(menuPoint ?? center)
             Button("Add Images or Videos…") {
                 let chosen = MediaImport.chooseFiles()
@@ -736,9 +720,14 @@ struct MoodboardView: View {
                     withAnimation(.snappy) { edit { $0.autoArrange(ids) } }
                 }
             }
-            if selection.count > 1 {
-                Menu { arrangeMenu(selection) } label: { Image(systemName: "align.horizontal.left") }
-                    .help("Align, distribute and group")
+            if board.purpose != .typography {
+                Button(action: toggleMindMapMode) {
+                    Image(systemName: "point.3.connected.trianglepath.dotted")
+                        .frame(width: 26, height: 22)
+                        .accentSelection(board.isMindMap, radius: 6)
+                }
+                .help(board.isMindMap ? "Mind map mode on: pull a string from the edge of an element to link it to another"
+                                      : "Mind map mode: link elements with strings")
             }
             Menu {
                 Button("Moodboard Image (PNG)…") { FileActions.exportSection(store: store) }
@@ -781,7 +770,7 @@ struct MoodboardView: View {
                 b.update(item.id) { $0.content = .text(string, textSize) }
                 guard let points = b.items.first(where: { $0.id == item.id })?.textPoints else { return }
                 if isMindMap { b.resizeNode(item.id, toWidth: TextMetrics.nodeWidth(string, points: points)) }
-                b.update(item.id) { $0.frame.size.height = TextMetrics.height(string, points: points, width: $0.frame.width) }
+                b.update(item.id) { $0.frame.size.height = TextMetrics.height($0) }
             }
         })
     }
@@ -832,32 +821,139 @@ struct MoodboardView: View {
         points = []
     }
 
-    /// Appears when the selection can take a colour: text and sketches.
-    @ViewBuilder private var colourBar: some View {
-        let colourable = board.items.filter { item in
-            guard selection.contains(item.id) else { return false }
-            switch item.content {
-            case .text, .drawing: return true
-            case .image, .swatch, .font: return false
+    // MARK: The bar above the selection
+
+    /// Settings appear where they are useful: just above what is selected, with only what fits it.
+    /// Text gets colour, size, weight, alignment, style and a gear for everything else; sketches get
+    /// colour and size; a picture gets its own tools; several elements get arranging and grouping.
+    @ViewBuilder private var selectionBar: some View {
+        let chosen = shownItems.filter { selection.contains($0.id) }
+        if !chosen.isEmpty, size.width > 0 {
+            let box = viewport.toScreen(CanvasGeometry.union(chosen.map { displayedFrame($0) }))
+            // Clear of the rotate handle of a single element, and below it when there is no room above.
+            let lift: CGFloat = chosen.count == 1 ? 66 : 44
+            let y = box.minY - lift >= 44 ? box.minY - lift : min(box.maxY + 44, size.height - 70)
+            let x = min(max(box.midX, 220), max(size.width - 220, 220))
+            FloatingBar { selectionControls(chosen) }
+                .position(x: x, y: y)
+                .transition(.opacity)
+        }
+    }
+
+    @ViewBuilder private func selectionControls(_ chosen: [CanvasItem]) -> some View {
+        let ids = Set(chosen.map(\.id))
+        let texts = chosen.filter { if case .text = $0.content { true } else { false } }
+        let sketches = chosen.filter { if case .drawing = $0.content { true } else { false } }
+        let colourable = texts + sketches
+        let allText = !texts.isEmpty && texts.count == chosen.count
+        if !colourable.isEmpty {
+            Button { showsColours.toggle() } label: {
+                Circle().fill(colourable.first?.color.map { Color.accent(from: $0) } ?? Color.primary)
+                    .frame(width: 14, height: 14)
+                    .overlay(Circle().strokeBorder(Color.primary.opacity(0.3)))
+                    .frame(width: 20, height: 22)
+                    .contentShape(Rectangle())
+            }
+            .help(allText ? "Text colour" : "Colour")
+            .popover(isPresented: $showsColours, arrowEdge: .top) {
+                VStack(alignment: .leading, spacing: 10) {
+                    ColorRow(selected: colourable.first?.color) { hex in recolour(Set(colourable.map(\.id)), hex) }
+                    if colourable.contains(where: { $0.color != nil }) {
+                        Button("Theme colour") { edit { b in for item in colourable { b.update(item.id) { $0.color = nil; $0.textStyle = nil } } } }
+                            .buttonStyle(.link)
+                    }
+                }
+                .padding(12)
+            }
+            BarButton(symbol: "textformat.size.smaller", help: "Smaller") { resize(Set(colourable.map(\.id)), by: 1 / 1.15) }
+            if let points = texts.first?.textPoints, allText {
+                Text("\(Int(points.rounded()))").monospacedDigit().frame(minWidth: 20)
+            }
+            BarButton(symbol: "textformat.size.larger", help: "Larger") { resize(Set(colourable.map(\.id)), by: 1.15) }
+        }
+        if allText {
+            let first = texts[0]
+            Divider().frame(height: 14)
+            barToggle("bold", help: "Bold", on: first.bold == true) { on in restyle(ids) { $0.bold = on ? true : nil } }
+            barToggle("italic", help: "Italic", on: first.italic == true) { on in restyle(ids) { $0.italic = on ? true : nil } }
+            let align = first.align ?? .left
+            let next: TextAlign = align == .left ? .center : align == .center ? .right : .left
+            BarButton(symbol: TextSettingsPanel.symbol(align), help: "Alignment") {
+                restyle(ids) { $0.align = next == .left ? nil : next }
+            }
+            Menu {
+                ForEach(store.library.styles) { style in
+                    Toggle(LocalizedStringKey(style.name), isOn: Binding(get: { first.textStyle == style.id }, set: { _ in applyStyle(style, to: ids) }))
+                }
+            } label: {
+                Text(LocalizedStringKey(store.library.styles.first { $0.id == first.textStyle }?.name ?? "Style")).lineLimit(1)
+            }
+            .help("Text style")
+            BarButton(symbol: "slider.horizontal.3", help: "Font, styles and more") { showsTextSettings.toggle() }
+                .popover(isPresented: $showsTextSettings, arrowEdge: .top) {
+                    TextSettingsPanel(
+                        items: texts, styles: store.library.styles,
+                        change: { change in restyle(ids, change) },
+                        setPoints: { points in
+                            edit(coalescing: "points-\(ids.hashValue)") { $0.setTextPoints(ids, points) { TextMetrics.height($0) } }
+                        },
+                        applyStyle: { applyStyle($0, to: ids) },
+                        saveStyle: { style in store.edit { $0.saveStyle(style) { TextMetrics.height($0) } } },
+                        deleteStyle: { id in store.edit { $0.deleteStyle(id) } })
+                }
+        }
+        if chosen.count == 1, let item = chosen.first, let asset = item.asset {
+            if !colourable.isEmpty { Divider().frame(height: 14) }
+            BarButton(symbol: "crop", help: "Crop") { sheet = .crop(item: item.id) }
+            BarButton(symbol: "swatchpalette", help: "Colour palette") { sheet = .palette(asset, item: item.id) }
+            BarButton(symbol: "note.text", help: item.note.isEmpty ? "Add note" : "Edit note") { editing = .note(item.id) }
+            BarButton(symbol: "info.circle", help: "Details & tags") { sheet = .info(asset) }
+        }
+        if chosen.count == 1, case .swatch(let hex) = chosen[0].content {
+            BarButton(symbol: "doc.on.doc", help: "Copy \(hex)") { copyText(hex) }
+        }
+        if chosen.count > 1 {
+            if !colourable.isEmpty { Divider().frame(height: 14) }
+            Menu { arrangeMenu(selection) } label: { Image(systemName: "align.horizontal.left") }
+                .help("Align, distribute and group")
+            BarButton(symbol: "rectangle.dashed", help: "Frame the selection as a group (⌘G)") { frameGroup(selection) }
+        }
+        if board.isMindMap, chosen.contains(where: { board.parent(of: $0.id) != nil }) {
+            BarButton(symbol: "scissors", help: "Detach from Branch") {
+                withAnimation(Self.settleSpring) { edit { $0.unlink(ids) } }
             }
         }
-        if !colourable.isEmpty {
-            FloatingBar {
-                Text(colourable.allSatisfy { if case .text = $0.content { true } else { false } } ? "Text colour" : "Colour")
-                ColorRow(selected: colourable.first?.color) { hex in recolour(Set(colourable.map(\.id)), hex) }
-                if colourable.contains(where: { $0.color != nil }) {
-                    Button("Default") { edit { b in for item in colourable { b.update(item.id) { $0.color = nil } } } }
-                }
-                Divider().frame(height: 14)
-                Text("Size")
-                BarButton(symbol: "minus", help: "Smaller") { resize(Set(colourable.map(\.id)), by: 1 / 1.25) }
-                BarButton(symbol: "plus", help: "Larger") { resize(Set(colourable.map(\.id)), by: 1.25) }
+    }
+
+    private func barToggle(_ symbol: String, help: String, on: Bool, _ set: @escaping (Bool) -> Void) -> some View {
+        Button { set(!on) } label: {
+            Image(systemName: symbol).frame(width: 22, height: 22).accentSelection(on, radius: 6)
+        }
+        .help(LocalizedStringKey(help))
+    }
+
+    /// A direct change to the look of text; it no longer follows its style.
+    private func restyle(_ ids: Set<UUID>, _ change: @escaping (inout CanvasItem) -> Void) {
+        edit(coalescing: "restyle-\(ids.hashValue)") { $0.restyleText(ids, measure: { TextMetrics.height($0) }, change) }
+    }
+
+    private func applyStyle(_ style: TextStyle, to ids: Set<UUID>) {
+        edit { b in
+            b.restyleText(ids, keepsStyle: true, measure: { TextMetrics.height($0) }) { item in
+                let before = item.textPoints ?? 1
+                item.take(style)
+                let after = item.textPoints ?? before
+                item.frame.size.width = max(item.frame.width * after / max(before, 1), 40)
             }
         }
     }
 
     private func resize(_ ids: Set<UUID>, by factor: Double) {
-        edit(coalescing: "size-\(ids.hashValue)") { $0.scale(ids, by: factor) { TextMetrics.height($0, points: $1, width: $2) } }
+        edit(coalescing: "size-\(ids.hashValue)") { b in
+            b.scale(ids, by: factor) { TextMetrics.height($0, points: $1, width: $2) }
+            // Measured again in each text's own typeface.
+            for id in ids { b.update(id) { if case .text = $0.content { $0.frame.size.height = TextMetrics.height($0) } } }
+        }
     }
 
     private func recolour(_ ids: Set<UUID>, _ hex: String) {
@@ -1391,40 +1487,50 @@ struct MoodboardView: View {
     private func branchGesture(from id: UUID) -> some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
             .onChanged { value in
-                let moved = (linkDrag?.moved ?? false) || abs(value.translation.width) > 3 || abs(value.translation.height) > 3
-                linkDrag = LinkDrag(from: id, to: value.location, moved: moved)
-                guard moved else { return }
-                let excluded = ancestors(of: id).union([id])
-                let target = node(at: viewport.toCanvas(value.location), excluding: excluded)
-                if target != dropTarget, target != nil { Haptics.align() }
-                dropTarget = target
+                let moved = abs(value.translation.width) > 3 || abs(value.translation.height) > 3
+                pullString(from: id, to: value.location, moved: moved, ended: false)
             }
-            .onEnded { value in
-                let drag = linkDrag
-                let target = dropTarget
-                linkDrag = nil
-                dropTarget = nil
-                guard let drag, drag.moved else { return addMindChild(of: id) }
-                Haptics.drop()
-                if let target {
-                    withAnimation(Self.settleSpring) { edit { $0.link(target, to: id) } }
-                    selection = [target]
-                } else {
-                    // A new idea where the branch was let go; spacing tidies it if it is on.
-                    finishEditing()
-                    var item = makeNode()
-                    let point = viewport.toCanvas(value.location)
-                    item.frame.origin = CGPoint(x: point.x - item.frame.width / 2, y: point.y - item.frame.height / 2)
-                    withAnimation(Self.settleSpring) {
-                        edit(coalescing: "text-\(item.id)") {
-                            $0.items.append(item)
-                            $0.link(item.id, to: id)
-                        }
-                    }
-                    selection = [item.id]
-                    editing = .text(item.id)
+            .onEnded { value in pullString(from: id, to: value.location, moved: false, ended: true) }
+    }
+
+    /// A string pulled out of an idea, from the + handle or from its thick edge in mind map mode.
+    /// Let go on another element, it hangs that element from this one; let go on an empty spot,
+    /// it starts a new idea there. A click on the handle adds a branch.
+    private func pullString(from id: UUID, to location: CGPoint, moved: Bool, ended: Bool) {
+        if !ended {
+            let moved = (linkDrag?.moved ?? false) || moved
+            linkDrag = LinkDrag(from: id, to: location, moved: moved)
+            guard moved else { return }
+            let excluded = ancestors(of: id).union([id])
+            let target = node(at: viewport.toCanvas(location), excluding: excluded)
+            if target != dropTarget, target != nil { Haptics.align() }
+            if target != dropTarget { withAnimation(Self.lift) { dropTarget = target } }
+            return
+        }
+        let drag = linkDrag
+        let target = dropTarget
+        linkDrag = nil
+        withAnimation(Self.lift) { dropTarget = nil }
+        guard let drag, drag.moved else { return addMindChild(of: id) }
+        Haptics.drop()
+        if let target {
+            withAnimation(Self.settleSpring) { edit { $0.link(target, to: id) } }
+            selection = [target]
+        } else {
+            // A new idea where the string was let go; spacing tidies it if it is on.
+            finishEditing()
+            var item = makeNode()
+            let point = viewport.toCanvas(location)
+            item.frame.origin = CGPoint(x: point.x - item.frame.width / 2, y: point.y - item.frame.height / 2)
+            withAnimation(Self.settleSpring) {
+                edit(coalescing: "text-\(item.id)") {
+                    $0.items.append(item)
+                    $0.link(item.id, to: id)
                 }
             }
+            selection = [item.id]
+            editing = .text(item.id)
+        }
     }
 
     private func ancestors(of id: UUID) -> Set<UUID> {
@@ -1468,10 +1574,27 @@ struct MoodboardView: View {
         .padding(.top, 8)
     }
 
+    /// Turns mind map mode on or off. The strings stay either way; the mode shows ideas as
+    /// bubbles, lets strings be pulled from their edges, and brings the mind map bar.
+    private func toggleMindMapMode() {
+        finishEditing()
+        withAnimation(Self.settleSpring) {
+            edit { b in
+                if b.isMindMap {
+                    b.purpose = nil
+                } else {
+                    b.purpose = .mindmap
+                    // A moodboard laid out by hand keeps its layout until spacing is turned on.
+                    if b.autoLayout == nil && b.links?.isEmpty != false && b.items.count > 1 { b.autoLayout = false }
+                }
+            }
+        }
+    }
+
     private var mindHint: some View {
         VStack(spacing: 6) {
             Text("Double-click to add an idea").font(.system(size: 14))
-            Text("Tab adds a branch, Return a sibling. Drag ideas onto each other to rearrange.")
+            Text("Tab adds a branch, Return a sibling. Pull a string from the edge of an idea to link it to another.")
                 .font(.system(size: 12)).foregroundStyle(.tertiary)
         }
         .foregroundStyle(.secondary)

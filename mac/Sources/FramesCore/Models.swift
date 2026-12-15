@@ -259,6 +259,13 @@ public struct CanvasItem: Codable, Identifiable, Equatable, Sendable {
     public var color: String?
     /// Text only: multiplies the size chosen in `content`. Nil means 1.
     public var fontScale: Double?
+    /// Text only: typeface family. Nil is the system font.
+    public var font: String?
+    public var bold: Bool?
+    public var italic: Bool?
+    public var align: TextAlign?
+    /// Text only: the style it follows. Changing that style changes this text.
+    public var textStyle: UUID?
 
     public init(id: UUID = UUID(), content: CanvasContent, frame: CGRect, note: String = "",
                 rotation: Double? = nil, crop: CGRect? = nil, groupID: UUID? = nil, color: String? = nil,
@@ -382,6 +389,10 @@ public enum SectionContent: Codable, Equatable, Sendable {
 
 public enum SectionKind: String, Codable, CaseIterable, Sendable {
     case moodboard, storyboard, palette, typography, mindmap
+
+    /// What can be added as a new section. A mind map is a moodboard with its mind map mode on,
+    /// so it isn't offered on its own; older mind maps still open as before.
+    public static var addable: [SectionKind] { allCases.filter { $0 != .mindmap } }
 
     public var title: String {
         switch self {
@@ -687,6 +698,8 @@ public struct Library: Codable, Equatable, Sendable {
     public var selectedProjectID: UUID?
     public var info: [String: AssetInfo]?
     public var templates: [UserTemplate]?
+    /// Saved looks for text. Nil means the five defaults.
+    public var textStyles: [TextStyle]?
 
     public init() {}
 

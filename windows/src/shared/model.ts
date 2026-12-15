@@ -79,7 +79,14 @@ export interface CanvasItem {
   rotation?: number; crop?: Rect; groupID?: UUID; color?: string
   /** Text only: multiplies the size chosen in `content`. Absent means 1. */
   fontScale?: number
+  /** Text only: typeface family (absent is the app font), weight, slant and alignment. */
+  font?: string; bold?: boolean; italic?: boolean; align?: TextAlign
+  /** Text only: the style it follows. Changing that style changes this text. */
+  textStyle?: UUID
 }
+export type TextAlign = 'left' | 'center' | 'right'
+/** A saved look for text, shared by every board of the library. */
+export interface TextStyle { id: UUID; name: string; font?: string; points: number; color?: string; bold?: boolean; italic?: boolean; align?: TextAlign }
 export interface Viewport { offset: Point; scale: number }
 /** typography: font specimens. mindmap: ideas joined by branches around a central one. */
 export type MoodboardPurpose = 'typography' | 'mindmap'
@@ -127,6 +134,8 @@ export interface UserTemplate { id: UUID; name: string; project: Project }
 export interface Library {
   version: number; projects: Project[]; selectedProjectID?: UUID
   info?: Record<string, AssetInfo>; templates?: UserTemplate[]
+  /** Saved looks for text. Absent means the five defaults. */
+  textStyles?: TextStyle[]
 }
 
 export const storyboardOf = (s: BoardSection): Storyboard | undefined => ('storyboard' in s.content ? s.content.storyboard._0 : undefined)

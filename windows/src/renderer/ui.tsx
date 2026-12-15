@@ -49,6 +49,10 @@ const circle = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 
 const star = 'M12 3.2l2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6-4.4-4.2 6-.8z'
 
 const paths: Record<string, string> = {
+  alignCenterText: 'M4 6h16M7 10h10M4 14h16M7 18h10', alignRightText: 'M4 6h16M10 10h10M4 14h16M10 18h10',
+  crop: 'M7 3v14h14M3 7h14v14', info: circle(12, 12, 8.5) + 'M12 11v5.5M12 7.5h.01', sliders: 'M4 7h10M18 7h2M4 17h4M12 17h8' + circle(16, 7, 2) + circle(10, 17, 2),
+  textSmaller: 'M3 18l4-10 4 10M4.500 14.500h5M15 12h6', textLarger: 'M3 18l5-12 5 12M5 13.500h6M15 12h6M18 9v6',
+  scissors: circle(6, 7, 2.500) + circle(6, 17, 2.500) + 'M8 8.500L20 18M8 15.500L20 6', copy: rr(8, 8, 12, 12, 2) + 'M16 8V5.500A1.500 1.500 0 0 0 14.500 4H5.500A1.500 1.500 0 0 0 4 5.500v9A1.500 1.500 0 0 0 5.500 16H8',
   plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', x: 'M6 6l12 12M18 6L6 18', check: 'M5 12.5l4.5 4.5L19 7', ellipsis: 'M5 12h.01M12 12h.01M19 12h.01',
   search: circle(10.5, 10.5, 6.5) + 'M15.5 15.5L20 20',
   gear: circle(12, 12, 3) + 'M10.3 3h3.4l.5 2.6 1.5.9 2.5-.9 1.7 3-2 1.7v1.8l2 1.7-1.7 3-2.5-.9-1.5.9-.5 2.6h-3.4l-.5-2.6-1.5-.9-2.5.9-1.7-3 2-1.7v-1.8l-2-1.7 1.7-3 2.5.9 1.5-.9z',
