@@ -191,6 +191,7 @@ struct MoodboardView: View {
             onResize: { corner, translation, ended in
                 let delta = CGSize(width: translation.width / viewport.scale, height: translation.height / viewport.scale)
                 if ended {
+                    Haptics.drop()
                     let result = resized(item, corner: corner, delta: delta)
                     edit { $0.update(item.id) {
                         $0.frame = result.frame
@@ -198,6 +199,7 @@ struct MoodboardView: View {
                     } }
                     interaction = nil
                 } else {
+                    if case .resize(let id, _, _) = interaction, id == item.id {} else { Haptics.grab() }
                     interaction = .resize(item.id, corner, delta)
                 }
             },
@@ -208,6 +210,10 @@ struct MoodboardView: View {
                 let nearest = (angle / 45).rounded() * 45
                 if abs(angle - nearest) < 4 { angle = nearest }
                 angle = (angle + 360).truncatingRemainder(dividingBy: 360)
+                // Settled onto a multiple of 45°: a tap as it clicks in.
+                if !ended, angle.truncatingRemainder(dividingBy: 45) == 0 {
+                    if case .rotate(let id, let previous) = interaction, id == item.id, previous == angle {} else { Haptics.align() }
+                }
                 if ended {
                     edit { $0.update(item.id) { $0.rotation = angle == 0 ? nil : angle } }
                     interaction = nil
@@ -301,6 +307,9 @@ struct MoodboardView: View {
                     return
                 }
                 var delta = CGSize(width: t.width / viewport.scale, height: t.height / viewport.scale)
+                // Picked up: the first real move after the press.
+                if interaction == nil || interaction == .move(.zero) { Haptics.grab() }
+                let before = guides
                 guides = CanvasGeometry.Snap()
                 // Hold Control to move without snapping.
                 if !NSEvent.modifierFlags.contains(.control) {
@@ -311,10 +320,18 @@ struct MoodboardView: View {
                     delta.width += snap.offset.width
                     delta.height += snap.offset.height
                     guides = snap
+                    // Caught by a guide: a tap each time a new line appears.
+                    if (snap.vertical != nil && snap.vertical != before.vertical)
+                        || (snap.horizontal != nil && snap.horizontal != before.horizontal) {
+                        Haptics.align()
+                    }
                 }
                 if board.isMindMap {
                     let target = node(at: viewport.toCanvas(value.location), excluding: movingIDs)
-                    if target != dropTarget { withAnimation(Self.lift) { dropTarget = target } }
+                    if target != dropTarget {
+                        if target != nil { Haptics.align() }
+                        withAnimation(Self.lift) { dropTarget = target }
+                    }
                     let landed = landing(delta, target: target)
                     var preview: [UUID: CGRect] = [:]
                     for item in landed.items where movingIDs.contains(item.id) {
@@ -333,9 +350,14 @@ struct MoodboardView: View {
                 let toNote = NoteDropTargets.shared.hover(at: NSEvent.mouseLocation, link: noteLink(for: movingIDs))
                 if toNote { BoardDropTargets.shared.end() }
                 let overNote = toNote || BoardDropTargets.shared.hover(at: NSEvent.mouseLocation, dragPayload)
-                if overNote != draggingToNote { withAnimation(Self.lift) { draggingToNote = overNote } }
+                if overNote != draggingToNote {
+                    if overNote { Haptics.align() }
+                    withAnimation(Self.lift) { draggingToNote = overNote }
+                }
             }
             .onEnded { _ in
+                // Let go after a move, wherever it lands.
+                if case .move(let d) = interaction, d != .zero { Haptics.drop() }
                 if case .move = interaction, draggingToNote, let link = noteLink(for: movingIDs),
                    NoteDropTargets.shared.drop(link.0, title: link.1, image: droppedPicture, at: NSEvent.mouseLocation) {
                     // Linked from a note: the element goes back where it was.
@@ -541,7 +563,7 @@ struct MoodboardView: View {
 
     private func scroll(_ delta: CGSize, at point: CGPoint, zooming: Bool) {
         if zooming {
-            show(viewport.zoomed(to: viewport.scale * exp(delta.height * 0.006), anchor: point))
+            zoomFeedback(to: viewport.zoomed(to: viewport.scale * exp(delta.height * 0.006), anchor: point))
         } else {
             camera.offset.x += delta.width
             camera.offset.y += delta.height
@@ -549,7 +571,14 @@ struct MoodboardView: View {
     }
 
     private func magnify(_ amount: CGFloat, at point: CGPoint) {
-        show(viewport.zoomed(to: viewport.scale * (1 + amount), anchor: point))
+        zoomFeedback(to: viewport.zoomed(to: viewport.scale * (1 + amount), anchor: point))
+    }
+
+    /// Shows a zoomed view, with a tap on the trackpad as it passes 25, 50, 100 or 200%, or hits
+    /// the end of the range.
+    private func zoomFeedback(to next: Viewport) {
+        Haptics.zoomed(from: viewport.scale, to: next.scale, range: CanvasGeometry.scaleRange)
+        show(next)
     }
 
     private func zoom(to scale: CGFloat) {
@@ -1366,7 +1395,9 @@ struct MoodboardView: View {
                 linkDrag = LinkDrag(from: id, to: value.location, moved: moved)
                 guard moved else { return }
                 let excluded = ancestors(of: id).union([id])
-                dropTarget = node(at: viewport.toCanvas(value.location), excluding: excluded)
+                let target = node(at: viewport.toCanvas(value.location), excluding: excluded)
+                if target != dropTarget, target != nil { Haptics.align() }
+                dropTarget = target
             }
             .onEnded { value in
                 let drag = linkDrag
@@ -1374,6 +1405,7 @@ struct MoodboardView: View {
                 linkDrag = nil
                 dropTarget = nil
                 guard let drag, drag.moved else { return addMindChild(of: id) }
+                Haptics.drop()
                 if let target {
                     withAnimation(Self.settleSpring) { edit { $0.link(target, to: id) } }
                     selection = [target]

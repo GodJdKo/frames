@@ -227,19 +227,24 @@ struct StoryboardView: View {
     private func reorderGesture(_ id: UUID, index: Int, layout: BoardLayout) -> some Gesture {
         DragGesture(minimumDistance: 5, coordinateSpace: .named(Self.space))
             .onChanged { value in
-                if reorder == nil { select(id) }
-                reorder = Reorder(id: id, start: index,
-                                  target: layout.slot(at: value.location),
-                                  translation: value.translation)
+                if reorder == nil { select(id); Haptics.grab() }
+                let target = layout.slot(at: value.location)
+                // The other frames shuffle to make room: a tap for each new slot.
+                if let reorder, reorder.target != target { Haptics.align() }
+                reorder = Reorder(id: id, start: index, target: target, translation: value.translation)
                 // Over a note or another board in another area.
                 let mouse = NSEvent.mouseLocation
                 let toNote = NoteDropTargets.shared.hover(at: mouse, link: noteLink(id))
                 if toNote { BoardDropTargets.shared.end() }
                 let away = toNote || BoardDropTargets.shared.hover(at: mouse, payload(id))
-                if away != outside { withAnimation(.snappy(duration: 0.2)) { outside = away } }
+                if away != outside {
+                    if away { Haptics.align() }
+                    withAnimation(.snappy(duration: 0.2)) { outside = away }
+                }
             }
             .onEnded { _ in
                 guard let finished = reorder else { return }
+                Haptics.drop()
                 if outside {
                     let mouse = NSEvent.mouseLocation
                     let frame = board.frames.first { $0.id == id }
