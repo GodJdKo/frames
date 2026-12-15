@@ -67,7 +67,7 @@ struct SettingsView: View {
 
             Section("Trackpad") {
                 Toggle("Trackpad feedback", isOn: $trackpadFeedback)
-                Text("A light tap under your finger when you pick something up, let it go, line it up, or pass a zoom step.")
+                Text("A tap under your finger when you pick something up or put it down, line it up, zoom, or point at a button.")
                     .font(.caption).foregroundStyle(.secondary)
             }
 

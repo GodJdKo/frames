@@ -337,10 +337,7 @@ struct MoodboardView: View {
                 }
                 if board.isMindMap {
                     let target = node(at: viewport.toCanvas(value.location), excluding: movingIDs)
-                    if target != dropTarget {
-                        if target != nil { Haptics.align() }
-                        withAnimation(Self.lift) { dropTarget = target }
-                    }
+                    if target != dropTarget { withAnimation(Self.lift) { dropTarget = target } }
                     let landed = landing(delta, target: target)
                     var preview: [UUID: CGRect] = [:]
                     for item in landed.items where movingIDs.contains(item.id) {
@@ -359,10 +356,7 @@ struct MoodboardView: View {
                 let toNote = NoteDropTargets.shared.hover(at: NSEvent.mouseLocation, link: noteLink(for: movingIDs))
                 if toNote { BoardDropTargets.shared.end() }
                 let overNote = toNote || BoardDropTargets.shared.hover(at: NSEvent.mouseLocation, dragPayload)
-                if overNote != draggingToNote {
-                    if overNote { Haptics.align() }
-                    withAnimation(Self.lift) { draggingToNote = overNote }
-                }
+                if overNote != draggingToNote { withAnimation(Self.lift) { draggingToNote = overNote } }
             }
             .onEnded { _ in
                 // Let go after a move, wherever it lands.
@@ -740,6 +734,7 @@ struct MoodboardView: View {
             } label: {
                 Image(systemName: "square.and.arrow.up")
             }
+            .hoverHighlight()
             .help("Export")
             Divider().frame(height: 14)
             BarButton(symbol: "minus", help: "Zoom out") { zoom(to: camera.scale / 1.25) }
@@ -893,6 +888,7 @@ struct MoodboardView: View {
             } label: {
                 Text(LocalizedStringKey(store.library.styles.first { $0.id == first.textStyle }?.name ?? "Style")).lineLimit(1)
             }
+            .hoverHighlight()
             .help("Text style")
             BarButton(symbol: "slider.horizontal.3", help: "Font, styles and more") { showsTextSettings.toggle() }
                 .popover(isPresented: $showsTextSettings, arrowEdge: .top) {
@@ -920,6 +916,7 @@ struct MoodboardView: View {
         if chosen.count > 1 {
             if !colourable.isEmpty { Divider().frame(height: 14) }
             Menu { arrangeMenu(selection) } label: { Image(systemName: "align.horizontal.left") }
+                .hoverHighlight()
                 .help("Align, distribute and group")
             BarButton(symbol: "rectangle.dashed", help: "Frame the selection as a group (⌘G)") { frameGroup(selection) }
         }
@@ -1515,7 +1512,6 @@ struct MoodboardView: View {
             guard moved else { return }
             let excluded = ancestors(of: id).union([id])
             let target = node(at: viewport.toCanvas(location), excluding: excluded)
-            if target != dropTarget, target != nil { Haptics.align() }
             if target != dropTarget { withAnimation(Self.lift) { dropTarget = target } }
             return
         }

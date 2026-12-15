@@ -108,9 +108,7 @@ struct AreaDragHandle: ViewModifier {
                     if drag.dragged == nil { Haptics.grab() }
                     drag.dragged = id
                     drag.location = value.location
-                    let target = areas.root.leaves.first { $0.id != id && drag.frames[$0.id]?.contains(value.location) == true }?.id
-                    if target != drag.target, target != nil { Haptics.align() }
-                    drag.target = target
+                    drag.target = areas.root.leaves.first { $0.id != id && drag.frames[$0.id]?.contains(value.location) == true }?.id
                 }
                 .onEnded { _ in
                     guard let drag else { return }

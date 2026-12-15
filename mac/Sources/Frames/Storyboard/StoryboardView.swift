@@ -232,19 +232,13 @@ struct StoryboardView: View {
         DragGesture(minimumDistance: 5, coordinateSpace: .named(Self.space))
             .onChanged { value in
                 if reorder == nil { select(id); Haptics.grab() }
-                let target = layout.slot(at: value.location)
-                // The other frames shuffle to make room: a tap for each new slot.
-                if let reorder, reorder.target != target { Haptics.align() }
-                reorder = Reorder(id: id, start: index, target: target, translation: value.translation)
+                reorder = Reorder(id: id, start: index, target: layout.slot(at: value.location), translation: value.translation)
                 // Over a note or another board in another area.
                 let mouse = NSEvent.mouseLocation
                 let toNote = NoteDropTargets.shared.hover(at: mouse, link: noteLink(id))
                 if toNote { BoardDropTargets.shared.end() }
                 let away = toNote || BoardDropTargets.shared.hover(at: mouse, payload(id))
-                if away != outside {
-                    if away { Haptics.align() }
-                    withAnimation(.snappy(duration: 0.2)) { outside = away }
-                }
+                if away != outside { withAnimation(.snappy(duration: 0.2)) { outside = away } }
             }
             .onEnded { _ in
                 guard let finished = reorder else { return }
@@ -355,6 +349,7 @@ struct StoryboardView: View {
             } label: {
                 Image(systemName: board.soundtrack == nil ? "music.note" : "music.note.list")
             }
+            .hoverHighlight()
             .help("Animatic soundtrack")
             Menu {
                 Button("Storyboard PDF…") { FileActions.exportSection(store: store) }
@@ -364,6 +359,7 @@ struct StoryboardView: View {
             } label: {
                 Image(systemName: "square.and.arrow.up")
             }
+            .hoverHighlight()
             .help("Export")
             Divider().frame(height: 14)
             Menu(board.aspect.label) {
@@ -372,6 +368,7 @@ struct StoryboardView: View {
                 }
                 .pickerStyle(.inline)
             }
+            .hoverHighlight()
             .help("Aspect ratio of every frame")
             Menu {
                 Picker("Frame size", selection: setting(\.frameSize)) {
@@ -381,6 +378,7 @@ struct StoryboardView: View {
             } label: {
                 Image(systemName: "square.grid.2x2")
             }
+            .hoverHighlight()
             .help("Frame size")
             BarButton(symbol: board.showsNotes ? "text.below.photo.fill" : "text.below.photo",
                       help: board.showsNotes ? "Hide descriptions" : "Show descriptions") {
