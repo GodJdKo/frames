@@ -1581,6 +1581,23 @@ struct MoodboardView: View {
         Divider().frame(height: 14)
     }
 
+    /// Turns mind map mode on or off. Strings work either way; the mode shows ideas as
+    /// bubbles and brings the branch tools to the bottom bar.
+    private func toggleMindMapMode() {
+        finishEditing()
+        withAnimation(Self.settleSpring) {
+            edit { b in
+                if b.isMindMap {
+                    b.purpose = nil
+                } else {
+                    b.purpose = .mindmap
+                    // A moodboard laid out by hand keeps its layout until spacing is turned on.
+                    if b.autoLayout == nil && b.links?.isEmpty != false && b.items.count > 1 { b.autoLayout = false }
+                }
+            }
+        }
+    }
+
     private var mindHint: some View {
         VStack(spacing: 6) {
             Text("Double-click to add an idea").font(.system(size: 14))
