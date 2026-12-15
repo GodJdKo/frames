@@ -578,7 +578,7 @@ export function MoodboardView({ project, section, board }: { project: Project; s
     }
     // Mind map mode: pulling from the thick edge of an element draws a string to another one.
     const edge = target.closest<HTMLElement>('[data-edge]')?.dataset.edge
-    if (edge && !typography) {
+    if (edge && mind) {
       finishEditing()
       gesture.current = { kind: 'branch', from: edge, start: p, moved: false, edge: true }
       return
@@ -1019,7 +1019,7 @@ export function MoodboardView({ project, section, board }: { project: Project; s
           return (
             <div key={item.id} className={classes} data-item={item.id} style={style}>
               {node && 'text' in item.content && <i className="node-bg" />}
-              {!typography && !drawing && !(editing?.kind === 'text' && editing.id === item.id) && <i className="edge" data-edge={item.id} title={tr('Drag from the edge to link to another element')} />}
+              {mind && !drawing && !(editing?.kind === 'text' && editing.id === item.id) && <i className="edge" data-edge={item.id} title={tr('Drag from the edge to link to another element')} />}
               <Content item={item} scale={view.scale} editing={editing?.kind === 'text' && editing.id === item.id} onDone={finishEditing}
                 node={!!node} onTab={node ? () => addMindChild(item.id) : undefined}
                 onText={text => mutate(m => {

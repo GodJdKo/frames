@@ -232,13 +232,13 @@ struct MoodboardView: View {
             space: Self.space,
             node: nodeLook(item),
             onTab: board.isMindMap ? { addMindChild(of: item.id) } : nil,
-            // On every moodboard: the edge of the hovered element thickens; pulling from it draws a string.
-            onLink: board.purpose != .typography && editing == nil && !sketching ? { location, ended in
+            // Mind map mode: the edge of the hovered element thickens; pulling from it draws a string.
+            onLink: board.isMindMap && editing == nil && !sketching ? { location, ended in
                 pullString(from: item.id, to: location, moved: true, ended: ended)
             } : nil)
         .frame(width: rect.width, height: rect.height, alignment: .topLeading)
         // Extends past the edges so the corner and rotate handles can be grabbed.
-        .contentShape(HandleArea(active: selection == [item.id], reach: board.purpose != .typography ? EdgeBand.outside : 0))
+        .contentShape(HandleArea(active: selection == [item.id], reach: board.isMindMap ? EdgeBand.outside : 0))
         .gesture(moveGesture(item), including: isEditing ? .subviews : .all)
         .contextMenu { menu(for: item) }
         .rotationEffect(.degrees(displayedRotation(item)))

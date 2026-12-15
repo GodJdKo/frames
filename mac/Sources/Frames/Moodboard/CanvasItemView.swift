@@ -216,7 +216,7 @@ struct CanvasItemView: View {
     private func linkEdge(_ onLink: @escaping (CGPoint, Bool) -> Void) -> some View {
         Color.clear
             .padding(-EdgeBand.outside)
-            .contentShape(EdgeBand(), eoFill: true)
+            .contentShape(EdgeBand())
             .onHover { inside in
                 onEdge = inside
                 if inside { NSCursor.crosshair.push() } else { NSCursor.pop() }
@@ -294,15 +294,18 @@ struct FocusedField: View {
 }
 
 /// The band along an element's edge that pulls a string: mostly outside it, so grabbing
-/// the element itself still moves it. Filled even-odd.
+/// the element itself still moves it. Four strips, so the middle is left out of hit testing.
 struct EdgeBand: Shape {
     static let outside: CGFloat = 12
     static let inside: CGFloat = 4
 
     func path(in rect: CGRect) -> Path {
-        var path = Path(rect)
-        let inner = rect.insetBy(dx: Self.outside + Self.inside, dy: Self.outside + Self.inside)
-        if inner.width > 0 && inner.height > 0 { path.addRect(inner) }
+        let w = Self.outside + Self.inside
+        var path = Path()
+        path.addRect(CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: w))
+        path.addRect(CGRect(x: rect.minX, y: rect.maxY - w, width: rect.width, height: w))
+        path.addRect(CGRect(x: rect.minX, y: rect.minY + w, width: w, height: max(rect.height - 2 * w, 0)))
+        path.addRect(CGRect(x: rect.maxX - w, y: rect.minY + w, width: w, height: max(rect.height - 2 * w, 0)))
         return path
     }
 }

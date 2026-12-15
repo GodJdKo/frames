@@ -627,11 +627,11 @@ button.list-row:hover { background: var(--softer); }
 .floating-bar .mind-toggle { width: 26px; height: 22px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; }
 .floating-bar .mind-toggle.sel { background: var(--sel-bg); color: var(--sel-ink); box-shadow: none; }
 
-/* The edge of what is under the pointer thickens a lot; pull from it to draw a string. Mostly outside, so grabbing the element still moves it. */
+/* Mind map mode: the edge of what is under the pointer thickens a lot; pull from it to draw a string. Mostly outside, so grabbing the element still moves it. */
 .mood-item .edge { position: absolute; inset: calc(-12px / var(--zoom, 1)); z-index: 2; cursor: crosshair;
   --band: calc(16px / var(--zoom, 1));
   clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, var(--band) var(--band), var(--band) calc(100% - var(--band)), calc(100% - var(--band)) calc(100% - var(--band)), calc(100% - var(--band)) var(--band), var(--band) var(--band)); }
-.mood:not(.drawing):not(.typography) .mood-item:hover::after { content: ''; position: absolute; inset: calc(-5px / var(--zoom, 1)); pointer-events: none; z-index: 1;
+.mood.mind:not(.drawing) .mood-item:hover::after { content: ''; position: absolute; inset: calc(-5px / var(--zoom, 1)); pointer-events: none; z-index: 1;
   border: calc(6px / var(--zoom, 1)) solid color-mix(in srgb, var(--accent) 75%, transparent); border-radius: calc(6px / var(--zoom, 1)); }
 /* Quick Look: the picture preview window */
 .peek { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--canvas); }
