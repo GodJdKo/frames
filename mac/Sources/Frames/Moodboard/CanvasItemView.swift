@@ -296,8 +296,8 @@ struct FocusedField: View {
 /// The band along an element's edge that pulls a string: mostly outside it, so grabbing
 /// the element itself still moves it. Four strips, so the middle is left out of hit testing.
 struct EdgeBand: Shape {
-    static let outside: CGFloat = 12
-    static let inside: CGFloat = 4
+    static let outside: CGFloat = 7
+    static let inside: CGFloat = 1
 
     func path(in rect: CGRect) -> Path {
         let w = Self.outside + Self.inside
