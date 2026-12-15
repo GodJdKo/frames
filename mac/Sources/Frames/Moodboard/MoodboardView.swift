@@ -101,7 +101,6 @@ struct MoodboardView: View {
             if !sketching {
                 VStack(spacing: 0) {
                     if board.purpose == .typography { typographyBar }
-                    if board.isMindMap { mindBar }
                 }
             }
         }
@@ -233,12 +232,13 @@ struct MoodboardView: View {
             space: Self.space,
             node: nodeLook(item),
             onTab: board.isMindMap ? { addMindChild(of: item.id) } : nil,
-            onLink: board.isMindMap && editing == nil && !sketching ? { location, ended in
+            // On every moodboard: the edge of the hovered element thickens; pulling from it draws a string.
+            onLink: board.purpose != .typography && editing == nil && !sketching ? { location, ended in
                 pullString(from: item.id, to: location, moved: true, ended: ended)
             } : nil)
         .frame(width: rect.width, height: rect.height, alignment: .topLeading)
         // Extends past the edges so the corner and rotate handles can be grabbed.
-        .contentShape(HandleArea(active: selection == [item.id]))
+        .contentShape(HandleArea(active: selection == [item.id], reach: board.purpose != .typography ? EdgeBand.outside : 0))
         .gesture(moveGesture(item), including: isEditing ? .subviews : .all)
         .contextMenu { menu(for: item) }
         .rotationEffect(.degrees(displayedRotation(item)))
@@ -719,7 +719,7 @@ struct MoodboardView: View {
                 sketching = true
             }
             BarButton(symbol: "eyedropper", help: "Pick a colour from anywhere on screen", action: pickColour)
-            if !board.isMindMap {
+            if board.isMindMap { mindTools } else {
                 BarButton(symbol: "rectangle.3.group", help: "Tidy up (selection, or everything)") {
                     let ids = selection.count > 1 ? selection : Set(board.items.map(\.id))
                     withAnimation(.snappy) { edit { $0.autoArrange(ids) } }
@@ -731,8 +731,8 @@ struct MoodboardView: View {
                         .frame(width: 26, height: 22)
                         .accentSelection(board.isMindMap, radius: 6)
                 }
-                .help(board.isMindMap ? "Mind map mode on: pull a string from the edge of an element to link it to another"
-                                      : "Mind map mode: link elements with strings")
+                .help(board.isMindMap ? "Mind map mode on: ideas as bubbles, with branch tools"
+                                      : "Mind map mode: ideas as bubbles, with branch tools")
             }
             Menu {
                 Button("Moodboard Image (PNG)…") { FileActions.exportSection(store: store) }
@@ -1528,6 +1528,9 @@ struct MoodboardView: View {
         if let target {
             withAnimation(Self.settleSpring) { edit { $0.link(target, to: id) } }
             selection = [target]
+        } else if !board.isMindMap {
+            // Let go on an empty spot of a moodboard: no string.
+            return
         } else {
             // A new idea where the string was let go; spacing tidies it if it is on.
             finishEditing()
@@ -1552,55 +1555,30 @@ struct MoodboardView: View {
         return found
     }
 
-    private var mindBar: some View {
+    /// Mind map mode's own tools, in the bottom bar with the rest: add a branch or a sibling,
+    /// automatic spacing, tidy every branch, fold everything.
+    @ViewBuilder private var mindTools: some View {
         let spacing = board.autoLayout != false
         let folds = !(board.collapsed ?? []).isEmpty
-        return FloatingBar {
-            BarButton(symbol: "arrow.turn.down.right", help: "Add a branch (Tab)") { addFromBar(sibling: false) }
-            BarButton(symbol: "plus.square.on.square", help: "Add a sibling (Return)") { addFromBar(sibling: true) }
-            Divider().frame(height: 14)
-            Button {
-                withAnimation(Self.settleSpring) { edit { $0.autoLayout = spacing ? false : nil } }
-            } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "arrow.left.and.right.text.vertical")
-                    Text(spacing ? "Auto spacing on" : "Auto spacing off")
-                }
-                .padding(.horizontal, 8)
-                .frame(height: 22)
-                .accentSelection(spacing, radius: 8)
-            }
-            .help("New ideas find a free spot and ideas never sit on top of each other. Drop an idea on another to hang it there.")
-            BarButton(symbol: "wand.and.stars", help: "Tidy every branch") {
-                withAnimation(Self.settleSpring) { edit { $0.layoutMindMap(force: true) } }
-            }
-            BarButton(symbol: "rectangle.dashed", help: "Frame the selection as a group (⌘G)") {
-                if !selection.isEmpty { frameGroup(selection) }
-            }
-            .disabled(selection.isEmpty)
-            BarButton(symbol: folds ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left",
-                      help: folds ? "Unfold every branch" : "Fold every branch") {
-                withAnimation(Self.settleSpring) { edit { $0.setAllCollapsed(!folds) } }
-            }
+        BarButton(symbol: "arrow.turn.down.right", help: "Add a branch (Tab)") { addFromBar(sibling: false) }
+        BarButton(symbol: "plus.square.on.square", help: "Add a sibling (Return)") { addFromBar(sibling: true) }
+        Button {
+            withAnimation(Self.settleSpring) { edit { $0.autoLayout = spacing ? false : nil } }
+        } label: {
+            Image(systemName: "arrow.left.and.right.text.vertical")
+                .frame(width: 26, height: 22)
+                .accentSelection(spacing, radius: 6)
         }
-        .padding(.top, 8)
-    }
-
-    /// Turns mind map mode on or off. The strings stay either way; the mode shows ideas as
-    /// bubbles, lets strings be pulled from their edges, and brings the mind map bar.
-    private func toggleMindMapMode() {
-        finishEditing()
-        withAnimation(Self.settleSpring) {
-            edit { b in
-                if b.isMindMap {
-                    b.purpose = nil
-                } else {
-                    b.purpose = .mindmap
-                    // A moodboard laid out by hand keeps its layout until spacing is turned on.
-                    if b.autoLayout == nil && b.links?.isEmpty != false && b.items.count > 1 { b.autoLayout = false }
-                }
-            }
+        .help(spacing ? "Auto spacing on: new ideas find a free spot and ideas never sit on top of each other"
+                      : "Auto spacing off")
+        BarButton(symbol: "wand.and.stars", help: "Tidy every branch") {
+            withAnimation(Self.settleSpring) { edit { $0.layoutMindMap(force: true) } }
         }
+        BarButton(symbol: folds ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left",
+                  help: folds ? "Unfold every branch" : "Fold every branch") {
+            withAnimation(Self.settleSpring) { edit { $0.setAllCollapsed(!folds) } }
+        }
+        Divider().frame(height: 14)
     }
 
     private var mindHint: some View {
@@ -1734,9 +1712,12 @@ extension MoodboardView {
 /// The item's rectangle, extended to reach its handles while it is the selection.
 private struct HandleArea: Shape {
     let active: Bool
+    /// Room around the element for the band that pulls a string.
+    var reach: CGFloat = 0
 
     func path(in rect: CGRect) -> Path {
-        var path = Path(active ? rect.insetBy(dx: -10, dy: -10) : rect)
+        let around = max(active ? 10 : 0, reach)
+        var path = Path(rect.insetBy(dx: -around, dy: -around))
         if active { path.addRect(CGRect(x: rect.midX - 14, y: rect.minY - 40, width: 28, height: 30)) }
         return path
     }

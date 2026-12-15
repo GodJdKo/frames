@@ -63,6 +63,8 @@ struct CanvasItemView: View {
 
     @Environment(\.accent) private var accent
     @State private var hovering = false
+    /// The pointer is on the edge band, just outside or inside the element.
+    @State private var onEdge = false
 
     /// Pictures have softly rounded corners, like windows; in a mind map the picture fills its node with them.
     private var cornerRadius: CGFloat {
@@ -91,7 +93,7 @@ struct CanvasItemView: View {
             }
             .overlay {
                 // Mind map mode: the edge of what is under the pointer thickens a lot; pull from it to link.
-                if onLink != nil && hovering {
+                if onLink != nil && (hovering || onEdge) {
                     RoundedRectangle(cornerRadius: cornerRadius == 0 ? 4 : cornerRadius + 3, style: .continuous)
                         .strokeBorder(accent.opacity(0.75), lineWidth: 6)
                         .padding(-5)
@@ -213,9 +215,10 @@ struct CanvasItemView: View {
     /// A band along the edge: dragging from it pulls a string to another element.
     private func linkEdge(_ onLink: @escaping (CGPoint, Bool) -> Void) -> some View {
         Color.clear
-            .padding(-8)
-            .contentShape(EdgeBand(width: 9), eoFill: true)
+            .padding(-EdgeBand.outside)
+            .contentShape(EdgeBand(), eoFill: true)
             .onHover { inside in
+                onEdge = inside
                 if inside { NSCursor.crosshair.push() } else { NSCursor.pop() }
             }
             .highPriorityGesture(DragGesture(minimumDistance: 2, coordinateSpace: .named(space))
@@ -290,13 +293,15 @@ struct FocusedField: View {
     }
 }
 
-/// The edge of a rectangle, `width` wide on each side of the line, filled even-odd.
+/// The band along an element's edge that pulls a string: mostly outside it, so grabbing
+/// the element itself still moves it. Filled even-odd.
 struct EdgeBand: Shape {
-    let width: CGFloat
+    static let outside: CGFloat = 12
+    static let inside: CGFloat = 4
 
     func path(in rect: CGRect) -> Path {
         var path = Path(rect)
-        let inner = rect.insetBy(dx: width * 2, dy: width * 2)
+        let inner = rect.insetBy(dx: Self.outside + Self.inside, dy: Self.outside + Self.inside)
         if inner.width > 0 && inner.height > 0 { path.addRect(inner) }
         return path
     }

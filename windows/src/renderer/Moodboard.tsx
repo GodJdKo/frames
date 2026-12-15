@@ -578,7 +578,7 @@ export function MoodboardView({ project, section, board }: { project: Project; s
     }
     // Mind map mode: pulling from the thick edge of an element draws a string to another one.
     const edge = target.closest<HTMLElement>('[data-edge]')?.dataset.edge
-    if (edge && mind) {
+    if (edge && !typography) {
       finishEditing()
       gesture.current = { kind: 'branch', from: edge, start: p, moved: false, edge: true }
       return
@@ -732,6 +732,8 @@ export function MoodboardView({ project, section, board }: { project: Project; s
       setPull(undefined); setDropTarget(undefined)
       if (!g.moved) { if (!g.edge) addMindChild(g.from) }
       else if (target) { glide(); mutate(m => { link(m, target, g.from) }); setSel(new Set([target])) }
+      // Let go on an empty spot of a moodboard: no string.
+      else if (!mind) { /* nothing */ }
       else {
         // A new idea where the branch was let go; spacing tidies it if it is on.
         finishEditing()
@@ -982,7 +984,7 @@ export function MoodboardView({ project, section, board }: { project: Project; s
   }
 
   return (
-    <div ref={root} className={`mood ${drawing ? 'drawing' : ''} ${gliding ? 'gliding' : ''} ${mind ? 'mind' : ''}`} tabIndex={-1}
+    <div ref={root} className={`mood ${drawing ? 'drawing' : ''} ${gliding ? 'gliding' : ''} ${mind ? 'mind' : ''} ${typography ? 'typography' : ''}`} tabIndex={-1}
       style={{ backgroundImage: `radial-gradient(circle, var(--dot) ${dot}px, transparent ${dot + 0.5}px)`, backgroundSize: `${step}px ${step}px`, backgroundPosition: `${view.offset[0] - step / 2}px ${view.offset[1] - step / 2}px` }}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
       onDoubleClick={onDoubleClick} onContextMenu={onContextMenu}
@@ -1017,7 +1019,7 @@ export function MoodboardView({ project, section, board }: { project: Project; s
           return (
             <div key={item.id} className={classes} data-item={item.id} style={style}>
               {node && 'text' in item.content && <i className="node-bg" />}
-              {mind && !drawing && !(editing?.kind === 'text' && editing.id === item.id) && <i className="edge" data-edge={item.id} title={tr('Drag from the edge to link to another element')} />}
+              {!typography && !drawing && !(editing?.kind === 'text' && editing.id === item.id) && <i className="edge" data-edge={item.id} title={tr('Drag from the edge to link to another element')} />}
               <Content item={item} scale={view.scale} editing={editing?.kind === 'text' && editing.id === item.id} onDone={finishEditing}
                 node={!!node} onTab={node ? () => addMindChild(item.id) : undefined}
                 onText={text => mutate(m => {
@@ -1126,21 +1128,6 @@ export function MoodboardView({ project, section, board }: { project: Project; s
       {dropping && <div className="drop-ring" />}
 
       {!drawing && typography && <TypographyBar project={project} section={section} board={board} mutate={mutate} fit={() => setFitWhenReady(true)} />}
-      {!drawing && mind && (
-        <FloatingBar className="top">
-          <IconButton name="branch" title={tr('Add a branch (Tab)')} onClick={() => addFromBar(false)} />
-          <IconButton name="sibling" title={tr('Add a sibling (Enter)')} onClick={() => addFromBar(true)} />
-          <BarSep />
-          <button className={`spacing ${spacing ? 'sel' : ''}`} aria-pressed={spacing} title={tr('New ideas find a free spot and ideas never sit on top of each other. Drop an idea on another to hang it there.')}
-            onClick={() => { glide(); mutate(m => { if (spacing) m.autoLayout = false; else { delete m.autoLayout; layoutMindMap(m) } }) }}>
-            <Icon name="spacing" size={13} /> {spacing ? tr('Auto spacing on') : tr('Auto spacing off')}
-          </button>
-          <IconButton name="wand" title={tr('Tidy every branch')} onClick={() => { glide(); mutate(m => layoutMindMap(m, true)) }} />
-          <IconButton name="dashedRect" title={tr('Frame the selection as a group (Ctrl+G)')} disabled={!sel.size} onClick={() => frameSelection(sel)} />
-          <IconButton name={folds ? 'expand' : 'shrink'} title={folds ? tr('Unfold every branch') : tr('Fold every branch')}
-            onClick={() => { glide(); mutate(m => { setAllCollapsed(m, !folds); layoutMindMap(m) }) }} />
-        </FloatingBar>
-      )}
       {!drawing && !marquee && !over.size && !pull && selectionBar()}
 
       {drawing ? <DrawBar className="floating" done={() => setDrawing(false)} /> : (
@@ -1149,9 +1136,20 @@ export function MoodboardView({ project, section, board }: { project: Project; s
           <IconButton name="aa" title={tr('Add text')} onClick={() => addText(centre())} />
           <IconButton name="scribble" title={tr('Sketch on the board')} onClick={() => { finishEditing(); setSel(new Set()); setDrawing(true) }} />
           <IconButton name="eyedropper" title={tr('Pick a colour from anywhere on screen')} onClick={() => void pickColour()} />
-          <IconButton name="tidy" title={tr('Tidy up (selection, or everything)')} disabled={tidied.length < 2} onClick={() => mutate(m => autoArrange(m, new Set(tidied)))} />
+          {mind ? <>
+            {/* Mind map mode's own tools, with the rest. */}
+            <IconButton name="branch" title={tr('Add a branch (Tab)')} onClick={() => addFromBar(false)} />
+            <IconButton name="sibling" title={tr('Add a sibling (Enter)')} onClick={() => addFromBar(true)} />
+            <button className={`icon-btn mind-toggle ${spacing ? 'sel' : ''}`} aria-pressed={spacing}
+              title={spacing ? tr('Auto spacing on: new ideas find a free spot and ideas never sit on top of each other') : tr('Auto spacing off')}
+              onClick={() => { glide(); mutate(m => { if (spacing) m.autoLayout = false; else { delete m.autoLayout; layoutMindMap(m) } }) }}><Icon name="spacing" size={15} /></button>
+            <IconButton name="wand" title={tr('Tidy every branch')} onClick={() => { glide(); mutate(m => layoutMindMap(m, true)) }} />
+            <IconButton name={folds ? 'expand' : 'shrink'} title={folds ? tr('Unfold every branch') : tr('Fold every branch')}
+              onClick={() => { glide(); mutate(m => { setAllCollapsed(m, !folds); layoutMindMap(m) }) }} />
+            <BarSep />
+          </> : <IconButton name="tidy" title={tr('Tidy up (selection, or everything)')} disabled={tidied.length < 2} onClick={() => mutate(m => autoArrange(m, new Set(tidied)))} />}
           {!typography && <button className={`icon-btn mind-toggle ${mind ? 'sel' : ''}`} aria-pressed={mind} onClick={toggleMindMapMode}
-            title={mind ? tr('Mind map mode on: pull a string from the edge of an element to link it to another') : tr('Mind map mode: link elements with strings')}>
+            title={mind ? tr('Mind map mode on: ideas as bubbles, with branch tools') : tr('Mind map mode: ideas as bubbles, with branch tools')}>
             <Icon name="mindmap" size={16} /></button>}
           <MenuButton className="icon-btn" title={tr('Export')} items={[
             { label: tr('Moodboard Image (PNG)…'), onClick: () => void exportSection(undefined, section.id) }, { label: tr('Pitch Deck…'), onClick: () => setUI({ deck: true }) },

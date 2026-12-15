@@ -4295,18 +4295,6 @@
   "Kursiv",
   "Corsivo"
  ],
- "Mind map mode on: pull a string from the edge of an element to link it to another": [
-  "Mode mind map activé : tirez un fil depuis le bord d’un élément pour le relier à un autre",
-  "Modo mapa mental activado: tira de un hilo desde el borde de un elemento para enlazarlo con otro",
-  "Mindmap-Modus an: Ziehe einen Faden vom Rand eines Elements, um es mit einem anderen zu verbinden",
-  "Modalità mappa mentale attiva: tira un filo dal bordo di un elemento per collegarlo a un altro"
- ],
- "Mind map mode: link elements with strings": [
-  "Mode mind map : reliez les éléments avec des fils",
-  "Modo mapa mental: enlaza elementos con hilos",
-  "Mindmap-Modus: Elemente mit Fäden verbinden",
-  "Modalità mappa mentale: collega gli elementi con dei fili"
- ],
  "New from Selection": [
   "Nouveau d’après la sélection",
   "Nuevo a partir de la selección",
@@ -4450,5 +4438,23 @@
   "{0} ({1} de {2})",
   "{0} ({1} von {2})",
   "{0} ({1} di {2})"
+ ],
+ "Auto spacing on: new ideas find a free spot and ideas never sit on top of each other": [
+  "Espacement auto activé : les nouvelles idées trouvent une place libre et ne se chevauchent jamais",
+  "Espaciado automático activado: las ideas nuevas encuentran un sitio libre y nunca se superponen",
+  "Auto-Abstand an: Neue Ideen finden einen freien Platz und liegen nie übereinander",
+  "Spaziatura automatica attiva: le nuove idee trovano un posto libero e non si sovrappongono mai"
+ ],
+ "Mind map mode on: ideas as bubbles, with branch tools": [
+  "Mode mind map activé : idées en bulles, avec les outils de branches",
+  "Modo mapa mental activado: ideas en burbujas, con herramientas de ramas",
+  "Mindmap-Modus an: Ideen als Blasen, mit Zweig-Werkzeugen",
+  "Modalità mappa mentale attiva: idee come bolle, con gli strumenti dei rami"
+ ],
+ "Mind map mode: ideas as bubbles, with branch tools": [
+  "Mode mind map : idées en bulles, avec les outils de branches",
+  "Modo mapa mental: ideas en burbujas, con herramientas de ramas",
+  "Mindmap-Modus: Ideen als Blasen, mit Zweig-Werkzeugen",
+  "Modalità mappa mentale: idee come bolle, con gli strumenti dei rami"
  ]
 }
