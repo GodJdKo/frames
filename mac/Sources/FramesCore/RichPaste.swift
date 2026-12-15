@@ -59,7 +59,7 @@ public enum RichPaste {
     }
 
     /// The size most of the text is written at.
-    static func bodySize(of text: NSAttributedString) -> CGFloat {
+    public static func bodySize(of text: NSAttributedString) -> CGFloat {
         var counts: [CGFloat: Int] = [:]
         let ns = text.string as NSString
         text.enumerateAttribute(.font, in: NSRange(location: 0, length: text.length)) { value, range, _ in

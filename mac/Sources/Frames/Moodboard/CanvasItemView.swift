@@ -17,10 +17,17 @@ enum TextMetrics {
         guard case .text(let string, let size) = item.content else { return item.frame.height }
         var measured = string.isEmpty ? " " : string
         if measured.hasSuffix("\n") { measured += " " }
+        let points = item.textPoints ?? size.points
+        if BoardText.hasMarks(measured) {
+            let shown = BoardText.attributed(measured, family: item.font, bold: item.bold == true, italic: item.italic == true, size: points)
+            let bounds = shown.boundingRect(with: CGSize(width: item.frame.width - 8, height: .greatestFiniteMagnitude),
+                                            options: [.usesLineFragmentOrigin, .usesFontLeading])
+            return ceil(bounds.height) + 8
+        }
         let bounds = (measured as NSString).boundingRect(
             with: CGSize(width: item.frame.width - 8, height: .greatestFiniteMagnitude),
             options: [.usesLineFragmentOrigin, .usesFontLeading],
-            attributes: [.font: item.textFont(size: item.textPoints ?? size.points)])
+            attributes: [.font: item.textFont(size: points)])
         return ceil(bounds.height) + 8
     }
 
@@ -150,6 +157,8 @@ struct CanvasItemView: View {
                 if editing == .text(item.id) {
                     FocusedField(prompt: node == nil ? "Write something" : "Idea", text: $text, onFinish: onFinishEditing,
                                  singleLine: node != nil, onTab: onTab)
+                } else if BoardText.hasMarks(text) {
+                    Text(styledText(size: max((item.textPoints ?? textSize.points) * scale, 1)))
                 } else {
                     Text(text)
                 }
@@ -162,6 +171,19 @@ struct CanvasItemView: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(4 * scale)
         }
+    }
+
+    /// Text written with marks, drawn with the look they give and the marks left out.
+    private func styledText(size: CGFloat) -> AttributedString {
+        var result = AttributedString()
+        for (piece, style) in BoardText.runs(text) {
+            var part = AttributedString(piece)
+            part.font = Font(BoardText.font(style, family: item.font, bold: item.bold == true, italic: item.italic == true, size: size))
+            if style.strike { part.strikethroughStyle = .single }
+            if style.link { part.underlineStyle = .single }
+            result += part
+        }
+        return result
     }
 
     @ViewBuilder private var nodeBackground: some View {

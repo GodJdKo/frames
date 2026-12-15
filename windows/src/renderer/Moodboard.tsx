@@ -36,7 +36,8 @@ import { canPeek, followPeek, showPeek, togglePeek } from './quickLook'
 import { sendItems } from './transfer'
 import { BoardDragPayload, boardDrops } from './boardDrops'
 import { Stage, sizeText, usePending } from './pending'
-import { lookOf } from './richPaste'
+import { htmlToMarkdown, lookOf } from './richPaste'
+import { boardTextHTML, hasMarks } from '../shared/boardText'
 
 type Gesture =
   | { kind: 'pan'; start: Point; offset: Point }
@@ -402,15 +403,19 @@ export function MoodboardView({ project, section, board }: { project: Project; s
     const [cx, cy] = centre(), id = uuid()
     const item: CanvasItem = { id, content: { text: { _0: text, _1: 'medium' } }, frame: rect(0, 0, 0, 0), note: '' }
     if (html) {
-      const look = lookOf(html)
+      const look = lookOf(html), markdown = htmlToMarkdown(html)
       if (look.font) item.font = look.font
-      if (look.bold) item.bold = true
-      if (look.italic) item.italic = true
       if (look.color) item.color = look.color
-      if (look.points && look.points > textPoints.medium) item.fontScale = Math.min(look.points / textPoints.medium, fontScaleRange[1])
+      // Mixed looks (a title, bold words, a list) are kept word by word, written as Markdown.
+      if (hasMarks(markdown)) item.content = { text: { _0: markdown, _1: 'medium' } }
+      else {
+        if (look.bold) item.bold = true
+        if (look.italic) item.italic = true
+        if (look.points && look.points > textPoints.medium) item.fontScale = Math.min(look.points / textPoints.medium, fontScaleRange[1])
+      }
     }
     const points = textPoints.medium * (item.fontScale ?? 1)
-    const width = Math.min(Math.max(nodeWidth(text, points) * 1.6, 200), 420)
+    const width = Math.min(Math.max(nodeWidth('text' in item.content ? item.content.text._0 : text, points) * 1.6, 200), 420)
     item.frame = rect(cx - width / 2, cy, width, 0)
     const height = measureItem(item)
     item.frame = rect(cx - width / 2, cy - height / 2, width, height)
@@ -1284,12 +1289,23 @@ function Content({ item, scale, editing, onText, onDone, node, onTab }: {
   return editing
     ? <textarea className="text-edit" autoFocus style={style} value={text} placeholder={node ? tr('Idea') : tr('Write something')}
         onFocus={e => e.target.setSelectionRange(text.length, text.length)} onChange={e => onText(e.target.value)} onBlur={finish}
+        onPaste={e => {
+          // Text copied with its look keeps it, written as Markdown; Ctrl+Shift+V brings the words only.
+          const html = e.clipboardData.getData('text/html'), markdown = html ? htmlToMarkdown(html) : ''
+          if (!markdown || !hasMarks(markdown)) return
+          e.preventDefault()
+          const t = e.currentTarget, a = t.selectionStart, b = t.selectionEnd
+          onText(t.value.slice(0, a) + markdown + t.value.slice(b))
+          requestAnimationFrame(() => t.setSelectionRange(a + markdown.length, a + markdown.length))
+        }}
         onKeyDown={e => {
           // An idea is one line: Return ends it, Tab starts a branch from it.
           if (e.key === 'Escape' || (node && e.key === 'Enter' && !e.shiftKey)) { e.preventDefault(); finish(); e.currentTarget.blur() }
           else if (e.key === 'Tab' && onTab) { e.preventDefault(); onTab() }
         }} />
-    : <div className="text-item" style={style}>{text}</div>
+    : hasMarks(text)
+      ? <div className="text-item" style={style} dangerouslySetInnerHTML={{ __html: boardTextHTML(text) }} />
+      : <div className="text-item" style={style}>{text}</div>
 }
 
 function DrawingView({ drawing, w, h, scale }: { drawing: { size: Size; strokes: Stroke[] }; w: number; h: number; scale: number }) {

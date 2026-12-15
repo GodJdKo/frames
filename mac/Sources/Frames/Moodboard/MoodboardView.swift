@@ -1233,18 +1233,31 @@ struct MoodboardView: View {
               URL(string: words)?.scheme == nil || words.contains(" ") else { return false }
         finishEditing()
         let point = viewport.toCanvas(center)
-        let width: CGFloat = min(max(TextMetrics.nodeWidth(words, points: TextSize.medium.points) * 1.6, 200), 420)
-        var item = CanvasItem(content: .text(words, .medium), frame: CGRect(x: point.x - width / 2, y: point.y, width: width, height: 40))
+        var item = CanvasItem(content: .text(words, .medium), frame: CGRect(x: point.x, y: point.y, width: 200, height: 40))
         if !plain, let styled = RichPaste.styledText(on: pasteboard) {
             let look = RichPaste.look(of: styled)
             item.font = look.font
-            item.bold = look.bold ? true : nil
-            item.italic = look.italic ? true : nil
             item.color = look.color
-            if let points = look.points, points > TextSize.medium.points {
-                item.fontScale = min(points / Double(TextSize.medium.points), Moodboard.fontScaleRange.upperBound)
+            let markdown = RichPaste.markdown(from: styled)
+            if BoardText.hasMarks(markdown) {
+                // Mixed looks (a title, bold words, a list) are kept word by word, written as Markdown.
+                item.content = .text(markdown, .medium)
+                let body = Double(RichPaste.bodySize(of: styled))
+                if body > Double(TextSize.medium.points) {
+                    item.fontScale = min(body / Double(TextSize.medium.points), Moodboard.fontScaleRange.upperBound)
+                }
+            } else {
+                item.bold = look.bold ? true : nil
+                item.italic = look.italic ? true : nil
+                if let points = look.points, points > Double(TextSize.medium.points) {
+                    item.fontScale = min(points / Double(TextSize.medium.points), Moodboard.fontScaleRange.upperBound)
+                }
             }
         }
+        if case .text(let shown, _) = item.content {
+            item.frame.size.width = min(max(TextMetrics.nodeWidth(shown, points: TextSize.medium.points) * 1.6, 200), 420)
+        }
+        item.frame.origin.x = point.x - item.frame.width / 2
         item.frame.size.height = TextMetrics.height(item)
         item.frame.origin.y = point.y - item.frame.height / 2
         withAnimation(.snappy) { edit { $0.items.append(item) } }

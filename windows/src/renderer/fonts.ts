@@ -1,3 +1,4 @@
+import { boardTextHTML, hasMarks } from '../shared/boardText'
 import { useEffect, useState } from 'react'
 import type { CanvasItem, FontSpecimen } from '../shared/model'
 import { textSizeOf } from '../shared/model'
@@ -48,7 +49,8 @@ export function measureText(text: string, points: number, width: number, look: {
   probe.style.fontWeight = look.bold ? '700' : ''
   probe.style.fontStyle = look.italic ? 'italic' : ''
   probe.style.width = `${Math.max(width, 20)}px`
-  probe.textContent = text.endsWith('\n') || text === '' ? text + ' ' : text
+  const shown = text.endsWith('\n') || text === '' ? text + ' ' : text
+  if (hasMarks(shown)) probe.innerHTML = boardTextHTML(shown); else probe.textContent = shown
   return Math.ceil(probe.getBoundingClientRect().height)
 }
 
