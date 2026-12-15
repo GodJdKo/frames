@@ -494,6 +494,7 @@ button.list-row:hover { background: var(--softer); }
 .note-editor .h3 { font-size: 1.15em; font-weight: 700; }
 .note-editor .h4, .note-editor .h5, .note-editor .h6 { font-weight: 700; }
 .note-editor .hmark, .note-editor .mark { color: var(--text3); font-weight: 400; }
+.note-editor .nl:not(.caret) .hm { font-size: 0; }
 .note-editor .bullet { color: var(--text2); }
 .note-editor .quote { color: var(--text2); border-left: 3px solid var(--accent); padding-left: 10px; }
 .note-editor .accent { color: transparent; }

@@ -416,7 +416,7 @@ function render(doc: Doc, describe: (href: string) => LinkTarget | undefined, ex
       const prefix = blockPrefix(line)
       if (prefix) {
         const body = prefix.trim()
-        if (body.startsWith('#')) { lineClass.push(`h${Math.min(body.length, 6)}`); add(0, prefix.length, 'hmark') }
+        if (body.startsWith('#')) { lineClass.push(`h${Math.min(body.length, 6)}`); add(0, prefix.length, 'hmark'); add(0, prefix.length, 'hm') }
         else {
           style = ` style="padding-left:${prefix.length * 0.62}em;text-indent:-${prefix.length * 0.62}em"`
           if (body === '>') { lineClass.push('quote'); add(0, prefix.length, 'accent') }
@@ -431,7 +431,10 @@ function render(doc: Doc, describe: (href: string) => LinkTarget | undefined, ex
     }
     const outside = (a: number, b: number) => !codeRanges.some(([x, y]) => a < y && b > x)
     const each = (re: RegExp, body: (m: RegExpMatchArray) => void) => { for (const m of line.matchAll(re)) if (outside(m.index!, m.index! + m[0].length)) body(m) }
-    const fadeEnds = (m: RegExpMatchArray, n: number) => { add(m.index!, m.index! + n, 'mark'); add(m.index! + m[0].length - n, m.index! + m[0].length, 'mark') }
+    // `hm`: marks hidden away from the caret's line.
+    const fadeEnds = (m: RegExpMatchArray, n: number) => {
+      for (const [a, b] of [[m.index!, m.index! + n], [m.index! + m[0].length - n, m.index! + m[0].length]]) { add(a, b, 'mark'); add(a, b, 'hm') }
+    }
     if (!fence && !lineClass.includes('fence')) {
       each(code, m => { add(m.index!, m.index! + m[0].length, 'code'); fadeEnds(m, 1); codeRanges.push([m.index!, m.index! + m[0].length]) })
       each(bold, m => { add(m.index!, m.index! + m[0].length, 'b'); fadeEnds(m, 2) })
@@ -441,7 +444,8 @@ function render(doc: Doc, describe: (href: string) => LinkTarget | undefined, ex
       each(webLink, m => {
         add(m.index!, m.index! + m[0].length, 'mark')
         const a = m.index! + 1, b = a + m[1].length
-        add(a, b, 'web'); looks.slice(a, b).forEach(l => l.cls.delete('mark')); data(a, b, { url: m[2] }, m[2])
+        add(m.index!, m.index! + m[0].length, 'hm')
+        add(a, b, 'web'); looks.slice(a, b).forEach(l => { l.cls.delete('mark'); l.cls.delete('hm') }); data(a, b, { url: m[2] }, m[2])
       })
       each(bareURL, m => { add(m.index!, m.index! + m[0].length, 'web'); data(m.index!, m.index! + m[0].length, { url: m[0] }) })
       each(wiki, m => { add(m.index!, m.index! + m[0].length, 'wiki'); fadeEnds(m, 2); data(m.index!, m.index! + m[0].length, { url: `frameswiki:${encodeURIComponent(m[1])}` }, tr('Open the note “{0}”', m[1])) })
@@ -564,7 +568,22 @@ function NoteEditor({ project, note, focusOnLoad, onChange, onOpen }: {
   live.current = { project, onChange, onOpen }
 
   const describe = (href: string) => { const l = parseLink(href); return l ? linkTarget(live.current.project, l) : undefined }
-  const draw = (extra: Extra = {}) => { root.current!.innerHTML = render(doc.current, describe, extra) }
+  const draw = (extra: Extra = {}) => { root.current!.innerHTML = render(doc.current, describe, extra); markCaret() }
+  /** The lines the caret or selection is on show their marks; the others hide them. */
+  const markCaret = () => {
+    const el = root.current
+    if (!el) return
+    const focused = document.activeElement === el
+    const [a, b] = focused ? selection() : [-1, -1]
+    const t = doc.current.text
+    const first = a < 0 ? -1 : t.slice(0, a).split('\n').length - 1, last = b < 0 ? -1 : t.slice(0, b).split('\n').length - 1
+    ;[...el.children].forEach((line, i) => line.classList.toggle('caret', i >= first && i <= last))
+  }
+  useEffect(() => {
+    const changed = () => markCaret()
+    document.addEventListener('selectionchange', changed)
+    return () => document.removeEventListener('selectionchange', changed)
+  }, [])
   const selection = (): [number, number] => {
     const s = getSelection(), el = root.current!
     if (!s?.rangeCount || !el.contains(s.anchorNode)) return kept.current
@@ -581,6 +600,7 @@ function NoteEditor({ project, note, focusOnLoad, onChange, onOpen }: {
     r.setStart(n1, o1); r.setEnd(n2, o2)
     s.removeAllRanges(); s.addRange(r)
     kept.current = [a, b]
+    markCaret()
   }
   /** Changes the note: redraws it, puts the selection back, keeps a step to undo, and saves. */
   const commit = (next: Doc, a: number, b = a, step = false) => {
@@ -937,7 +957,7 @@ function NoteEditor({ project, note, focusOnLoad, onChange, onOpen }: {
       }}
       onClick={onClick} onDragOver={onDragOver} onDragLeave={() => noteDrops.end()} onDrop={onDrop}
       onCompositionStart={() => { composing.current = true }} onCompositionEnd={() => { composing.current = false; onInput() }}
-      onBlur={() => { kept.current = selection() }} onKeyUp={() => { kept.current = selection() }} onMouseUp={() => { kept.current = selection() }} />
+      onBlur={() => { kept.current = selection(); window.setTimeout(markCaret) }} onKeyUp={() => { kept.current = selection() }} onMouseUp={() => { kept.current = selection() }} />
     {popup && <Menu items={popup.items} x={popup.x} y={popup.y} onClose={() => { setPopup(undefined); if (preview.current.key) { preview.current = {}; draw() } root.current?.focus() }} />}
   </>
 }

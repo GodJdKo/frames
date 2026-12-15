@@ -125,9 +125,34 @@ struct NoteEditor: NSViewRepresentable {
         func restyle() {
             // Leave text being composed (an accent typed with a dead key) alone.
             guard let textView, !textView.hasMarkedText(), let storage = textView.textStorage, let parent else { return }
-            NoteStyler.style(storage, accent: NSColor(parent.accent), describe: parent.describe)
+            NoteStyler.style(storage, accent: NSColor(parent.accent), describe: parent.describe, reveal: caretLines())
             if let ghost { storage.addAttributes(ghostAttributes, range: ghost) }
             textView.typingAttributes = NoteStyler.baseAttributes
+        }
+
+        /// The lines the caret or selection is on, where marks show. None when the note isn't being edited.
+        private var shownLines: [NSRange] = []
+        private func caretLines() -> [NSRange] {
+            guard let textView, textView.window?.firstResponder === textView else { shownLines = []; return [] }
+            let ns = textView.string as NSString
+            shownLines = textView.selectedRanges.map { value in
+                let range = value.rangeValue
+                return ns.lineRange(for: NSRange(location: min(range.location, ns.length), length: min(range.length, ns.length - min(range.location, ns.length))))
+            }
+            return shownLines
+        }
+
+        /// Moving to another line shows its marks and hides the ones left behind.
+        func textViewDidChangeSelection(_ notification: Notification) {
+            guard let textView, !textView.hasMarkedText() else { return }
+            let before = shownLines
+            let ns = textView.string as NSString
+            let now = textView.selectedRanges.map { value in
+                let range = value.rangeValue
+                return ns.lineRange(for: NSRange(location: min(range.location, ns.length), length: min(range.length, ns.length - min(range.location, ns.length))))
+            }
+            guard now != before else { return }
+            DispatchQueue.main.async { [weak self] in self?.restyle() }
         }
 
         func textDidChange(_ notification: Notification) {
@@ -661,6 +686,19 @@ final class NoteTextView: NSTextView {
             }
         }
         pasteAsPlainText(sender)
+    }
+
+    /// Leaving the note hides the marks of the line the caret was on.
+    override func resignFirstResponder() -> Bool {
+        let resigned = super.resignFirstResponder()
+        if resigned { DispatchQueue.main.async { [weak self] in self?.coordinator?.restyle() } }
+        return resigned
+    }
+
+    override func becomeFirstResponder() -> Bool {
+        let became = super.becomeFirstResponder()
+        if became { DispatchQueue.main.async { [weak self] in self?.coordinator?.restyle() } }
+        return became
     }
 
     /// Paste without the look: the words only, which the note then styles as Markdown.
