@@ -212,7 +212,7 @@ struct CanvasItemView: View {
         }
     }
 
-    /// A band along the edge: dragging from it pulls a string to another element.
+    /// A band along the edge that thickens the outline and shows a crosshair under the pointer.
     private func linkEdge(_ onLink: @escaping (CGPoint, Bool) -> Void) -> some View {
         Color.clear
             .padding(-EdgeBand.outside)
@@ -221,9 +221,7 @@ struct CanvasItemView: View {
                 onEdge = inside
                 if inside { NSCursor.crosshair.push() } else { NSCursor.pop() }
             }
-            .highPriorityGesture(DragGesture(minimumDistance: 2, coordinateSpace: .named(space))
-                .onChanged { onLink($0.location, false) }
-                .onEnded { onLink($0.location, true) })
+            // The drag itself is the board's: it starts a string when it begins on this band.
             .help("Drag from the edge to link to another element")
     }
 

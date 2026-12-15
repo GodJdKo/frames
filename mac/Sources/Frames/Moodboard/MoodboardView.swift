@@ -34,6 +34,8 @@ struct MoodboardView: View {
     @State private var dropTarget: UUID?
     /// Mind map: a branch being pulled out of the selected item.
     @State private var linkDrag: LinkDrag?
+    /// Mind map mode: the element a drag pulls a string out of, because it began on its edge.
+    @State private var stringFrom: UUID?
     /// Mind map: where dragged ideas will end up if let go now, when that differs from under the pointer.
     @State private var dragPreview: [UUID: CGRect] = [:]
     /// Where just-dropped items are shown until the board catches up, so they never jump back
@@ -233,9 +235,7 @@ struct MoodboardView: View {
             node: nodeLook(item),
             onTab: board.isMindMap ? { addMindChild(of: item.id) } : nil,
             // Mind map mode: the edge of the hovered element thickens; pulling from it draws a string.
-            onLink: board.isMindMap && editing == nil && !sketching ? { location, ended in
-                pullString(from: item.id, to: location, moved: true, ended: ended)
-            } : nil)
+            onLink: board.isMindMap && editing == nil && !sketching ? { _, _ in } : nil)
         .frame(width: rect.width, height: rect.height, alignment: .topLeading)
         // Extends past the edges so the corner and rotate handles can be grabbed.
         .contentShape(HandleArea(active: selection == [item.id], reach: board.isMindMap ? EdgeBand.outside : 0))
@@ -252,6 +252,14 @@ struct MoodboardView: View {
         .opacity(draggingToNote && movingIDs.contains(item.id) ? 0.45 : 1)
         .animation(Self.lift, value: isLifted(item))
         .offset(x: rect.minX, y: rect.minY)
+    }
+
+    /// Whether a point on screen is on the thin band along an element's edge: a little outside it,
+    /// a hair inside. Anywhere else inside grabs the element.
+    private func isOnEdge(_ point: CGPoint, of item: CanvasItem) -> Bool {
+        let rect = viewport.toScreen(displayedFrame(item))
+        return rect.insetBy(dx: -EdgeBand.outside, dy: -EdgeBand.outside).contains(point)
+            && !rect.insetBy(dx: EdgeBand.inside, dy: EdgeBand.inside).contains(point)
     }
 
     private func isLifted(_ item: CanvasItem) -> Bool {
@@ -301,6 +309,17 @@ struct MoodboardView: View {
     private func moveGesture(_ item: CanvasItem, onDoubleClick: (() -> Void)? = nil) -> some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
             .onChanged { value in
+                // Mind map mode: a drag that starts on the thin band along the edge pulls a string;
+                // anywhere inside, it moves the element as usual.
+                if interaction == nil, stringFrom == nil, linkDrag == nil, board.isMindMap, editing == nil, onDoubleClick == nil,
+                   isOnEdge(value.startLocation, of: item) {
+                    stringFrom = item.id
+                }
+                if stringFrom == item.id {
+                    let moved = abs(value.translation.width) > 3 || abs(value.translation.height) > 3
+                    pullString(from: item.id, to: value.location, moved: moved, ended: false)
+                    return
+                }
                 let extending = !NSEvent.modifierFlags.isDisjoint(with: [.shift, .command])
                 if interaction == nil {
                     finishEditing()
@@ -358,7 +377,17 @@ struct MoodboardView: View {
                 let overNote = toNote || BoardDropTargets.shared.hover(at: NSEvent.mouseLocation, dragPayload)
                 if overNote != draggingToNote { withAnimation(Self.lift) { draggingToNote = overNote } }
             }
-            .onEnded { _ in
+            .onEnded { value in
+                if stringFrom == item.id {
+                    stringFrom = nil
+                    if linkDrag?.moved == true {
+                        pullString(from: item.id, to: value.location, moved: true, ended: true)
+                    } else {
+                        linkDrag = nil
+                        withAnimation(Self.lift) { dropTarget = nil }
+                    }
+                    return
+                }
                 // Let go after a move, wherever it lands.
                 if case .move(let d) = interaction, d != .zero { Haptics.drop() }
                 if case .move = interaction, draggingToNote, let link = noteLink(for: movingIDs),
