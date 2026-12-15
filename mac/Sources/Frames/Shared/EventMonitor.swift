@@ -3,7 +3,7 @@ import AppKit
 import WebKit
 
 enum WorkspaceKey {
-    case delete, escape, copy, cut, paste, selectAll, duplicate, space, group, ungroup
+    case delete, escape, copy, cut, selectAll, duplicate, space, group, ungroup
     /// fit: everything (⌘1 or ⇧1); fitSelection: the selection fills the view (⇧2).
     case zoomIn, zoomOut, actualSize, fit, fitSelection
     case front, back
@@ -11,6 +11,8 @@ enum WorkspaceKey {
     case layerUp(held: Bool), layerDown(held: Bool)
     /// Tab and Return, used by mind maps to add branches.
     case tab, enter
+    /// ⌘V; `plain` with ⇧⌘V or ⌥⇧⌘V, which leave the look of copied text behind.
+    case paste(plain: Bool)
     case arrow(dx: CGFloat, dy: CGFloat)
 }
 
@@ -136,7 +138,7 @@ struct WorkspaceEvents: NSViewRepresentable {
                 switch character {
                 case "c": return event.modifierFlags.contains(.shift) ? nil : .copy
                 case "x": return event.modifierFlags.contains(.shift) ? nil : .cut
-                case "v": return .paste
+                case "v": return .paste(plain: event.modifierFlags.contains(.shift))
                 case "a": return .selectAll
                 case "d": return .duplicate
                 case "g": return event.modifierFlags.contains(.shift) ? .ungroup : .group

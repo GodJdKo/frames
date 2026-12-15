@@ -1224,6 +1224,34 @@ struct MoodboardView: View {
         editing = .text(item.id)
     }
 
+    /// Words on the pasteboard become a text element in the middle of the view. With their look,
+    /// it keeps their typeface, weight, slant, colour and, for large titles, their size.
+    private func pasteText(plain: Bool) -> Bool {
+        let pasteboard = NSPasteboard.general
+        guard (pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) ?? []).isEmpty,
+              let words = pasteboard.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines), !words.isEmpty,
+              URL(string: words)?.scheme == nil || words.contains(" ") else { return false }
+        finishEditing()
+        let point = viewport.toCanvas(center)
+        let width: CGFloat = min(max(TextMetrics.nodeWidth(words, points: TextSize.medium.points) * 1.6, 200), 420)
+        var item = CanvasItem(content: .text(words, .medium), frame: CGRect(x: point.x - width / 2, y: point.y, width: width, height: 40))
+        if !plain, let styled = RichPaste.styledText(on: pasteboard) {
+            let look = RichPaste.look(of: styled)
+            item.font = look.font
+            item.bold = look.bold ? true : nil
+            item.italic = look.italic ? true : nil
+            item.color = look.color
+            if let points = look.points, points > TextSize.medium.points {
+                item.fontScale = min(points / Double(TextSize.medium.points), Moodboard.fontScaleRange.upperBound)
+            }
+        }
+        item.frame.size.height = TextMetrics.height(item)
+        item.frame.origin.y = point.y - item.frame.height / 2
+        withAnimation(.snappy) { edit { $0.items.append(item) } }
+        selection = [item.id]
+        return true
+    }
+
     private func delete(_ ids: Set<UUID>) {
         editing = nil
         withAnimation(.easeOut(duration: 0.15)) { edit { $0.remove(ids) } }
@@ -1648,7 +1676,7 @@ struct MoodboardView: View {
         case .copy, .cut:
             guard !selection.isEmpty, ElementClipboard.copy(selection, from: address, store: store) else { return false }
             if case .cut = key { delete(selection) }
-        case .paste:
+        case .paste(let plain):
             if let copied = ElementClipboard.copied {
                 // Pasted on the board it came from, it lands just beside the original; elsewhere, in the middle of the view.
                 var point = viewport.toCanvas(center)
@@ -1663,6 +1691,7 @@ struct MoodboardView: View {
                 if !added.isEmpty { selection = Set(added) }
                 return true
             }
+            if pasteText(plain: plain) { return true }
             let sources = MediaImport.fromPasteboard()
             guard !sources.isEmpty else { return false }
             let point = viewport.toCanvas(center)

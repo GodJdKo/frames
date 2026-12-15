@@ -247,6 +247,11 @@ ipcMain.handle('clipboard:image', async (_e, png: ArrayBuffer) => {
   if (nativeImage.createFromBuffer(Buffer.from(png)).isEmpty()) throw new Error('not a picture')
   await clipboard.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })])
 })
+ipcMain.handle('edit:command', (e, command: string) => {
+  const page = e.sender
+  if (command === 'cut') page.cut(); else if (command === 'copy') page.copy()
+  else if (command === 'paste') page.paste(); else if (command === 'pasteAndMatchStyle') page.pasteAndMatchStyle()
+})
 ipcMain.handle('shell:openExternal', (_e, url: string) => { if (/^https?:\/\//.test(url)) return shell.openExternal(url) })
 
 // MARK: Fonts
@@ -545,7 +550,10 @@ function buildMenu() {
       { label: tr('Undo'), accelerator: 'CmdOrCtrl+Z', registerAccelerator: false, click: () => send('undo') },
       { label: tr('Redo'), accelerator: 'CmdOrCtrl+Shift+Z', registerAccelerator: false, click: () => send('redo') },
       { type: 'separator' },
-      { role: 'cut' as const }, { role: 'copy' as const }, { role: 'paste' as const }, { role: 'selectAll' as const },
+      { role: 'cut' as const }, { role: 'copy' as const }, { role: 'paste' as const },
+      // Copied text keeps its look when pasted; this leaves the look behind.
+      { role: 'pasteAndMatchStyle' as const, label: tr('Paste without Formatting'), accelerator: 'CmdOrCtrl+Shift+V' },
+      { role: 'selectAll' as const },
     ] },
     { label: tr('View'), submenu: [
       { label: tr('Find in All Projects…'), accelerator: 'CmdOrCtrl+F', click: () => send('find') },

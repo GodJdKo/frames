@@ -9,6 +9,7 @@ import { announce, edit, getState, navigate } from './store'
 import { Icon, IconButton, Menu, MenuButton, MenuItem, copyText, divider, getUI, sectionIcon, setUI, useUI } from './ui'
 import { reveal, showNotes } from './areaState'
 import { assetUrl } from './media'
+import { htmlToMarkdown } from './richPaste'
 import { selectedProject } from '../shared/model'
 
 /** Starts a note in the open project and shows it. */
@@ -838,6 +839,8 @@ function NoteEditor({ project, note, focusOnLoad, onChange, onOpen }: {
   }
   const onKeyDown = (e: React.KeyboardEvent) => {
     const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase()
+    // Ctrl+Shift+V pastes the words without their look.
+    if (mod && e.shiftKey && k === 'v') { pastePlain(); return }
     if (mod && !e.altKey) {
       if (!e.shiftKey && k === 'b') { e.preventDefault(); wrap('**') }
       else if (!e.shiftKey && k === 'i') { e.preventDefault(); wrap('*') }
@@ -863,8 +866,13 @@ function NoteEditor({ project, note, focusOnLoad, onChange, onOpen }: {
     }
     e.stopPropagation()
   }
+  /** The next paste leaves the look of copied text behind. */
+  const plainNext = useRef(false)
+  const pastePlain = () => { plainNext.current = true; window.setTimeout(() => { plainNext.current = false }, 800) }
   const onPaste = (e: React.ClipboardEvent) => {
     e.preventDefault()
+    const plain = plainNext.current
+    plainNext.current = false
     const text = e.clipboardData.getData('text/plain')
     const [a, b] = selection(), trimmed = text.trim()
     const link = parseLink(trimmed)
@@ -876,7 +884,10 @@ function NoteEditor({ project, note, focusOnLoad, onChange, onOpen }: {
       commit(replace(doc.current, a, b, md, null), a + md.length, undefined, true); return
     }
     if (link) { const target = linkTarget(live.current.project, link); insertLink(link, target ? displayTitle(target) : '', [a, b]); return }
-    // Pasted text arrives plain; the note styles it.
+    // Styled text keeps its look, written as Markdown: headings, bold, italic, links, lists.
+    const html = plain ? '' : e.clipboardData.getData('text/html')
+    const markdown = html ? htmlToMarkdown(html) : ''
+    if (markdown) { commit(replace(doc.current, a, b, markdown, null), a + markdown.length, undefined, true); return }
     commit(replace(doc.current, a, b, text.replace(/\r\n?/g, '\n'), null), a + text.replace(/\r\n?/g, '\n').length, undefined, true)
   }
   const onCopy = (e: React.ClipboardEvent, cut = false) => {
@@ -914,6 +925,16 @@ function NoteEditor({ project, note, focusOnLoad, onChange, onOpen }: {
     <div ref={root} className="note-editor" contentEditable suppressContentEditableWarning spellCheck role="textbox" aria-multiline aria-label={tr('Note')}
       data-placeholder={tr('Start writing… Type / for blocks, Ctrl+K to link, or drop anything from a board.')}
       onBeforeInput={onBeforeInput} onInput={onInput} onKeyDown={onKeyDown} onPaste={onPaste} onCopy={e => onCopy(e)} onCut={e => onCopy(e, true)}
+      onContextMenu={e => {
+        e.preventDefault()
+        const [a, b] = selection(), run = (command: 'cut' | 'copy' | 'paste' | 'pasteAndMatchStyle') => () => { root.current?.focus(); window.studio.editCommand(command) }
+        setPopup({ x: e.clientX, y: e.clientY, items: [
+          { label: tr('Cut'), disabled: b <= a, onClick: run('cut') },
+          { label: tr('Copy'), disabled: b <= a, onClick: run('copy') },
+          { label: tr('Paste with Formatting'), onClick: run('paste') },
+          { label: tr('Paste without Formatting'), onClick: () => { pastePlain(); run('pasteAndMatchStyle')() } },
+        ] })
+      }}
       onClick={onClick} onDragOver={onDragOver} onDragLeave={() => noteDrops.end()} onDrop={onDrop}
       onCompositionStart={() => { composing.current = true }} onCompositionEnd={() => { composing.current = false; onInput() }}
       onBlur={() => { kept.current = selection() }} onKeyUp={() => { kept.current = selection() }} onMouseUp={() => { kept.current = selection() }} />

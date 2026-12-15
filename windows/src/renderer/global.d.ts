@@ -37,6 +37,8 @@ export interface FramesApi {
   makeVideo(target: string, frames: { jpeg: ArrayBuffer; seconds: number }[], soundtrack: string | null, width: number, height: number): Promise<string>
   revealInFolder(path: string): Promise<void>
   copyImage(png: ArrayBuffer): Promise<void>
+  /** Runs Cut, Copy, Paste or Paste without Formatting on the page, as the Edit menu does. */
+  editCommand(command: 'cut' | 'copy' | 'paste' | 'pasteAndMatchStyle'): Promise<void>
   openExternal(url: string): Promise<void>
   webviewPreload(): Promise<string>
   onOpenFile(handler: (path: string) => void): void

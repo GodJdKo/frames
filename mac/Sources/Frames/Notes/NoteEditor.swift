@@ -485,6 +485,11 @@ final class NoteTextView: NSTextView {
             default: break
             }
         }
+        // ⇧⌘V and ⌥⇧⌘V paste the words only, without their look.
+        if key == "v", flags == [.command, .shift] || flags == [.command, .shift, .option] {
+            pasteAsPlainText(nil)
+            return true
+        }
         if flags == [.command, .shift] {
             switch key {
             case "x": wrap("~~"); return true
@@ -647,7 +652,48 @@ final class NoteTextView: NSTextView {
             coordinator?.insertLink(link, title: coordinator?.parent?.describe(link)?.displayTitle ?? "", in: range)
             return
         }
-        // Pasted text arrives plain; the note styles it.
+        // Styled text keeps its look, written as Markdown: headings, bold, italic, links, lists.
+        if let styled = RichPaste.styledText() {
+            let markdown = RichPaste.markdown(from: styled)
+            if !markdown.isEmpty {
+                replace(range, with: markdown, select: NSRange(location: range.location + (markdown as NSString).length, length: 0))
+                return
+            }
+        }
         pasteAsPlainText(sender)
+    }
+
+    /// Paste without the look: the words only, which the note then styles as Markdown.
+    override func pasteAsPlainText(_ sender: Any?) {
+        guard let text = NSPasteboard.general.string(forType: .string) else { return super.pasteAsPlainText(sender) }
+        let range = selectedRange()
+        let clean = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+        replace(range, with: clean, select: NSRange(location: range.location + (clean as NSString).length, length: 0))
+    }
+
+    /// Copied text leaves as the note's Markdown, so it pastes back the same, links and pictures included.
+    override var writablePasteboardTypes: [NSPasteboard.PasteboardType] { [.string] }
+
+    override func writeSelection(to pboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
+        guard type == .string, let storage = textStorage else { return super.writeSelection(to: pboard, type: type) }
+        let ranges = selectedRanges.map(\.rangeValue).filter { $0.length > 0 && NSMaxRange($0) <= storage.length }
+        guard !ranges.isEmpty else { return false }
+        let text = ranges.map { NoteStyler.markdown(from: storage.attributedSubstring(from: $0)) }.joined(separator: "\n")
+        return pboard.setString(text, forType: .string)
+    }
+
+    /// The right-click menu offers both ways of pasting.
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let menu = super.menu(for: event) ?? NSMenu()
+        guard !menu.items.contains(where: { $0.action == #selector(pasteAsPlainText(_:)) }) else { return menu }
+        let index = menu.items.firstIndex { $0.action == #selector(paste(_:)) }.map { $0 + 1 } ?? menu.items.count
+        let plain = NSMenuItem(title: String(localized: "Paste without Formatting"), action: #selector(pasteAsPlainText(_:)), keyEquivalent: "v")
+        plain.keyEquivalentModifierMask = [.command, .shift]
+        plain.target = self
+        menu.insertItem(plain, at: index)
+        if index > 0, menu.items[index - 1].action == #selector(paste(_:)) {
+            menu.items[index - 1].title = String(localized: "Paste with Formatting")
+        }
+        return menu
     }
 }

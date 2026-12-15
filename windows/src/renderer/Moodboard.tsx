@@ -36,6 +36,7 @@ import { canPeek, followPeek, showPeek, togglePeek } from './quickLook'
 import { sendItems } from './transfer'
 import { BoardDragPayload, boardDrops } from './boardDrops'
 import { Stage, sizeText, usePending } from './pending'
+import { lookOf } from './richPaste'
 
 type Gesture =
   | { kind: 'pan'; start: Point; offset: Point }
@@ -393,6 +394,29 @@ export function MoodboardView({ project, section, board }: { project: Project; s
     mutate(m => { m.items.push({ id, content: { text: { _0: '', _1: 'medium' } }, frame: rect(at[0], at[1] - height / 2, width, height), note: '' }) }, `text-${id}`)
     setSel(new Set([id])); setEditing({ kind: 'text', id })
   }
+  /** Words pasted on the board become a text element in the middle of the view. Copied with their look
+   *  (Ctrl+V), they keep their typeface, weight, slant, colour and, for large titles, their size;
+   *  Ctrl+Shift+V brings no look along. */
+  const pasteText = (text: string, html: string) => {
+    finishEditing()
+    const [cx, cy] = centre(), id = uuid()
+    const item: CanvasItem = { id, content: { text: { _0: text, _1: 'medium' } }, frame: rect(0, 0, 0, 0), note: '' }
+    if (html) {
+      const look = lookOf(html)
+      if (look.font) item.font = look.font
+      if (look.bold) item.bold = true
+      if (look.italic) item.italic = true
+      if (look.color) item.color = look.color
+      if (look.points && look.points > textPoints.medium) item.fontScale = Math.min(look.points / textPoints.medium, fontScaleRange[1])
+    }
+    const points = textPoints.medium * (item.fontScale ?? 1)
+    const width = Math.min(Math.max(nodeWidth(text, points) * 1.6, 200), 420)
+    item.frame = rect(cx - width / 2, cy, width, 0)
+    const height = measureItem(item)
+    item.frame = rect(cx - width / 2, cy - height / 2, width, height)
+    mutate(m => { m.items.push(item) })
+    setSel(new Set([id]))
+  }
   const addMedia = async () => addImported(await chooseAndImport('media'), centre())
   const pickColour = async () => {
     const at = centre()
@@ -485,6 +509,7 @@ export function MoodboardView({ project, section, board }: { project: Project; s
       const text = e.clipboardData?.getData('text/plain')?.trim()
       if (files.length) { e.preventDefault(); addImported(await importFiles(files), centre()) }
       else if (text && /^https:\/\/\S+$/.test(text)) { e.preventDefault(); addImported(await importWeb([youTubePick(text) ?? { urls: pinterestCandidates(text), info: { source: text } }]), centre()) }
+      else if (text) { e.preventDefault(); pasteText(text, e.clipboardData?.getData('text/html') ?? '') }
     }
     const key = (e: KeyboardEvent) => {
       if (isTyping(e.target) || modalOpen() || !isActiveArea(areaID)) return
