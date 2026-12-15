@@ -1,7 +1,7 @@
 import { tr } from '../shared/i18n'
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
-  BoardSection, CanvasItem, FontSpecimen, Moodboard, Point, Project, Rect, Size, Stroke, TextSize, TextStyle, UUID, Viewport, fontScaleRange, isVideo, moodboardOf, projectAddToPalette, textPoints, textSizeOf, uuid,
+  AssetRef, BoardSection, CanvasItem, FontSpecimen, Moodboard, Point, Project, Rect, Size, Stroke, TextSize, TextStyle, UUID, Viewport, fontScaleRange, isVideo, moodboardOf, projectAddToPalette, textPoints, textSizeOf, uuid,
 } from '../shared/model'
 import {
   Alignment, Corner, addSpecimens, addSwatches, align, arrangeLines, autoArrange, bringForward, bringToFront, corners, distribute, drawStroke, duplicateItem, eraseAt, expandGroups,
@@ -32,6 +32,7 @@ import type { NoteLink } from '../shared/notes'
 import { pickFromScreen } from './colours'
 import { exportSection } from './exporting'
 import { assetItems } from './assetActions'
+import { canPeek, followPeek, showPeek, togglePeek } from './quickLook'
 import { sendItems } from './transfer'
 import { BoardDragPayload, boardDrops } from './boardDrops'
 import { Stage, sizeText, usePending } from './pending'
@@ -208,6 +209,10 @@ export function MoodboardView({ project, section, board }: { project: Project; s
     if (sel.size) setUI({ boardSelection: { project: project.id, section: section.id, ids: [...sel] } })
     else if (getUI().boardSelection?.section === section.id) setUI({ boardSelection: undefined })
   }, [sel, project.id, section.id])
+
+  // Quick Look: the selected pictures and videos, in the order they sit on the board. An open preview follows the selection.
+  const assetsOf = (ids: Set<UUID>) => latest.current.items.filter(i => ids.has(i.id)).map(itemAsset).filter((a): a is AssetRef => !!a)
+  useEffect(() => { if (canPeek()) followPeek(getState().lib, assetsOf(sel)) }, [sel])
 
   // Folding a branch lets go of what it hides.
   useEffect(() => {
@@ -487,6 +492,7 @@ export function MoodboardView({ project, section, board }: { project: Project; s
       const mod = e.ctrlKey || e.metaKey
       const k = e.key.toLowerCase()
       if (k === 'escape') { if (sketching) setDrawing(false); else setSel(new Set()) }
+      else if (k === ' ' && !mod && !e.altKey && !e.repeat && canPeek()) void togglePeek(getState().lib, assetsOf(s))
       else if ((k === 'delete' || k === 'backspace') && s.size) remove(s)
       else if (mod && k === 'a') { const hidden = hiddenIDs(board); setSel(new Set(all.filter(i => !hidden.has(i.id)).map(i => i.id))) }
       else if (mind && !mod && k === 'tab' && s.size === 1) addMindChild([...s][0])
@@ -823,6 +829,10 @@ export function MoodboardView({ project, section, board }: { project: Project; s
       ] : [{ label: item.note ? tr('Edit Note') : tr('Add Note'), onClick: () => { setSel(new Set([item.id])); setEditing({ kind: 'note' as const, id: item.id }) } }]),
       ...('swatch' in c ? [{ label: tr('Copy {0}', c.swatch._0), onClick: () => copyText(c.swatch._0) }] : []),
       ...(asset ? [
+        ...(canPeek() ? [{ label: tr('Quick Look'), onClick: () => {
+          const chosen = assetsOf(targets)
+          showPeek(getState().lib, chosen.length ? chosen : [asset], Math.max(0, chosen.indexOf(asset)))
+        } }] : []),
         { label: tr('Replace…'), onClick: () => void replace(item.id) },
         ...(!isVideo(asset) ? [{ label: tr('Crop…'), onClick: () => setUI({ crop: { sectionID: section.id, itemID: item.id } }) }] : []),
         { label: tr('Colour Palette…'), onClick: () => setUI({ palette: { asset, sectionID: section.id, itemID: item.id } }) },

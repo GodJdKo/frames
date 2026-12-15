@@ -12,6 +12,7 @@ const groups: [string, [string, string][]][] = [
   ['Boards', [
     ['Copy, cut, paste', 'Ctrl+C  Ctrl+X  Ctrl+V'], ['Select All', 'Ctrl+A'], ['Duplicate', 'Ctrl+D'],
     ['Group', 'Ctrl+G'], ['Ungroup', 'Ctrl+Shift+G'], ['Delete', 'Delete'],
+    ['Quick Look at the selected pictures', 'Space'],
     ['Move by 1 point, or 10 with Shift', '← ↑ → ↓'], ['Bring to Front', ']'], ['Send to Back', '['],
     ['One layer up or down; hold for the top or bottom', '+  −'], ['Zoom in, out, actual size', 'Ctrl+=  Ctrl+−  Ctrl+0'],
     ['Show everything', 'Shift+1'], ['Zoom to the selection', 'Shift+2'],

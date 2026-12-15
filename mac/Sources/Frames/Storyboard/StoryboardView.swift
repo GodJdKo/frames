@@ -171,6 +171,10 @@ struct StoryboardView: View {
             Button("Remove Scene Heading") { setScene(frame.id, nil) }
         }
         Button("Present from Here") { present(from: frame.id) }
+        // Every frame, from this one: the arrow keys step through the storyboard.
+        Button("Quick Look") {
+            Peek.shared.show(board.frames.map(\.asset), store: store, at: board.frames.firstIndex { $0.id == frame.id } ?? 0)
+        }
         Button("Colour Palette…") { sheet = .palette(frame.asset, item: nil) }
         Button("Details & Tags…") { sheet = .info(frame.asset) }
         Divider()

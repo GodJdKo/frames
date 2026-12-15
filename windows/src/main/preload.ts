@@ -50,4 +50,16 @@ contextBridge.exposeInMainWorld('studio', {
   onMenu: (handler: (command: string) => void) => { ipcRenderer.on('menu', (_e, c) => handler(c)) },
   onFullScreen: (handler: (on: boolean) => void) => { ipcRenderer.on('fullscreen', (_e, on) => handler(on)) },
   setTitleBarColors: (symbol: string) => call('window:titleColors', symbol),
+  // Quick Look: the picture preview window.
+  peekToggle: (items: unknown[], index: number) => call('peek:toggle', items, index),
+  peekShow: (items: unknown[], index: number) => call('peek:show', items, index),
+  peekFollow: (items: unknown[]) => call('peek:follow', items),
+  peekGet: () => call('peek:get'),
+  peekClose: () => call('peek:close'),
+  peekCurrent: (index: number) => call('peek:current', index),
+  peekFullScreen: () => call('peek:fullScreen'),
+  peekOpenFile: (fileName: string) => call('peek:openFile', fileName),
+  peekReveal: (fileName: string) => call('peek:reveal', fileName),
+  onPeekItems: (handler: (items: unknown[], index: number) => void) => { ipcRenderer.on('peek:items', (_e, items, index) => handler(items, index)) },
+  onPeekOpen: (handler: (open: boolean) => void) => { ipcRenderer.on('peek:open', (_e, open) => handler(open)) },
 })

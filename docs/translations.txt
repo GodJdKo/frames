@@ -729,3 +729,14 @@ Tab adds a branch, Return a sibling. Pull a string from the edge of an idea to l
 Text style|Style de texte|Estilo de texto|Textstil|Stile del testo
 Theme colour|Couleur du thème|Color del tema|Designfarbe|Colore del tema
 Update to Match Selection|Mettre à jour d’après la sélection|Actualizar según la selección|An Auswahl anpassen|Aggiorna in base alla selezione
+Quick Look|Coup d’œil|Vista rápida|Übersicht|Visualizzazione rapida
+Quick Look at the selected pictures|Coup d’œil sur les images sélectionnées|Vista rápida de las imágenes seleccionadas|Übersicht der ausgewählten Bilder|Visualizzazione rapida delle immagini selezionate
+Close (Space)|Fermer (Espace)|Cerrar (Espacio)|Schließen (Leertaste)|Chiudi (Spazio)
+Previous (←)|Précédente (←)|Anterior (←)|Zurück (←)|Precedente (←)
+Next (→)|Suivante (→)|Siguiente (→)|Weiter (→)|Successiva (→)
+Index Sheet (Ctrl+Enter)|Planche contact (Ctrl+Entrée)|Hoja índice (Ctrl+Intro)|Indexansicht (Strg+Eingabe)|Foglio indice (Ctrl+Invio)
+Show in Folder|Afficher dans le dossier|Mostrar en la carpeta|Im Ordner zeigen|Mostra nella cartella
+Open|Ouvrir|Abrir|Öffnen|Apri
+Open in the default app (Ctrl+O)|Ouvrir dans l’app par défaut (Ctrl+O)|Abrir en la app predeterminada (Ctrl+O)|In der Standard-App öffnen (Strg+O)|Apri nell’app predefinita (Ctrl+O)
+Full Screen (F)|Plein écran (F)|Pantalla completa (F)|Vollbild (F)|Schermo intero (F)
+{0} ({1} of {2})|{0} ({1} sur {2})|{0} ({1} de {2})|{0} ({1} von {2})|{0} ({1} di {2})

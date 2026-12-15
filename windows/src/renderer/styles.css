@@ -633,3 +633,24 @@ button.list-row:hover { background: var(--softer); }
   clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, var(--band) var(--band), var(--band) calc(100% - var(--band)), calc(100% - var(--band)) calc(100% - var(--band)), calc(100% - var(--band)) var(--band), var(--band) var(--band)); }
 .mood.mind:not(.drawing) .mood-item:hover::after { content: ''; position: absolute; inset: calc(-5px / var(--zoom, 1)); pointer-events: none; z-index: 1;
   border: calc(6px / var(--zoom, 1)) solid color-mix(in srgb, var(--accent) 75%, transparent); border-radius: calc(6px / var(--zoom, 1)); }
+/* Quick Look: the picture preview window */
+.peek { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--canvas); }
+.peek-bar { height: 44px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-bottom: 1px solid var(--hair); background: var(--bar); }
+.peek.win .peek-bar { padding-right: 150px; }
+.peek.full-screen .peek-bar { padding-right: 10px; }
+.peek-tools { display: flex; align-items: center; gap: 2px; flex: none; }
+.peek-tools .icon-btn.on { background: var(--sel-bg); color: var(--sel-ink); }
+.peek-title { flex: 1; text-align: center; font-weight: 600; font-size: 12.5px; }
+.peek-zoom { margin-left: 8px; font-weight: 400; color: var(--text2); font-variant-numeric: tabular-nums; }
+.peek-open { height: 24px; padding: 0 10px; border-radius: 7px; background: var(--soft); border: 1px solid var(--hair); font-size: 12px; }
+.peek-open:hover { background: var(--softer); }
+.peek-stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
+.peek-stage.zoomed { cursor: grab; }
+.peek-stage.zoomed:active { cursor: grabbing; }
+.peek-media { display: block; max-width: none; object-fit: contain; }
+.peek-failed { font-size: 12px; }
+.peek-grid { position: absolute; inset: 0; overflow: auto; padding: 14px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; align-content: start; }
+.peek-cell { position: relative; aspect-ratio: 4 / 3; border-radius: 9px; background: var(--soft); overflow: hidden; }
+.peek-cell:hover { background: var(--softer); }
+.peek-cell.on { background: var(--sel-bg); }
+.peek-cell img, .peek-cell video { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); object-fit: contain; border-radius: 6px; }

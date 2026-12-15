@@ -123,6 +123,7 @@ struct MoodboardView: View {
         }
         .onChange(of: selection) { _, ids in
             store.boardSelection = BoardSelection(project: projectID, section: sectionID, ids: Array(ids))
+            Peek.shared.follow(selectedAssets, store: store)
         }
         .task(id: camera) {
             try? await Task.sleep(for: .milliseconds(250))
@@ -479,6 +480,10 @@ struct MoodboardView: View {
         }
         if case .swatch(let hex) = item.content { Button("Copy \(hex)") { copyText(hex) } }
         if let asset = item.asset {
+            Button("Quick Look") {
+                let chosen = assets(of: targets)
+                Peek.shared.show(chosen.isEmpty ? [asset] : chosen, store: store, at: chosen.firstIndex(of: asset) ?? 0)
+            }
             Button("Replace…") { replace(item.id) }
             Button("Crop…") { sheet = .crop(item: item.id) }
             if OfflineCopies.canKeep(asset, store: store) {
@@ -1236,6 +1241,13 @@ struct MoodboardView: View {
 
     // MARK: Mind map
 
+    /// The pictures and videos chosen, in the order they sit on the board.
+    private var selectedAssets: [AssetRef] { assets(of: selection) }
+
+    private func assets(of ids: Set<UUID>) -> [AssetRef] {
+        shownItems.filter { ids.contains($0.id) }.compactMap(\.asset)
+    }
+
     /// Everything not folded away inside a branch.
     private var shownItems: [CanvasItem] {
         let hidden = board.hiddenIDs
@@ -1636,7 +1648,10 @@ struct MoodboardView: View {
             let point = viewport.toCanvas(center)
             MediaImport.add(sources, store: store) { place($0, around: point) }
         case .selectAll: selection = Set(shownItems.map(\.id))
-        case .space: return false
+        case .space:
+            // Quick Look: the selected pictures and videos, in the order they sit on the board.
+            if Peek.isOpen { Peek.shared.close(); return true }
+            return Peek.shared.show(selectedAssets, store: store)
         case .group:
             if board.isMindMap {
                 guard !selection.isEmpty else { return false }

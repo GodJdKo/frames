@@ -15,6 +15,7 @@ struct ShortcutsSheet: View {
         ("Boards", [
             ("Copy, cut, paste", "⌘C  ⌘X  ⌘V"), ("Select All", "⌘A"), ("Duplicate", "⌘D"),
             ("Group", "⌘G"), ("Ungroup", "⇧⌘G"), ("Delete", "⌫"),
+            ("Quick Look at the selected pictures", "Space"),
             ("Move by 1 point, or 10 with Shift", "← ↑ → ↓"), ("Bring to Front", "]"), ("Send to Back", "["),
             ("One layer up or down; hold for the top or bottom", "+  −"), ("Zoom in, out, actual size", "⌘=  ⌘−  ⌘0"),
             ("Show everything", "⇧1"), ("Zoom to the selection", "⇧2"),
