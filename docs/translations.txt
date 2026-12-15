@@ -126,6 +126,9 @@ Double-click to write. Scroll to pan, pinch to zoom.|Double-cliquez pour écrire
 Downloading a copy of the video…|Téléchargement d’une copie de la vidéo…|Descargando una copia del vídeo…|Kopie des Videos wird geladen…|Download di una copia del video…
 Drag to move through the video|Faites glisser pour avancer dans la vidéo|Arrastra para moverte por el vídeo|Ziehen, um im Video zu springen|Trascina per spostarti nel video
 Drag to reorder|Faites glisser pour réordonner|Arrastra para ordenar|Zum Umordnen ziehen|Trascina per riordinare
+Drag to resize. Hold Shift to change only the width.|Faites glisser pour redimensionner. Maintenez Maj pour ne changer que la largeur.|Arrastra para cambiar el tamaño. Mantén Mayús para cambiar solo el ancho.|Ziehen, um die Größe zu ändern. Umschalt gedrückt halten, um nur die Breite zu ändern.|Trascina per ridimensionare. Tieni premuto Maiusc per cambiare solo la larghezza.
+Drag to resize. Hold Shift to stretch, Option to crop.|Faites glisser pour redimensionner. Maintenez Maj pour déformer, Option pour recadrer.|Arrastra para cambiar el tamaño. Mantén Mayús para deformar, Opción para recortar.|Ziehen, um die Größe zu ändern. Umschalt zum Verzerren, Wahl zum Zuschneiden gedrückt halten.|Trascina per ridimensionare. Tieni premuto Maiusc per deformare, Opzione per ritagliare.
+Drag to resize.|Faites glisser pour redimensionner.|Arrastra para cambiar el tamaño.|Ziehen, um die Größe zu ändern.|Trascina per ridimensionare.
 Drag to resize|Faites glisser pour redimensionner|Arrastra para cambiar el tamaño|Zum Ändern der Größe ziehen|Trascina per ridimensionare
 Drag to rotate|Faites glisser pour faire pivoter|Arrastra para girar|Zum Drehen ziehen|Trascina per ruotare
 Drop images or videos anywhere|Déposez des images ou des vidéos n’importe où|Suelta imágenes o vídeos en cualquier parte|Bilder oder Videos irgendwo ablegen|Rilascia immagini o video ovunque

@@ -77,6 +77,8 @@ export type CanvasContent =
 export interface CanvasItem {
   id: UUID; content: CanvasContent; frame: Rect; note: string
   rotation?: number; crop?: Rect; groupID?: UUID; color?: string
+  /** Pictures only: drawn to fill the frame whatever its proportions (Shift while resizing). */
+  stretch?: boolean
   /** Text only: multiplies the size chosen in `content`. Absent means 1. */
   fontScale?: number
   /** Text only: typeface family (absent is the app font), weight, slant and alignment. */

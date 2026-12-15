@@ -151,24 +151,53 @@ struct MoodboardView: View {
         }
     }
 
-    /// The item with the text size it has while a corner is being dragged.
+    /// The item with the text size, crop and shape it has while a corner is being dragged.
     private func displayed(_ item: CanvasItem) -> CanvasItem {
-        guard case .resize(let id, let corner, let delta) = interaction, id == item.id,
-              let scale = resized(item, corner: corner, delta: delta).fontScale else { return item }
+        guard case .resize(let id, let corner, let delta) = interaction, id == item.id else { return item }
+        let result = resized(item, corner: corner, delta: delta)
         var copy = item
-        copy.fontScale = scale
+        if let scale = result.fontScale { copy.fontScale = scale }
+        if let crop = result.crop { copy.crop = crop }
+        if let stretch = result.stretch { copy.stretch = stretch }
         return copy
+    }
+
+    struct Resized {
+        var frame: CGRect
+        var fontScale: Double?
+        /// Set when the drag crops: the part of the picture shown, nil inside for all of it.
+        var crop: CGRect??
+        var stretch: Bool?
     }
 
     /// The frame an item gets from dragging a corner. Dragging a corner of text makes the
     /// writing bigger or smaller, the way it does a picture, and gives its new `fontScale`.
-    private func resized(_ item: CanvasItem, corner: Corner, delta: CGSize) -> (frame: CGRect, fontScale: Double?) {
-        guard case .text(let string, let textSize) = item.content else {
-            return (CanvasGeometry.resize(item.frame, corner: corner, by: delta, rotation: item.rotation ?? 0), nil)
+    /// Holding Shift changes width and height apart: a picture is pulled out of shape, text
+    /// keeps its size and flows into the new width. Holding Option crops a picture instead.
+    private func resized(_ item: CanvasItem, corner: Corner, delta: CGSize) -> Resized {
+        let keys = NSEvent.modifierFlags
+        let rotation = item.rotation ?? 0
+        guard case .text = item.content else {
+            if item.asset != nil, keys.contains(.option) {
+                let cut = CanvasGeometry.cropResize(item.frame, corner: corner, by: delta, rotation: rotation, crop: item.crop)
+                return Resized(frame: cut.frame, crop: .some(cut.crop))
+            }
+            if item.asset != nil, keys.contains(.shift) {
+                return Resized(frame: CanvasGeometry.resize(item.frame, corner: corner, by: delta, rotation: rotation, free: true),
+                               stretch: true)
+            }
+            return Resized(frame: CanvasGeometry.resize(item.frame, corner: corner, by: delta, rotation: rotation))
         }
-        let delta = CanvasGeometry.rotate(delta, degrees: -(item.rotation ?? 0))
-        let before = item.fontScale ?? 1
+        let delta = CanvasGeometry.rotate(delta, degrees: -rotation)
         let dragged = max(item.frame.width + (corner.isLeft ? -delta.width : delta.width), 40)
+        if keys.contains(.shift) {
+            // The box changes shape; the writing stays the size it is and wraps to fit.
+            var measured = item
+            measured.frame.size.width = dragged
+            return Resized(frame: CGRect(x: corner.isLeft ? item.frame.maxX - dragged : item.frame.minX, y: item.frame.minY,
+                                         width: dragged, height: TextMetrics.height(measured)))
+        }
+        let before = item.fontScale ?? 1
         let next = min(max(before * Double(dragged / max(item.frame.width, 1)), Moodboard.fontScaleRange.lowerBound),
                        Moodboard.fontScaleRange.upperBound)
         let width = item.frame.width * CGFloat(next / before)
@@ -177,7 +206,7 @@ struct MoodboardView: View {
         measured.frame.size.width = width
         let frame = CGRect(x: corner.isLeft ? item.frame.maxX - width : item.frame.minX, y: item.frame.minY, width: width,
                            height: TextMetrics.height(measured))
-        return (frame, next)
+        return Resized(frame: frame, fontScale: next)
     }
 
     private func displayedRotation(_ item: CanvasItem) -> Double {
@@ -203,6 +232,8 @@ struct MoodboardView: View {
                     edit { $0.update(item.id) {
                         $0.frame = result.frame
                         if let scale = result.fontScale { $0.fontScale = abs(scale - 1) < 0.005 ? nil : (scale * 1000).rounded() / 1000 }
+                        if let crop = result.crop { $0.crop = crop }
+                        if let stretch = result.stretch { $0.stretch = stretch }
                     } }
                     interaction = nil
                 } else {
@@ -508,7 +539,9 @@ struct MoodboardView: View {
                 Peek.shared.show(chosen.isEmpty ? [asset] : chosen, store: store, at: chosen.firstIndex(of: asset) ?? 0)
             }
             Button("Replace…") { replace(item.id) }
-            Button("Crop…") { sheet = .crop(item: item.id) }
+            if item.crop != nil || item.stretch == true {
+                Button("Show Whole Image") { showWhole(item.id) }
+            }
             if OfflineCopies.canKeep(asset, store: store) {
                 Button("Keep a Copy on This Mac") { OfflineCopies.keep(asset, store: store) }
             }
@@ -934,7 +967,9 @@ struct MoodboardView: View {
         }
         if chosen.count == 1, let item = chosen.first, let asset = item.asset {
             if !colourable.isEmpty { Divider().frame(height: 14) }
-            BarButton(symbol: "crop", help: "Crop") { sheet = .crop(item: item.id) }
+            if item.crop != nil || item.stretch == true {
+                BarButton(symbol: "arrow.up.left.and.arrow.down.right", help: "Show Whole Image") { showWhole(item.id) }
+            }
             BarButton(symbol: "swatchpalette", help: "Colour palette") { sheet = .palette(asset, item: item.id) }
             BarButton(symbol: "note.text", help: item.note.isEmpty ? "Add note" : "Edit note") { editing = .note(item.id) }
             BarButton(symbol: "info.circle", help: "Details & tags") { sheet = .info(asset) }
@@ -1149,16 +1184,6 @@ struct MoodboardView: View {
                 self.sheet = nil
                 store.announce(String(localized: "Colours added next to the picture and to “\(palette)”"))
             }
-        case .crop(let id):
-            if let item = board.items.first(where: { $0.id == id }), let asset = item.asset {
-                CropSheet(asset: asset, current: item.crop) { crop in
-                    edit { $0.update(id) {
-                        $0.crop = crop
-                        // Same width; the height follows the new proportions.
-                        if let aspect = $0.contentAspect { $0.frame.size.height = $0.frame.width / aspect }
-                    } }
-                }
-            }
         case .shot, .sketch: EmptyView()
         }
     }
@@ -1293,6 +1318,15 @@ struct MoodboardView: View {
         selection = Set(copies.map(\.id))
     }
 
+    /// Undoes cropping and stretching: the whole picture in its own proportions, at the same width.
+    private func showWhole(_ id: UUID) {
+        edit { $0.update(id) {
+            $0.crop = nil
+            $0.stretch = nil
+            if let aspect = $0.contentAspect { $0.frame.size.height = $0.frame.width / aspect }
+        } }
+    }
+
     private func replace(_ id: UUID) {
         let chosen = MediaImport.chooseFiles(multiple: false)
         guard !chosen.isEmpty else { return }
@@ -1301,6 +1335,7 @@ struct MoodboardView: View {
                 // Same place and width; height follows the new proportions.
                 $0.content = .image(refs[0])
                 $0.crop = nil
+                $0.stretch = nil
                 $0.frame.size.height = $0.frame.width / refs[0].aspectRatio
             } }
         }

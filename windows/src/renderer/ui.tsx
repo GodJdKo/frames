@@ -20,7 +20,6 @@ export interface UIState {
   shot?: { sectionID: UUID; frameID: UUID }
   info?: AssetRef
   palette?: { asset: AssetRef; sectionID: UUID; itemID?: UUID }
-  crop?: { sectionID: UUID; itemID: UUID }
   installedFonts?: { sectionID: UUID }
   /** An element to select and bring into view: a board item, a group, a frame or a colour. */
   reveal?: UUID

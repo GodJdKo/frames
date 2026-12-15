@@ -29,13 +29,15 @@ export async function runTestSteps(win: BrowserWindow) {
     if (s.drag) {
       const [x1, y1, x2, y2] = (await win.webContents.executeJavaScript(s.drag) as number[]).map(Math.round)
       win.webContents.sendInputEvent({ type: 'mouseMove', x: x1, y: y1 })
-      win.webContents.sendInputEvent({ type: 'mouseDown', x: x1, y: y1, button: 'left', clickCount: 1 })
+      // `modifiers` are held for the whole drag, as Shift or Alt would be.
+      const modifiers = s.modifiers as Electron.MouseInputEvent['modifiers']
+      win.webContents.sendInputEvent({ type: 'mouseDown', x: x1, y: y1, button: 'left', clickCount: 1, modifiers })
       for (let i = 1; i <= 12; i++) {
         await new Promise(r => setTimeout(r, 30))
-        win.webContents.sendInputEvent({ type: 'mouseMove', x: Math.round(x1 + (x2 - x1) * i / 12), y: Math.round(y1 + (y2 - y1) * i / 12), button: 'left' } as Electron.MouseInputEvent)
+        win.webContents.sendInputEvent({ type: 'mouseMove', x: Math.round(x1 + (x2 - x1) * i / 12), y: Math.round(y1 + (y2 - y1) * i / 12), button: 'left', modifiers } as Electron.MouseInputEvent)
       }
       if (s.shot) writeFileSync(join(out, `${s.shot}-held.png`), (await win.webContents.capturePage()).toPNG())
-      win.webContents.sendInputEvent({ type: 'mouseUp', x: x2, y: y2, button: 'left', clickCount: 1 })
+      win.webContents.sendInputEvent({ type: 'mouseUp', x: x2, y: y2, button: 'left', clickCount: 1, modifiers })
     }
     if (s.key) for (const type of ['keyDown', 'keyUp'] as const) win.webContents.sendInputEvent({ type, keyCode: s.key, modifiers: s.modifiers as Electron.KeyboardInputEvent['modifiers'] })
     // Text typed a character at a time, as a keyboard would.

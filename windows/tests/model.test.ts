@@ -13,7 +13,7 @@ import {
 } from '../src/shared/model'
 import {
   align, autoArrange, boardLayout, distribute, drawStroke, eraseAt, expandGroups, group, gridMetrics, layoutFrameAt, layoutInsertion,
-  layoutSlot, placement, rect, resizeTurned, rx, ry, rw, rh, snapRect, turnedBounds, ungroup, addSpecimens, arrangeLines, itemBounds, zoomed, toCanvas,
+  layoutSlot, placement, rect, resizeTurned, cropResize, rx, ry, rw, rh, snapRect, turnedBounds, ungroup, addSpecimens, arrangeLines, itemBounds, zoomed, toCanvas,
   onScreen, toStored, transfer, elementsOf, placeElements, scaleItems, clampScale,
 } from '../src/shared/board'
 import { arenaBlockID, arenaSlug, pinterestCandidates, isPinPage, arenaMedia } from '../src/shared/web'
@@ -146,6 +146,19 @@ describe('moodboard', () => {
       expect(rw(out) / rh(out)).toBeCloseTo(2, 3)
     }
     expect(rw(turnedBounds(r, 90))).toBeCloseTo(100, 3)
+  })
+  it('stretches with Shift and crops with Alt, the picture staying put', () => {
+    const r = rect(100, 100, 200, 100)
+    const free = resizeTurned(r, 'bottomRight', [50, -20], 0, true)
+    expect([rx(free), ry(free), rw(free), rh(free)]).toEqual([100, 100, 250, 80])
+    // Crop from the left: the frame narrows, the picture does not move.
+    const a = cropResize(r, 'topLeft', [50, 10], 0)
+    expect([rx(a.frame), ry(a.frame), rw(a.frame), rh(a.frame)]).toEqual([150, 110, 150, 90])
+    expect(a.crop).toEqual(rect(0.25, 0.1, 0.75, 0.9))
+    // Dragging back out stops at the picture's edge and shows it whole again.
+    const b = cropResize(a.frame, 'topLeft', [-500, -500], 0, a.crop)
+    expect([rx(b.frame), ry(b.frame), rw(b.frame), rh(b.frame)]).toEqual([100, 100, 200, 100])
+    expect(b.crop).toBeUndefined()
   })
   it('places pictures keeping proportions and zooms about a point', () => {
     const a = [ref(4000, 1000), ref(1000, 3000), ref(500, 500)]

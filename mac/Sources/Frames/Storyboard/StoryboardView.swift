@@ -192,7 +192,6 @@ struct StoryboardView: View {
         case .info(let asset): InfoSheet(asset: asset)
         case .palette(let asset, _): PaletteSheet(asset: asset) { addPalette($0) }
         case .shot(let id): ShotSheet(shot: shotBinding(id))
-        case .crop: EmptyView()
         case .sketch(let id): SketchSheet(projectID: projectID, sectionID: sectionID, frameID: id)
         }
     }

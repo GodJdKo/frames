@@ -14,7 +14,7 @@ import { assetUrl } from './media'
 import { addFonts } from './Moodboard'
 import { exportDeck } from './exporting'
 import { templateKinds } from './Sidebar'
-import { CropSheet, InfoSheet, PaletteSheet, PresentView, ShotSheet, SketchSheet } from './MediaSheets'
+import { InfoSheet, PaletteSheet, PresentView, ShotSheet, SketchSheet } from './MediaSheets'
 import { startTour } from './Tour'
 
 export function Sheets() {
@@ -32,7 +32,6 @@ export function Sheets() {
       {ui.info && <InfoSheet asset={ui.info} />}
       {ui.shot && <ShotSheet {...ui.shot} />}
       {ui.palette && <PaletteSheet {...ui.palette} />}
-      {ui.crop && <CropSheet {...ui.crop} />}
       {ui.sketch && <SketchSheet {...ui.sketch} />}
       {ui.present && <PresentView {...ui.present} />}
     </>

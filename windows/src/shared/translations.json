@@ -4474,5 +4474,23 @@
   "Cortar",
   "Ausschneiden",
   "Taglia"
+ ],
+ "Drag to resize.": [
+  "Faites glisser pour redimensionner.",
+  "Arrastra para cambiar el tamaño.",
+  "Ziehen, um die Größe zu ändern.",
+  "Trascina per ridimensionare."
+ ],
+ "Drag to resize. Hold Shift to change only the width.": [
+  "Faites glisser pour redimensionner. Maintenez Maj pour ne changer que la largeur.",
+  "Arrastra para cambiar el tamaño. Mantén Mayús para cambiar solo el ancho.",
+  "Ziehen, um die Größe zu ändern. Umschalt gedrückt halten, um nur die Breite zu ändern.",
+  "Trascina per ridimensionare. Tieni premuto Maiusc per cambiare solo la larghezza."
+ ],
+ "Drag to resize. Hold Shift to stretch, Alt to crop.": [
+  "Faites glisser pour redimensionner. Maintenez Maj pour déformer, Alt pour recadrer.",
+  "Arrastra para cambiar el tamaño. Mantén Mayús para deformar, Alt para recortar.",
+  "Ziehen, um die Größe zu ändern. Umschalt zum Verzerren, Alt zum Zuschneiden gedrückt halten.",
+  "Trascina per ridimensionare. Tieni premuto Maiusc per deformare, Alt per ritagliare."
  ]
 }

@@ -119,7 +119,7 @@ struct CanvasItemView: View {
     @ViewBuilder private var content: some View {
         switch item.content {
         case .image(let asset):
-            MediaView(asset: asset, size: screenSize, fill: true, crop: item.crop)
+            MediaView(asset: asset, size: screenSize, fill: true, crop: item.crop, stretch: item.stretch == true)
                 .contentShape(Rectangle())
                 .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
                 // Mind map pictures sit in a rounded frame that draws its own edge.
@@ -151,26 +151,42 @@ struct CanvasItemView: View {
                     }
                 }
         case .text(_, let textSize):
-            let font = Font(item.textFont(size: max((item.textPoints ?? textSize.points) * scale, 1)))
-            let align = item.align ?? .left
-            Group {
-                if editing == .text(item.id) {
-                    FocusedField(prompt: node == nil ? "Write something" : "Idea", text: $text, onFinish: onFinishEditing,
-                                 singleLine: node != nil, onTab: onTab)
-                } else if BoardText.hasMarks(text) {
-                    Text(styledText(size: max((item.textPoints ?? textSize.points) * scale, 1)))
-                } else {
-                    Text(text)
-                }
+            let points = item.textPoints ?? textSize.points
+            if editing == .text(item.id) {
+                // Written into at the size it is shown, so the caret and selection stay sharp.
+                textBody(points: points, scale: scale, width: screenSize.width)
+            } else {
+                // Laid out once at its own size, then enlarged as a whole: zooming changes neither
+                // where the lines break nor the size in steps, so it grows and shrinks smoothly.
+                textBody(points: points, scale: 1, width: screenSize.width / max(scale, 0.001))
+                    .scaleEffect(scale, anchor: .topLeading)
+                    .frame(width: screenSize.width, height: screenSize.height, alignment: .topLeading)
             }
-            .font(font)
-            .multilineTextAlignment(align == .center ? .center : align == .right ? .trailing : .leading)
-            .foregroundStyle(item.color.map { Color.accent(from: $0) } ?? .primary)
-            .frame(width: max(screenSize.width - 8 * scale, 1),
-                   alignment: align == .center ? .top : align == .right ? .topTrailing : .topLeading)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(4 * scale)
         }
+    }
+
+    /// Text laid out at `scale` in a box `width` wide, the width it is drawn at.
+    private func textBody(points: CGFloat, scale: CGFloat, width: CGFloat) -> some View {
+        let size = max(points * scale, 1)
+        let align = item.align ?? .left
+        return Group {
+            if editing == .text(item.id) {
+                FocusedField(prompt: node == nil ? "Write something" : "Idea", text: $text, onFinish: onFinishEditing,
+                             singleLine: node != nil, onTab: onTab)
+            } else if BoardText.hasMarks(text) {
+                Text(styledText(size: size))
+            } else {
+                Text(text)
+            }
+        }
+        .font(Font(item.textFont(size: size)))
+        .multilineTextAlignment(align == .center ? .center : align == .right ? .trailing : .leading)
+        .foregroundStyle(item.color.map { Color.accent(from: $0) } ?? .primary)
+        .frame(width: max(width - 8 * scale, 1),
+               alignment: align == .center ? .top : align == .right ? .topTrailing : .topLeading)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(4 * scale)
+        .frame(width: width, alignment: .topLeading)
     }
 
     /// Text written with marks, drawn with the look they give and the marks left out.
@@ -262,6 +278,12 @@ struct CanvasItemView: View {
             .offset(y: -30)
     }
 
+    private var resizeHelp: String {
+        if isPicture { return "Drag to resize. Hold Shift to stretch, Option to crop." }
+        if isTextNode { return "Drag to resize. Hold Shift to change only the width." }
+        return "Drag to resize."
+    }
+
     private var handles: some View {
         GeometryReader { geo in
             ForEach(Corner.allCases, id: \.self) { corner in
@@ -272,6 +294,7 @@ struct CanvasItemView: View {
                     .frame(width: 8, height: 8)
                     .padding(6)
                     .contentShape(Rectangle())
+                    .help(LocalizedStringKey(resizeHelp))
                     .highPriorityGesture(
                         DragGesture(minimumDistance: 1, coordinateSpace: .named(space))
                             .onChanged { onResize(corner, $0.translation, false) }

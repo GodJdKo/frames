@@ -253,6 +253,8 @@ public struct CanvasItem: Codable, Identifiable, Equatable, Sendable {
     public var rotation: Double?
     /// The visible part of an image, in fractions of its size. Nil shows it all.
     public var crop: CGRect?
+    /// Pictures only: drawn to fill the frame whatever its proportions (Shift while resizing).
+    public var stretch: Bool?
     /// Items sharing a group are selected and moved together.
     public var groupID: UUID?
     /// Text colour, "#RRGGBB". Nil follows the theme.

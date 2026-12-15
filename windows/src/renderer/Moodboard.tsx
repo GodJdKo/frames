@@ -5,7 +5,7 @@ import {
 } from '../shared/model'
 import {
   Alignment, Corner, addSpecimens, addSwatches, align, arrangeLines, autoArrange, bringForward, bringToFront, corners, distribute, drawStroke, duplicateItem, eraseAt, expandGroups,
-  clampScale, fitting, group, intersects, itemAsset, itemBounds, itemRotation, offsetRect, onScreen, openSpot, placement, recolor, rect, removeItems, resizeFromCorner, resizeTurned,
+  clampScale, fitting, group, intersects, itemAsset, itemBounds, itemRotation, offsetRect, onScreen, openSpot, placement, recolor, rect, removeItems, resizeFromCorner, resizeTurned, cropResize, rotateVector,
   rh, rw, rx, ry, scaleItems, sendBackward, sendToBack, setFontScale, snapRect, specimenHeight, toCanvas, toScreen, toStored, ungroup, unionRects, updateItem, zoomed, midX, midY,
   transfer,
 } from '../shared/board'
@@ -48,7 +48,8 @@ type Gesture =
   | { kind: 'rotate'; id: UUID }
   | { kind: 'draw'; stroke: Stroke }
   | { kind: 'pinch'; mid: Point; distance: number; view: Viewport }
-type Override = { frame: Rect; rotation?: number; fontScale?: number }
+/** `crop` null: the whole picture shows. */
+type Override = { frame: Rect; rotation?: number; fontScale?: number; crop?: Rect | null; stretch?: boolean }
 
 const sampleDefault = 'The quick brown fox jumps over the lazy dog'
 const alignments: [string, Alignment][] = [[tr('Align Left'), 'left'], [tr('Align Centres'), 'centerX'], [tr('Align Right'), 'right'], [tr('Align Top'), 'top'], [tr('Align Middles'), 'centerY'], [tr('Align Bottom'), 'bottom']]
@@ -156,7 +157,11 @@ export function MoodboardView({ project, section, board }: { project: Project; s
   }
 
   const byId = new Map(items.map(i => [i.id, i]))
-  const shown = (i: CanvasItem): CanvasItem => { const o = over.get(i.id); return o ? { ...i, frame: o.frame, rotation: o.rotation ?? i.rotation, fontScale: o.fontScale ?? i.fontScale } : i }
+  const shown = (i: CanvasItem): CanvasItem => {
+    const o = over.get(i.id)
+    return o ? { ...i, frame: o.frame, rotation: o.rotation ?? i.rotation, fontScale: o.fontScale ?? i.fontScale,
+      crop: o.crop === undefined ? i.crop : o.crop ?? undefined, stretch: o.stretch ?? i.stretch } : i
+  }
   const local = (e: { clientX: number; clientY: number }): Point => { const r = root.current!.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] }
   const canvasPoint = (e: { clientX: number; clientY: number }) => toCanvas(view, local(e))
   const centre = (): Point => { const s = sizeNow(); return toCanvas(latest.current.view, [s[0] / 2, s[1] / 2]) }
@@ -451,6 +456,14 @@ export function MoodboardView({ project, section, board }: { project: Project; s
     mutate(m => { m.items.push(...copies); copyLinks(m, map) })
     setSel(new Set(copies.map(c => c.id)))
   }
+  /** Undoes cropping and stretching: the whole picture in its own proportions, at the same width. */
+  const showWhole = (id: UUID) => mutate(m => updateItem(m, id, i => {
+    delete i.crop
+    delete i.stretch
+    const a = itemAsset(i)
+    if (a && a.pixelWidth > 0) i.frame = rect(rx(i.frame), ry(i.frame), rw(i.frame), (rw(i.frame) * a.pixelHeight) / a.pixelWidth)
+  }))
+
   const replace = async (id: UUID) => {
     const [first] = await chooseAndImport('media')
     if (!first) return
@@ -458,6 +471,7 @@ export function MoodboardView({ project, section, board }: { project: Project; s
     mutate(m => updateItem(m, id, i => {
       i.content = { image: { _0: first.asset } }
       delete i.crop
+      delete i.stretch
       i.frame = rect(rx(i.frame), ry(i.frame), rw(i.frame), (rw(i.frame) * first.asset.pixelHeight) / first.asset.pixelWidth)
     }))
   }
@@ -703,7 +717,27 @@ export function MoodboardView({ project, section, board }: { project: Project; s
     } else if (g.kind === 'resize') {
       const item = byId.get(g.id)!
       const delta: [number, number] = [cp[0] - g.start[0], cp[1] - g.start[1]]
+      if ('image' in item.content && e.altKey) {
+        // Alt: the picture stays put and the frame crops it.
+        const cut = cropResize(g.frame, g.corner, delta, itemRotation(item), item.crop)
+        setOver(new Map([[g.id, { frame: cut.frame, crop: cut.crop ?? null }]]))
+        return
+      }
+      if ('image' in item.content && e.shiftKey) {
+        // Shift: width and height change apart, pulling the picture out of shape.
+        setOver(new Map([[g.id, { frame: resizeTurned(g.frame, g.corner, delta, itemRotation(item), true), stretch: true }]]))
+        return
+      }
       let f = itemRotation(item) ? resizeTurned(g.frame, g.corner, delta, itemRotation(item)) : resizeFromCorner(g.frame, g.corner, delta)
+      if ('text' in item.content && e.shiftKey) {
+        // Shift: the box changes width; the writing keeps its size and wraps to fit.
+        const local = rotateVector(delta, -itemRotation(item))
+        const width = Math.max(rw(g.frame) + (g.corner.endsWith('Left') ? -local[0] : local[0]), 40)
+        f = rect(g.corner.endsWith('Left') ? rx(g.frame) + rw(g.frame) - width : rx(g.frame), ry(g.frame), width,
+          measureText(item.content.text._0, textSizeOf(item), width, { font: item.font, bold: item.bold, italic: item.italic }))
+        setOver(new Map([[g.id, { frame: f }]]))
+        return
+      }
       if ('text' in item.content) {
         // Dragging a corner makes the writing bigger or smaller, the way it does a picture.
         const w = Math.max(rw(f), 40)
@@ -778,6 +812,8 @@ export function MoodboardView({ project, section, board }: { project: Project; s
       mutate(m => { for (const [id, v] of o) updateItem(m, id, i => {
         i.frame = v.frame
         if (v.fontScale !== undefined) setFontScale(i, v.fontScale)
+        if (v.crop === null) delete i.crop; else if (v.crop) i.crop = v.crop
+        if (v.stretch) i.stretch = true
         if (g.kind === 'rotate') { if (Math.round(v.rotation ?? 0) % 360 === 0) delete i.rotation; else i.rotation = Math.round((v.rotation ?? 0) * 10) / 10 }
       }) })
     } else if (g.kind === 'draw') {
@@ -866,7 +902,7 @@ export function MoodboardView({ project, section, board }: { project: Project; s
           showPeek(getState().lib, chosen.length ? chosen : [asset], Math.max(0, chosen.indexOf(asset)))
         } }] : []),
         { label: tr('Replace…'), onClick: () => void replace(item.id) },
-        ...(!isVideo(asset) ? [{ label: tr('Crop…'), onClick: () => setUI({ crop: { sectionID: section.id, itemID: item.id } }) }] : []),
+        ...(item.crop || item.stretch ? [{ label: tr('Show Whole Image'), onClick: () => showWhole(item.id) }] : []),
         { label: tr('Colour Palette…'), onClick: () => setUI({ palette: { asset, sectionID: section.id, itemID: item.id } }) },
         { label: tr('Details & Tags…'), onClick: () => setUI({ info: asset }) },
         divider,
@@ -979,7 +1015,7 @@ export function MoodboardView({ project, section, board }: { project: Project; s
           </>}
           {asset && <>
             {colourable.length > 0 && <BarSep />}
-            {!isVideo(asset) && <IconButton name="crop" title={tr('Crop')} onClick={() => setUI({ crop: { sectionID: section.id, itemID: single!.id } })} />}
+            {(single!.crop || single!.stretch) && <IconButton name="expand" title={tr('Show Whole Image')} onClick={() => showWhole(single!.id)} />}
             <IconButton name="swatches" title={tr('Colour palette')} onClick={() => setUI({ palette: { asset, sectionID: section.id, itemID: single!.id } })} />
             <IconButton name="note" title={single!.note ? tr('Edit note') : tr('Add note')} onClick={() => setEditing({ kind: 'note', id: single!.id })} />
             <IconButton name="info" title={tr('Details & tags')} onClick={() => setUI({ info: asset })} />
@@ -1076,7 +1112,7 @@ export function MoodboardView({ project, section, board }: { project: Project; s
           return (
             <div key={item.id} className="outline picked" style={{ left: rx(r), top: ry(r), width: rw(r), height: rh(r), transform: `rotate(${itemRotation(item)}deg)` }}>
               {item.id === single?.id && <>
-                {corners.map(c => <b key={c} className={`handle ${c}`} data-handle={c} />)}
+                {corners.map(c => <b key={c} className={`handle ${c}`} data-handle={c} title={resizeHint(item)} />)}
                 <b className="handle rotate" data-handle="rotate" title={tr('Drag to rotate')} />
               </>}
             </div>
@@ -1271,7 +1307,8 @@ function Content({ item, scale, editing, onText, onDone, node, onTab }: {
     const style: React.CSSProperties | undefined = crop
       ? { position: 'absolute', width: w / rw(crop), height: h / rh(crop), left: -rx(crop) * (w / rw(crop)), top: -ry(crop) * (h / rh(crop)) }
       : undefined
-    return <MediaView asset={c.image._0} w={w * scale} h={h * scale} scale={scale} style={style} />
+    const fit: React.CSSProperties | undefined = item.stretch ? { ...style, objectFit: 'fill' } : style
+    return <MediaView asset={c.image._0} w={w * scale} h={h * scale} scale={scale} style={fit} />
   }
   if ('swatch' in c) {
     const hex = c.swatch._0
@@ -1350,4 +1387,11 @@ function PendingTile({ stage, style }: { stage: Stage; style: React.CSSPropertie
       <span className="label">{label}</span>
     </div>
   )
+}
+
+/** What dragging a corner does, and what Shift and Alt change. */
+function resizeHint(item: CanvasItem): string {
+  if ('image' in item.content) return tr('Drag to resize. Hold Shift to stretch, Alt to crop.')
+  if ('text' in item.content) return tr('Drag to resize. Hold Shift to change only the width.')
+  return tr('Drag to resize.')
 }
