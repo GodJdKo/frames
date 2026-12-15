@@ -628,10 +628,10 @@ button.list-row:hover { background: var(--softer); }
 .floating-bar .mind-toggle.sel { background: var(--sel-bg); color: var(--sel-ink); box-shadow: none; }
 
 /* Mind map mode: the edge of what is under the pointer thickens a lot; pull from it to draw a string. Mostly outside, so grabbing the element still moves it. */
-.mood-item .edge { position: absolute; inset: calc(-7px / var(--zoom, 1)); z-index: 2; cursor: crosshair;
-  --band: calc(8px / var(--zoom, 1));
+.mood-item .edge { position: absolute; inset: calc(-2px / var(--zoom, 1)); z-index: 2; cursor: crosshair;
+  --band: calc(8px / var(--zoom, 1)); /* 2 outside + 6 inside: the width of the thick outline */
   clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, var(--band) var(--band), var(--band) calc(100% - var(--band)), calc(100% - var(--band)) calc(100% - var(--band)), calc(100% - var(--band)) var(--band), var(--band) var(--band)); }
-.mood.mind:not(.drawing) .mood-item:hover::after { content: ''; position: absolute; inset: calc(-5px / var(--zoom, 1)); pointer-events: none; z-index: 1;
+.mood.mind:not(.drawing) .mood-item:hover::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1;
   border: calc(6px / var(--zoom, 1)) solid color-mix(in srgb, var(--accent) 75%, transparent); border-radius: calc(6px / var(--zoom, 1)); }
 /* Quick Look: the picture preview window */
 .peek { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--canvas); }

@@ -94,9 +94,9 @@ struct CanvasItemView: View {
             .overlay {
                 // Mind map mode: the edge of what is under the pointer thickens a lot; pull from it to link.
                 if onLink != nil && (hovering || onEdge) {
-                    RoundedRectangle(cornerRadius: cornerRadius == 0 ? 4 : cornerRadius + 3, style: .continuous)
-                        .strokeBorder(accent.opacity(0.75), lineWidth: 6)
-                        .padding(-5)
+                    RoundedRectangle(cornerRadius: cornerRadius == 0 ? 2 : cornerRadius, style: .continuous)
+                        // Drawn inside the frame, exactly where a drag pulls a string.
+                        .strokeBorder(accent.opacity(0.75), lineWidth: EdgeBand.inside)
                         .allowsHitTesting(false)
                 }
             }
@@ -294,8 +294,8 @@ struct FocusedField: View {
 /// The band along an element's edge that pulls a string: mostly outside it, so grabbing
 /// the element itself still moves it. Four strips, so the middle is left out of hit testing.
 struct EdgeBand: Shape {
-    static let outside: CGFloat = 7
-    static let inside: CGFloat = 1
+    static let outside: CGFloat = 2
+    static let inside: CGFloat = 6
 
     func path(in rect: CGRect) -> Path {
         let w = Self.outside + Self.inside
