@@ -156,10 +156,11 @@ struct CanvasItemView: View {
                 // Written into at the size it is shown, so the caret and selection stay sharp.
                 textBody(points: points, scale: scale, width: screenSize.width)
             } else {
-                // Laid out once at its own size, then enlarged as a whole: zooming changes neither
-                // where the lines break nor the size in steps, so it grows and shrinks smoothly.
-                textBody(points: points, scale: 1, width: screenSize.width / max(scale, 0.001))
-                    .scaleEffect(scale, anchor: .topLeading)
+                // Laid out once at its own size and drawn as outlines at the zoom on screen: zooming
+                // changes neither where the lines break nor the size in steps, and stays sharp.
+                ZoomedText(text: text, item: item, points: points, scale: scale,
+                           width: screenSize.width / max(scale, 0.001),
+                           color: item.color.map { NSColor(Color.accent(from: $0)) })
                     .frame(width: screenSize.width, height: screenSize.height, alignment: .topLeading)
             }
         }
@@ -350,5 +351,56 @@ struct EdgeBand: Shape {
         path.addRect(CGRect(x: rect.minX, y: rect.minY + w, width: w, height: max(rect.height - 2 * w, 0)))
         path.addRect(CGRect(x: rect.maxX - w, y: rect.minY + w, width: w, height: max(rect.height - 2 * w, 0)))
         return path
+    }
+}
+
+/// Board text drawn by hand: laid out at its own size, the way `TextMetrics` measures it, then
+/// drawn with the zoom applied to the drawing. Glyphs stay outlines at every zoom, so the text is
+/// sharp and grows and shrinks smoothly, while its line breaks never move.
+struct ZoomedText: View {
+    let text: String
+    let item: CanvasItem
+    let points: CGFloat
+    let scale: CGFloat
+    /// The box's width on the board, unzoomed.
+    let width: CGFloat
+    /// Nil follows the theme.
+    let color: NSColor?
+
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let shown = attributed
+        let dark = scheme == .dark
+        Canvas { context, size in
+            context.withCGContext { cg in
+                cg.scaleBy(x: scale, y: scale)
+                NSGraphicsContext.saveGraphicsState()
+                NSGraphicsContext.current = NSGraphicsContext(cgContext: cg, flipped: true)
+                NSAppearance(named: dark ? .darkAqua : .aqua)?.performAsCurrentDrawingAppearance {
+                    shown.draw(with: CGRect(x: 4, y: 4, width: max(width - 8, 1), height: size.height / max(scale, 0.001) + 1000),
+                               options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
+                }
+                NSGraphicsContext.restoreGraphicsState()
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    private var attributed: NSAttributedString {
+        let result: NSMutableAttributedString = BoardText.hasMarks(text)
+            ? NSMutableAttributedString(attributedString: BoardText.attributed(text, family: item.font, bold: item.bold == true,
+                                                                               italic: item.italic == true, size: points))
+            : NSMutableAttributedString(string: text, attributes: [.font: item.textFont(size: points)])
+        let paragraph = NSMutableParagraphStyle()
+        switch item.align ?? .left {
+        case .center: paragraph.alignment = .center
+        case .right: paragraph.alignment = .right
+        case .left: paragraph.alignment = .left
+        }
+        let all = NSRange(location: 0, length: result.length)
+        result.addAttribute(.paragraphStyle, value: paragraph, range: all)
+        result.addAttribute(.foregroundColor, value: color ?? NSColor.labelColor, range: all)
+        return result
     }
 }
