@@ -21,7 +21,7 @@ struct ShortcutsSheet: View {
             ("Show everything", "⇧1"), ("Zoom to the selection", "⇧2"),
             ("Move around the board", "⌥ drag"),
         ]),
-        ("Mind Map", [("Add Branch", "⇥"), ("Add Sibling", "↩"), ("Frame as Group", "⌘G"), ("Go to the next idea", "← ↑ → ↓")]),
+        ("Mind Map", [("Add Branch", "⇥"), ("Add Sibling", "↩"), ("Go to the next idea", "← ↑ → ↓")]),
         ("Storyboard", [("Previous or next frame", "←  →"), ("Pick several frames", "⌘-click  ⇧-click"), ("Duplicate", "⌘D"),
                         ("Present from the selected frame", "Space"), ("Delete", "⌫")]),
         ("Notes", [("Link", "⌘K"), ("Blocks: headings, lists, quotes", "/"), ("Bold, italic", "⌘B  ⌘I"),

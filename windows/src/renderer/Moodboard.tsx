@@ -5,7 +5,7 @@ import {
 } from '../shared/model'
 import {
   Alignment, Corner, addSpecimens, addSwatches, align, arrangeLines, autoArrange, bringForward, bringToFront, corners, distribute, drawStroke, duplicateItem, eraseAt, expandGroups,
-  clampScale, fitting, group, intersects, itemAsset, itemBounds, itemRotation, offsetRect, onScreen, openSpot, placement, recolor, rect, removeItems, resizeFromCorner, resizeTurned, cropResize, rotateVector,
+  clampScale, fitting, intersects, itemAsset, itemBounds, itemRotation, offsetRect, onScreen, openSpot, placement, recolor, rect, removeItems, resizeFromCorner, resizeTurned, cropResize, rotateVector,
   rh, rw, rx, ry, scaleItems, sendBackward, sendToBack, setFontScale, snapRect, specimenHeight, toCanvas, toScreen, toStored, ungroup, unionRects, updateItem, zoomed, midX, midY,
   transfer,
 } from '../shared/board'
@@ -22,7 +22,7 @@ import { applyStyle, deleteStyle, restyleText, saveStyle, setTextPoints, stylesO
 import { TextSettingsPanel, alignIcon, alignName } from './TextSettings'
 import {
   addChild, addSibling, branchColor, branchColorNames, branchColors, branchPath, branchWidth, childrenOf, copyLinks, depthOf, descendants, frameGroup, groupFrameRect,
-  hasChildren, hiddenIDs, isMindMap, keepsLayout, layoutMindMap, link, nodeShape, parentOf, place, removeGroupFrame, resizeNode, setAllCollapsed, settle, sideOf,
+  groupFill, hasChildren, hiddenIDs, isMindMap, keepsLayout, layoutMindMap, link, nodeShape, parentOf, place, resizeNode, setAllCollapsed, settle, sideOf,
   toggleCollapsed, unlink, updateGroupStyle,
 } from '../shared/mindmap'
 import { AreaContext } from './Areas'
@@ -121,7 +121,7 @@ export function MoodboardView({ project, section, board }: { project: Project; s
   /** Set when + or - is pressed mid-drag: the held items then stack in their new layer, not above everything. */
   const [layeredDrag, setLayeredDrag] = useState(false)
   /** The bar above the selection: its colour and text settings bubbles. */
-  const [barPopover, setBarPopover] = useState<{ kind: 'colour' | 'text'; at: Anchor }>()
+  const [barPopover, setBarPopover] = useState<{ kind: 'colour' | 'text' | 'group'; at: Anchor }>()
   const lib = useLibrary()
 
   const mutate = useCallback((fn: (m: Moodboard) => void, coalesce?: string) =>
@@ -567,7 +567,7 @@ export function MoodboardView({ project, section, board }: { project: Project; s
     { label: tr('Distribute Vertically'), disabled: ids.size < 3, onClick: () => mutate(m => distribute(m, ids, 'vertical')) },
     { label: tr('Tidy Up'), disabled: ids.size < 2, onClick: () => mutate(m => autoArrange(m, ids)) },
     divider,
-    { label: tr('Group'), disabled: ids.size < 2, onClick: () => mutate(m => group(m, ids)) },
+    { label: tr('Group'), disabled: !ids.size, onClick: () => frameSelection(ids) },
     { label: tr('Ungroup'), disabled: !items.some(i => ids.has(i.id) && i.groupID), onClick: () => mutate(m => ungroup(m, ids)) },
   ]
 
@@ -620,8 +620,8 @@ export function MoodboardView({ project, section, board }: { project: Project; s
       else if (mod && k === 'a') { const hidden = hiddenIDs(board); setSel(new Set(all.filter(i => !hidden.has(i.id)).map(i => i.id))) }
       else if (mind && !mod && k === 'tab' && s.size === 1) addMindChild([...s][0])
       else if (mind && !mod && k === 'enter' && s.size === 1) addMindSibling([...s][0])
-      else if (mind && mod && !e.shiftKey && k === 'g' && s.size) frameSelection(s)
-      else if (mod && k === 'g' && s.size) mutate(m => (e.shiftKey ? ungroup(m, s) : group(m, s)))
+      // One kind of group: a named, coloured frame around its elements.
+      else if (mod && k === 'g' && s.size) { if (e.shiftKey) mutate(m => ungroup(m, s)); else frameSelection(s) }
       else if (mod && k === 'd' && s.size) duplicate(s)
       else if (mod && (k === '=' || k === '+')) zoomTo(v.scale * 1.25)
       else if (mod && k === '-') zoomTo(v.scale / 1.25)
@@ -941,7 +941,6 @@ export function MoodboardView({ project, section, board }: { project: Project; s
     { label: tr('Rename'), onClick: () => setGroupEditing(g.id) },
     { label: tr('Colour'), items: branchColors.map((hex, k) => ({ label: tr(branchColorNames[k]), checked: g.color === hex, onClick: () => mutate(m => updateGroupStyle(m, g.id, x => { x.color = hex })) })) },
     divider,
-    { label: tr('Remove Group Frame'), onClick: () => mutate(m => removeGroupFrame(m, g.id)) },
     { label: tr('Ungroup'), onClick: () => mutate(m => ungroup(m, new Set(m.items.filter(i => i.groupID === g.id).map(i => i.id)))) },
   ]
   const deleteLink = (child: UUID) => { setChosenLink(undefined); glide(); mutate(m => unlink(m, new Set([child]))) }
@@ -1067,7 +1066,14 @@ export function MoodboardView({ project, section, board }: { project: Project; s
     const texts = selected.filter(i => 'text' in i.content)
     const colourable = selected.filter(i => 'text' in i.content || 'drawing' in i.content)
     const allText = texts.length > 0 && texts.length === selected.length
-    const box = toScreen(view, unionRects(selected.map(i => i.frame)))
+    // The framed group when the selection is exactly its elements.
+    const groupID = selected[0].groupID
+    const zone = groupID && selected.every(i => i.groupID === groupID) && visible.every(i => i.groupID !== groupID || sel.has(i.id))
+      ? board.groupStyles?.find(g => g.id === groupID) : undefined
+    const union = toScreen(view, unionRects(selected.map(i => i.frame)))
+    // A whole group: the bar keeps clear of its frame and of the name on top of it.
+    const framed = zone && toScreen(view, groupFrameRect(selected.map(i => i.frame)))
+    const box: Rect = framed ? [[framed[0][0], framed[0][1] - 28], [framed[1][0], framed[1][1] + 28]] : union
     // Clear of the rotate handle of a single element, and below it when there is no room above.
     const lift = selected.length === 1 ? 52 : 34
     const y = ry(box) - lift >= 24 ? ry(box) - lift : Math.min(ry(box) + rh(box) + 34, size[1] - 70)
@@ -1114,11 +1120,23 @@ export function MoodboardView({ project, section, board }: { project: Project; s
             <IconButton name="info" title={tr('Details & tags')} onClick={() => setUI({ info: asset })} />
           </>}
           {swatch && <IconButton name="copy" title={tr('Copy {0}', swatch)} onClick={() => { copyText(swatch); announce(tr('{0} copied', swatch)) }} />}
-          {selected.length > 1 && <>
+          {zone && <>
             {colourable.length > 0 && <BarSep />}
-            <MenuButton className="icon-btn" title={tr('Align, distribute and group')} items={() => arrangeItems(sel)}><Icon name="align" size={16} /></MenuButton>
-            <IconButton name="dashedRect" title={tr('Frame the selection as a group (Ctrl+G)')} onClick={() => frameSelection(sel)} />
+            <button className="colour-dot" title={tr('Group colour')} aria-label={tr('Group colour')} style={{ background: zone.color }}
+              onClick={e => setBarPopover(barPopover?.kind === 'group' ? undefined : { kind: 'group', at: anchorOf(e) })} />
+            <span className="bar-icon" title={tr('Group fill')}><Icon name="fill" size={15} /></span>
+            <input type="range" className="group-fill" min={0} max={1} step={0.01} value={groupFill(zone)} title={tr('Group fill')} aria-label={tr('Group fill')}
+              onChange={e => { const v = +e.target.value; mutate(m => updateGroupStyle(m, zone.id, x => { x.opacity = v }), `group-fill-${zone.id}`) }} onPointerUp={() => endCoalescing()} />
+            <IconButton name="rename" title={tr('Rename')} onClick={() => setGroupEditing(zone.id)} />
+            <IconButton name="ungroup" title={tr('Ungroup')} onClick={() => mutate(m => ungroup(m, new Set(m.items.filter(i => i.groupID === zone.id).map(i => i.id))))} />
           </>}
+          {selected.length > 1 && <>
+            {(colourable.length > 0 || zone) && <BarSep />}
+            <MenuButton className="icon-btn" title={tr('Align, distribute and group')} items={() => arrangeItems(sel)}><Icon name="align" size={16} /></MenuButton>
+            {!zone && <IconButton name="dashedRect" title={tr('Group the selection (Ctrl+G)')} onClick={() => frameSelection(sel)} />}
+          </>}
+          {selected.length === 1 && !zone && !selected[0].groupID &&
+            <IconButton name="dashedRect" title={tr('Group the selection (Ctrl+G)')} onClick={() => frameSelection(sel)} />}
           {selected.some(i => parentOf(board, i.id) !== undefined) &&
             <IconButton name="scissors" title={tr('Detach from Branch')} onClick={() => { glide(); mutate(m => unlink(m, ids)) }} />}
         </div>
@@ -1126,6 +1144,11 @@ export function MoodboardView({ project, section, board }: { project: Project; s
           <Popover at={barPopover.at} onClose={() => setBarPopover(undefined)} width={300}>
             <ColorRow selected={colourable[0].color} onPick={hex => mutate(m => recolor(m, colourIDs, hex), `colour-${[...colourIDs].join()}`)} />
             {colourable.some(i => i.color) && <button className="link" onClick={() => mutate(m => { for (const i of m.items) if (colourIDs.has(i.id)) { delete i.color; delete i.textStyle } })}>{tr('Theme colour')}</button>}
+          </Popover>
+        )}
+        {barPopover?.kind === 'group' && zone && (
+          <Popover at={barPopover.at} onClose={() => setBarPopover(undefined)} width={300}>
+            <ColorRow selected={zone.color} onPick={hex => mutate(m => updateGroupStyle(m, zone.id, x => { x.color = hex }), `group-colour-${zone.id}`)} />
           </Popover>
         )}
         {barPopover?.kind === 'text' && allText && (
@@ -1148,6 +1171,13 @@ export function MoodboardView({ project, section, board }: { project: Project; s
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
       onDoubleClick={onDoubleClick} onContextMenu={onContextMenu}
       onDragOver={e => { e.preventDefault(); setDropping(true) }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropping(false) }} onDrop={onDrop}>
+      {/* Group fills sit under everything, so a strong fill never covers the elements. */}
+      {(board.groupStyles ?? []).map(g => {
+        const members = visible.filter(i => i.groupID === g.id).map(shown)
+        if (!members.length) return null
+        const box = toScreen(view, groupFrameRect(members.map(i => i.frame)))
+        return <div key={g.id} className="group-fill-box" style={{ left: rx(box), top: ry(box), width: rw(box), height: rh(box), background: g.color, opacity: groupFill(g), borderRadius: 14 * view.scale }} />
+      })}
       {(board.links?.length || pull) && <svg className="mood-branches" width={size[0]} height={size[1]}>
         {(board.links ?? []).map(l => {
           const a = shownById.get(l.parent), b = shownById.get(l.child)
@@ -1239,7 +1269,7 @@ export function MoodboardView({ project, section, board }: { project: Project; s
           const picked = members.every(i => sel.has(i.id))
           return (
             <div key={g.id} className={`group-frame ${picked ? 'picked' : ''}`} style={{ left: rx(box), top: ry(box), width: rw(box), height: rh(box), '--group': g.color, borderRadius: 14 * view.scale } as React.CSSProperties}>
-              <span className="group-name" data-group={g.id} title={tr('Drag to move the group. Double-click to rename it.')}>
+              <span className="group-name" data-group={g.id} title={tr("Click for the group's settings. Drag to move it. Double-click to rename it.")}>
                 {groupEditing === g.id
                   ? <input ref={el => { if (el && !el.dataset.ready) { el.dataset.ready = '1'; el.focus(); el.select() } }} placeholder={tr('Group name')} defaultValue={g.name} onPointerDown={e => e.stopPropagation()}
                       onChange={e => { const v = e.target.value; mutate(m => updateGroupStyle(m, g.id, x => { x.name = v }), `group-${g.id}`) }}

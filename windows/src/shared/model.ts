@@ -95,7 +95,11 @@ export type MoodboardPurpose = 'typography' | 'mindmap'
 /** A branch of a mind map: `child` hangs from `parent`. */
 export interface MindLink { parent: UUID; child: UUID }
 /** How a group looks when it is drawn as a frame. `id` is the items' `groupID`. */
-export interface GroupStyle { id: UUID; name: string; color: string }
+export interface GroupStyle {
+  id: UUID; name: string; color: string
+  /** How strongly the frame is filled with its colour, 0...1. Missing is the light default. */
+  opacity?: number
+}
 export interface Moodboard {
   items: CanvasItem[]; viewport: Viewport; purpose?: MoodboardPurpose; lineMode?: boolean
   /** Mind map branches between items. */

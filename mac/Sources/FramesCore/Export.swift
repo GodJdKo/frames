@@ -233,7 +233,7 @@ public enum BoardExporter {
         for (style, box) in frames {
             let path = CGPath(roundedRect: box, cornerWidth: 14, cornerHeight: 14, transform: nil)
             context.addPath(path)
-            context.setFillColor(colour(style.color, alpha: 0.07))
+            context.setFillColor(colour(style.color, alpha: style.fill))
             context.fillPath()
             context.addPath(path)
             context.setStrokeColor(colour(style.color, alpha: 0.5))

@@ -552,7 +552,8 @@ button.list-row:hover { background: var(--softer); }
 .mood-over .fold { position: absolute; min-width: 18px; height: 18px; margin: -9px 0 0 -9px; padding: 0 4px; border-radius: 9px; color: #fff; font-size: 10px; font-weight: 700; line-height: 18px; text-align: center; pointer-events: auto; box-shadow: 0 1px 2px rgba(0,0,0,.3); font-variant-numeric: tabular-nums; }
 .mood-over .branch-handle { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); pointer-events: auto; box-shadow: 0 1px 2px rgba(0,0,0,.3); cursor: grab; }
 .mood-over .branch-handle::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; }
-.mood-over .group-frame { position: absolute; border: 1.2px dashed color-mix(in srgb, var(--group) 50%, transparent); background: color-mix(in srgb, var(--group) 7%, transparent); }
+.mood-over .group-frame { position: absolute; border: 1.2px dashed color-mix(in srgb, var(--group) 50%, transparent); }
+.mood > .group-fill-box { position: absolute; pointer-events: none; }
 .mood-over .group-frame.picked { border: 2px dashed color-mix(in srgb, var(--group) 90%, transparent); }
 .mood-over .group-name { position: absolute; left: 10px; top: -24px; height: 20px; padding: 0 8px; border-radius: 10px; font-size: 12px; font-weight: 600; line-height: 20px; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis;
   color: var(--group); background: color-mix(in srgb, var(--group) 15%, var(--card)); pointer-events: auto; cursor: grab; }
@@ -610,6 +611,8 @@ button.list-row:hover { background: var(--softer); }
 .selection-bar-inner .colour-dot { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--softer); flex: none; }
 .selection-bar-inner .points { font-variant-numeric: tabular-nums; min-width: 18px; text-align: center; font-size: 12px; }
 .selection-bar-inner .style-menu { font-size: 12px; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+.selection-bar-inner .group-fill { width: 70px; }
+.selection-bar-inner .bar-icon { display: inline-flex; color: var(--text3); margin-right: -6px; }
 .selection-bar-inner .sep { width: 1px; height: 14px; background: var(--softer); flex: none; }
 .text-settings { display: flex; flex-direction: column; gap: 10px; font-size: 12px; }
 .text-settings .row { display: flex; align-items: center; gap: 8px; }

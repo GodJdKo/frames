@@ -56,6 +56,7 @@ struct MoodboardView: View {
     @State private var layerHeld = false
     /// The bar above the selection: its colour and text settings panels.
     @State private var showsColours = false
+    @State private var showsGroupColours = false
     @State private var showsTextSettings = false
     /// Words chosen in the text being written.
     @State private var picked: PickedWords?
@@ -919,7 +920,10 @@ struct MoodboardView: View {
     @ViewBuilder private var selectionBar: some View {
         let chosen = shownItems.filter { selection.contains($0.id) }
         if !chosen.isEmpty, size.width > 0 {
-            let frame = viewport.toScreen(CanvasGeometry.union(chosen.map { displayedFrame($0) }))
+            let union = viewport.toScreen(CanvasGeometry.union(chosen.map { displayedFrame($0) }))
+            // A whole group: the bar keeps clear of its frame and of the name on top of it.
+            let frame = selectedGroup(chosen) == nil ? union
+                : viewport.toScreen(MindShape.groupFrame(chosen.map { displayedFrame($0) })).insetBy(dx: 0, dy: -14).offsetBy(dx: 0, dy: -14)
             // While writing, the text shows its marks and grows past the element, or a note hangs below
             // it: the bar keeps clear of all of it, never in front of what is being written.
             let writing = chosen.count == 1 && (editing == .text(chosen[0].id) || editing == .note(chosen[0].id))
@@ -1027,12 +1031,20 @@ struct MoodboardView: View {
         if chosen.count == 1, case .swatch(let hex) = chosen[0].content {
             BarButton(symbol: "doc.on.doc", help: "Copy \(hex)") { copyText(hex) }
         }
-        if chosen.count > 1 {
+        if let group = selectedGroup(chosen) {
             if !colourable.isEmpty { Divider().frame(height: 14) }
+            groupControls(group)
+        }
+        if chosen.count > 1 {
+            if !colourable.isEmpty || selectedGroup(chosen) != nil { Divider().frame(height: 14) }
             Menu { arrangeMenu(selection) } label: { Image(systemName: "align.horizontal.left") }
                 .hoverHighlight()
                 .help("Align, distribute and group")
-            BarButton(symbol: "rectangle.dashed", help: "Frame the selection as a group (⌘G)") { frameGroup(selection) }
+            if selectedGroup(chosen) == nil {
+                BarButton(symbol: "rectangle.dashed", help: "Group the selection (⌘G)") { frameGroup(selection) }
+            }
+        } else if selectedGroup(chosen) == nil, chosen.count == 1, chosen[0].groupID == nil {
+            BarButton(symbol: "rectangle.dashed", help: "Group the selection (⌘G)") { frameGroup(selection) }
         }
         if chosen.contains(where: { board.parent(of: $0.id) != nil }) {
             BarButton(symbol: "scissors", help: "Detach from Branch") {
@@ -1177,8 +1189,7 @@ struct MoodboardView: View {
                 .disabled(ids.count < 3)
             Button("Tidy Up") { withAnimation(.snappy) { edit { $0.autoArrange(ids) } } }.disabled(ids.count < 2)
             Divider()
-            Button("Group  ⌘G") { board.isMindMap ? frameGroup(ids) : edit { $0.group(ids) } }.disabled(ids.count < 2)
-            Button("Frame as Group") { frameGroup(ids) }.disabled(ids.isEmpty)
+            Button("Group  ⌘G") { frameGroup(ids) }.disabled(ids.isEmpty)
             Button("Ungroup  ⇧⌘G") { edit { $0.ungroup(ids) } }
         }
     }
@@ -1522,7 +1533,7 @@ struct MoodboardView: View {
             let shape = RoundedRectangle(cornerRadius: 14 * viewport.scale, style: .continuous)
             let isSelected = members.allSatisfy { selection.contains($0.id) }
             ZStack(alignment: .topLeading) {
-                shape.fill(color.opacity(0.07))
+                shape.fill(color.opacity(style.fill))
                     .overlay(shape.strokeBorder(color.opacity(isSelected ? 0.9 : 0.5),
                                                 style: StrokeStyle(lineWidth: isSelected ? 2 : 1.2, dash: [6, 4])))
                     .frame(width: box.width, height: box.height)
@@ -1545,7 +1556,7 @@ struct MoodboardView: View {
                 .contentShape(Capsule())
                 .gesture(moveGesture(first, onDoubleClick: { editing = .group(style.id) }))
                 .contextMenu { groupMenu(style) }
-                .help("Drag to move the group. Double-click to rename it.")
+                .help("Click for the group's settings. Drag to move it. Double-click to rename it.")
                 .offset(x: 10, y: -24)
             }
             .offset(x: box.minX, y: box.minY)
@@ -1560,8 +1571,45 @@ struct MoodboardView: View {
             }
         }
         Divider()
-        Button("Remove Group Frame") { edit { $0.removeGroupFrame(style.id) } }
         Button("Ungroup") {
+            let members = Set(board.items.filter { $0.groupID == style.id }.map(\.id))
+            edit { $0.ungroup(members) }
+        }
+    }
+
+    /// The framed group when the selection is exactly its elements.
+    private func selectedGroup(_ chosen: [CanvasItem]) -> GroupStyle? {
+        guard let id = chosen.first?.groupID, chosen.allSatisfy({ $0.groupID == id }),
+              let style = board.groupStyles?.first(where: { $0.id == id }) else { return nil }
+        return shownItems.allSatisfy { $0.groupID != id || selection.contains($0.id) } ? style : nil
+    }
+
+    /// A group's settings, in the bar above it: colour, how strongly it is filled, name, ungroup.
+    @ViewBuilder private func groupControls(_ style: GroupStyle) -> some View {
+        Button { showsGroupColours.toggle() } label: {
+            Circle().fill(Color.accent(from: style.color))
+                .frame(width: 14, height: 14)
+                .overlay(Circle().strokeBorder(Color.primary.opacity(0.3)))
+                .frame(width: 20, height: 22)
+                .contentShape(Rectangle())
+        }
+        .help("Group colour")
+        .popover(isPresented: $showsGroupColours, arrowEdge: .top) {
+            ColorRow(selected: style.color) { hex in
+                edit(coalescing: "group-colour-\(style.id)") { $0.updateGroupStyle(style.id) { $0.color = hex } }
+            }
+            .padding(12)
+        }
+        Image(systemName: "circle.lefthalf.filled").foregroundStyle(.secondary)
+            .help("Group fill")
+        Slider(value: Binding(get: { style.fill }, set: { value in
+            edit(coalescing: "group-fill-\(style.id)") { $0.updateGroupStyle(style.id) { $0.opacity = value } }
+        }), in: 0...1)
+        .controlSize(.small)
+        .frame(width: 70)
+        .help("Group fill")
+        BarButton(symbol: "character.cursor.ibeam", help: "Rename") { editing = .group(style.id) }
+        BarButton(symbol: "xmark.rectangle", help: "Ungroup") {
             let members = Set(board.items.filter { $0.groupID == style.id }.map(\.id))
             edit { $0.ungroup(members) }
         }
@@ -1831,13 +1879,9 @@ struct MoodboardView: View {
             if Peek.isOpen { Peek.shared.close(); return true }
             return Peek.shared.show(selectedAssets, store: store)
         case .group:
-            if board.isMindMap {
-                guard !selection.isEmpty else { return false }
-                frameGroup(selection)
-                return true
-            }
-            guard selection.count > 1 else { return false }
-            edit { $0.group(selection) }
+            // One kind of group: a named, coloured frame around its elements.
+            guard !selection.isEmpty else { return false }
+            frameGroup(selection)
         case .tab:
             guard board.isMindMap, selection.count == 1, let id = selection.first else { return false }
             addMindChild(of: id)

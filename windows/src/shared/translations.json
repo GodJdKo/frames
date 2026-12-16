@@ -4528,5 +4528,35 @@
   "Enlace copiado: selecciona palabras en una nota o un texto y pega",
   "Link kopiert: Wörter in einer Notiz oder einem Text markieren und einfügen",
   "Collegamento copiato: seleziona parole in una nota o in un testo e incolla"
+ ],
+ "Group colour": [
+  "Couleur du groupe",
+  "Color del grupo",
+  "Gruppenfarbe",
+  "Colore del gruppo"
+ ],
+ "Group fill": [
+  "Remplissage du groupe",
+  "Relleno del grupo",
+  "Gruppenfüllung",
+  "Riempimento del gruppo"
+ ],
+ "Group the selection (⌘G)": [
+  "Grouper la sélection (⌘G)",
+  "Agrupar la selección (⌘G)",
+  "Auswahl gruppieren (⌘G)",
+  "Raggruppa la selezione (⌘G)"
+ ],
+ "Group the selection (Ctrl+G)": [
+  "Grouper la sélection (Ctrl+G)",
+  "Agrupar la selección (Ctrl+G)",
+  "Auswahl gruppieren (Strg+G)",
+  "Raggruppa la selezione (Ctrl+G)"
+ ],
+ "Click for the group's settings. Drag to move it. Double-click to rename it.": [
+  "Cliquez pour les réglages du groupe. Glissez pour le déplacer. Double-cliquez pour le renommer.",
+  "Haz clic para los ajustes del grupo. Arrastra para moverlo. Haz doble clic para renombrarlo.",
+  "Klicken für die Gruppeneinstellungen. Ziehen zum Verschieben. Doppelklicken zum Umbenennen.",
+  "Fai clic per le impostazioni del gruppo. Trascina per spostarlo. Fai doppio clic per rinominarlo."
  ]
 }
