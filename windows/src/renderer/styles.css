@@ -524,6 +524,8 @@ button.list-row:hover { background: var(--softer); }
 /* Mind maps */
 .mood-branches { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
 .mood-branches .pulling { stroke-dasharray: 6 5; }
+.mood-branches .hit { pointer-events: stroke; cursor: pointer; }
+.mood-branches .chosen { opacity: .45; }
 .mood.gliding .mood-item { transition: left .38s cubic-bezier(.3, 1.25, .5, 1), top .38s cubic-bezier(.3, 1.25, .5, 1); }
 .mood.gliding .mood-branches path { transition: d .38s cubic-bezier(.3, 1.25, .5, 1); }
 .mood-item.lifted { transform: scale(1.04); filter: drop-shadow(0 6px 14px rgba(0,0,0,.25)); z-index: 3; transition: transform .15s, opacity .15s; }

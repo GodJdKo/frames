@@ -83,6 +83,9 @@ export function MoodboardView({ project, section, board }: { project: Project; s
   const [stored, setStored] = useState(board.viewport)
   const view = onScreen(stored, size)
   const [sel, setSel] = useState<Set<UUID>>(new Set())
+  /** A branch picked by clicking its line, named by the idea that hangs from it: Delete removes it. */
+  const [chosenLink, setChosenLink] = useState<UUID>()
+  useEffect(() => { if (sel.size) setChosenLink(undefined) }, [sel])
   const [over, setOverState] = useState<Map<UUID, Override>>(new Map())
   const overRef = useRef(over)
   const setOver = (m: Map<UUID, Override>) => { overRef.current = m; setOverState(m) }
@@ -535,7 +538,8 @@ export function MoodboardView({ project, section, board }: { project: Project; s
       const { sel: s, items: all, drawing: sketching, view: v } = latest.current
       const mod = e.ctrlKey || e.metaKey
       const k = e.key.toLowerCase()
-      if (k === 'escape') { if (sketching) setDrawing(false); else setSel(new Set()) }
+      if (k === 'escape') { if (sketching) setDrawing(false); else if (chosenLink) setChosenLink(undefined); else setSel(new Set()) }
+      else if ((k === 'delete' || k === 'backspace') && chosenLink && parentOf(board, chosenLink) !== undefined) deleteLink(chosenLink)
       else if (k === ' ' && !mod && !e.altKey && !e.repeat && canPeek()) void togglePeek(getState().lib, assetsOf(s))
       else if ((k === 'delete' || k === 'backspace') && s.size) remove(s)
       else if (mod && k === 'a') { const hidden = hiddenIDs(board); setSel(new Set(all.filter(i => !hidden.has(i.id)).map(i => i.id))) }
@@ -608,6 +612,9 @@ export function MoodboardView({ project, section, board }: { project: Project; s
     finishEditing()
     const p = local(e), cp = toCanvas(view, p)
     if (e.button === 2) return
+    const link = (target as Element).closest<SVGElement>('[data-link]')?.dataset.link
+    setChosenLink(e.button === 0 && !drawing ? link : undefined)
+    if (link && e.button === 0 && !drawing) { setSel(new Set()); return }
     try { root.current!.setPointerCapture(e.pointerId) } catch { /* not an active pointer */ }
     if (e.button === 1) { gesture.current = { kind: 'pan', start: p, offset: view.offset }; return }
     if (drawing) {
@@ -859,7 +866,11 @@ export function MoodboardView({ project, section, board }: { project: Project; s
     { label: tr('Remove Group Frame'), onClick: () => mutate(m => removeGroupFrame(m, g.id)) },
     { label: tr('Ungroup'), onClick: () => mutate(m => ungroup(m, new Set(m.items.filter(i => i.groupID === g.id).map(i => i.id)))) },
   ]
+  const deleteLink = (child: UUID) => { setChosenLink(undefined); glide(); mutate(m => unlink(m, new Set([child]))) }
+
   const onContextMenu = (e: React.MouseEvent) => {
+    const link = (e.target as Element).closest<SVGElement>('[data-link]')?.dataset.link
+    if (link) { menu.open(e, [{ label: tr('Delete Link'), danger: true, onClick: () => deleteLink(link) }]); return }
     const groupID = (e.target as HTMLElement).closest<HTMLElement>('[data-group]')?.dataset.group
     const style = groupID ? board.groupStyles?.find(g => g.id === groupID) : undefined
     if (style) { menu.open(e, groupMenu(style)); return }
@@ -890,6 +901,9 @@ export function MoodboardView({ project, section, board }: { project: Project; s
         { label: tr('Add Sibling'), onClick: () => addMindSibling(item.id) },
         ...(hasChildren(board, item.id) ? [{ label: folded ? tr('Expand Branch') : tr('Collapse Branch'), onClick: () => { glide(); mutate(m => { toggleCollapsed(m, item.id); layoutMindMap(m) }) } }] : []),
         ...(parentOf(board, item.id) !== undefined ? [{ label: tr('Detach from Branch'), onClick: () => mutate(m => unlink(m, targets)) }] : []),
+        divider,
+      ] : parentOf(board, item.id) !== undefined ? [
+        { label: tr('Detach from Branch'), onClick: () => mutate(m => unlink(m, targets)) },
         divider,
       ] : []),
       ...('text' in c ? [
@@ -1026,7 +1040,7 @@ export function MoodboardView({ project, section, board }: { project: Project; s
             <MenuButton className="icon-btn" title={tr('Align, distribute and group')} items={() => arrangeItems(sel)}><Icon name="align" size={16} /></MenuButton>
             <IconButton name="dashedRect" title={tr('Frame the selection as a group (Ctrl+G)')} onClick={() => frameSelection(sel)} />
           </>}
-          {mind && selected.some(i => parentOf(board, i.id) !== undefined) &&
+          {selected.some(i => parentOf(board, i.id) !== undefined) &&
             <IconButton name="scissors" title={tr('Detach from Branch')} onClick={() => { glide(); mutate(m => unlink(m, ids)) }} />}
         </div>
         {barPopover?.kind === 'colour' && colourable.length > 0 && (
@@ -1059,8 +1073,13 @@ export function MoodboardView({ project, section, board }: { project: Project; s
         {(board.links ?? []).map(l => {
           const a = shownById.get(l.parent), b = shownById.get(l.child)
           if (!a || !b) return null
-          return <path key={`${l.parent}-${l.child}`} d={branchPath(toScreen(view, a.frame), toScreen(view, b.frame), view.scale)}
-            stroke={branchColor(board, l.child) ?? 'var(--text3)'} strokeWidth={branchWidth(depthOf(board, l.child)) * lineScale} fill="none" strokeLinecap="round" />
+          const d = branchPath(toScreen(view, a.frame), toScreen(view, b.frame), view.scale)
+          const thick = branchWidth(depthOf(board, l.child)) * lineScale
+          return <g key={`${l.parent}-${l.child}`}>
+            {chosenLink === l.child && <path d={d} className="chosen" stroke="var(--accent)" strokeWidth={thick + 7} fill="none" strokeLinecap="round" />}
+            <path d={d} stroke={branchColor(board, l.child) ?? 'var(--text3)'} strokeWidth={thick} fill="none" strokeLinecap="round" />
+            {!drawing && <path d={d} data-link={l.child} className="hit" stroke="transparent" strokeWidth={12} fill="none" strokeLinecap="round" />}
+          </g>
         })}
         {pull && shownById.get(pull.from) && (() => {
           const from = toScreen(view, shownById.get(pull.from)!.frame)
@@ -1336,8 +1355,8 @@ function Content({ item, scale, editing, onText, onDone, node, onTab }: {
           requestAnimationFrame(() => t.setSelectionRange(a + markdown.length, a + markdown.length))
         }}
         onKeyDown={e => {
-          // An idea is one line: Return ends it, Tab starts a branch from it.
-          if (e.key === 'Escape' || (node && e.key === 'Enter' && !e.shiftKey)) { e.preventDefault(); finish(); e.currentTarget.blur() }
+          // Return starts a new line, as in any text; Escape or Ctrl+Return ends editing, Tab starts a branch.
+          if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); finish(); e.currentTarget.blur() }
           else if (e.key === 'Tab' && onTab) { e.preventDefault(); onTab() }
         }} />
     : hasMarks(text)

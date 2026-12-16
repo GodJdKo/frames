@@ -746,3 +746,4 @@ Mind map mode on: ideas as bubbles, with branch tools|Mode mind map activé : id
 Mind map mode: ideas as bubbles, with branch tools|Mode mind map : idées en bulles, avec les outils de branches|Modo mapa mental: ideas en burbujas, con herramientas de ramas|Mindmap-Modus: Ideen als Blasen, mit Zweig-Werkzeugen|Modalità mappa mentale: idee come bolle, con gli strumenti dei rami
 Paste with Formatting|Coller avec la mise en forme|Pegar con formato|Mit Formatierung einfügen|Incolla con formattazione
 Paste without Formatting|Coller sans mise en forme|Pegar sin formato|Ohne Formatierung einfügen|Incolla senza formattazione
+Delete Link|Supprimer le lien|Eliminar el enlace|Verbindung löschen|Elimina il collegamento

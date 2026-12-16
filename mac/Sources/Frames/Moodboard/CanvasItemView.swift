@@ -173,7 +173,7 @@ struct CanvasItemView: View {
         return Group {
             if editing == .text(item.id) {
                 FocusedField(prompt: node == nil ? "Write something" : "Idea", text: $text, onFinish: onFinishEditing,
-                             singleLine: node != nil, onTab: onTab)
+                             onTab: onTab)
             } else if BoardText.hasMarks(text) {
                 Text(styledText(size: size))
             } else {
@@ -306,8 +306,8 @@ struct CanvasItemView: View {
     }
 }
 
-/// A plain text field that takes focus when it appears. Escape or clicking away ends editing.
-/// A single-line field also ends on Return.
+/// A plain text field that takes focus when it appears. Return starts a new line, as in any
+/// text; Escape, ⌘Return or clicking away ends editing. A single-line field (a name) ends on Return.
 struct FocusedField: View {
     let prompt: String
     @Binding var text: String
@@ -317,15 +317,15 @@ struct FocusedField: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        Group {
-            if singleLine {
-                TextField(LocalizedStringKey(prompt), text: $text).onSubmit(onFinish)
-            } else {
-                TextField(LocalizedStringKey(prompt), text: $text, axis: .vertical)
-            }
-        }
+        TextField(LocalizedStringKey(prompt), text: $text, axis: .vertical)
         .textFieldStyle(.plain)
         .focused($focused)
+        .onKeyPress(.return, phases: .down) { press in
+            if singleLine || press.modifiers.contains(.command) { onFinish(); return .handled }
+            // A text field on the Mac ends editing on Return; the field editor writes a line break instead.
+            NSApp.sendAction(#selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)), to: nil, from: nil)
+            return .handled
+        }
         .onKeyPress(.tab) {
             guard let onTab else { return .ignored }
             onTab()

@@ -34,6 +34,8 @@ struct MoodboardView: View {
     @State private var dropTarget: UUID?
     /// Mind map: a branch being pulled out of the selected item.
     @State private var linkDrag: LinkDrag?
+    /// A branch picked by clicking its line, named by the idea that hangs from it: Delete removes it.
+    @State private var chosenLink: UUID?
     /// Mind map mode: the element a drag pulls a string out of, because it began on its edge.
     @State private var stringFrom: UUID?
     /// Mind map: where dragged ideas will end up if let go now, when that differs from under the pointer.
@@ -526,6 +528,9 @@ struct MoodboardView: View {
                 Button("Detach from Branch") { withAnimation(Self.settleSpring) { edit { $0.unlink(targets) } } }
             }
             Divider()
+        } else if targets.contains(where: { board.parent(of: $0) != nil }) {
+            Button("Detach from Branch") { withAnimation(Self.settleSpring) { edit { $0.unlink(targets) } } }
+            Divider()
         }
         if case .text = item.content {
             Button("Edit Text") { selection = [item.id]; editing = .text(item.id) }
@@ -575,6 +580,7 @@ struct MoodboardView: View {
             .onChanged { value in
                 if marquee == nil && panStart == nil {
                     finishEditing()
+                    chosenLink = nil
                     if NSEvent.modifierFlags.contains(.option) {
                         panStart = camera.offset
                     } else {
@@ -599,6 +605,8 @@ struct MoodboardView: View {
                 let isClick = abs(value.translation.width) < 3 && abs(value.translation.height) < 3
                 if isClick && panStart == nil && NSApp.currentEvent?.clickCount == 2 {
                     addText(at: viewport.toCanvas(value.location))
+                } else if isClick && panStart == nil {
+                    chosenLink = link(at: value.location)
                 }
                 marquee = nil
                 panStart = nil
@@ -665,6 +673,7 @@ struct MoodboardView: View {
         }))
         .contextMenu(menuItems: emptySpotMenuView)
         .background(canvasEvents)
+        .onChange(of: selection) { _, chosen in if !chosen.isEmpty { chosenLink = nil } }
         .onAppear { size = geo.size }
         .onChange(of: geo.size) { _, new in size = new }
     }
@@ -727,6 +736,10 @@ struct MoodboardView: View {
     @ViewBuilder private var emptySpotMenu: some View {
         if board.purpose != .typography && !sketching {
             let point = viewport.toCanvas(menuPoint ?? center)
+            if let child = menuPoint.flatMap({ link(at: $0) }) {
+                Button("Delete Link", role: .destructive) { deleteLink(child) }
+                Divider()
+            }
             Button("Add Images or Videos…") {
                 let chosen = MediaImport.chooseFiles()
                 if !chosen.isEmpty { MediaImport.add(chosen, store: store) { place($0, around: point) } }
@@ -984,7 +997,7 @@ struct MoodboardView: View {
                 .help("Align, distribute and group")
             BarButton(symbol: "rectangle.dashed", help: "Frame the selection as a group (⌘G)") { frameGroup(selection) }
         }
-        if board.isMindMap, chosen.contains(where: { board.parent(of: $0.id) != nil }) {
+        if chosen.contains(where: { board.parent(of: $0.id) != nil }) {
             BarButton(symbol: "scissors", help: "Detach from Branch") {
                 withAnimation(Self.settleSpring) { edit { $0.unlink(ids) } }
             }
@@ -1546,6 +1559,13 @@ struct MoodboardView: View {
                     .stroke((board.branchColor(of: link.child).map { Color.accent(from: $0) } ?? .secondary).opacity(0.85),
                             style: StrokeStyle(lineWidth: MindShape.branchWidth(depth: board.depth(of: link.child)) * width, lineCap: .round))
                     .transition(.opacity)
+                if link.child == chosenLink {
+                    BranchShape(from: view.toScreen(displayedFrame(byID[link.parent]!)),
+                                to: view.toScreen(displayedFrame(byID[link.child]!)), scale: view.scale)
+                        .stroke(accent.opacity(0.45),
+                                style: StrokeStyle(lineWidth: MindShape.branchWidth(depth: board.depth(of: link.child)) * width + 7,
+                                                   lineCap: .round))
+                }
             }
             if let pulled {
                 BranchShape(from: pulled.from, to: pulled.to, scale: view.scale)
@@ -1554,6 +1574,25 @@ struct MoodboardView: View {
             }
         }
         .allowsHitTesting(false)
+    }
+
+    /// The branch whose line passes under `point` (on screen), named by the idea hanging from it.
+    private func link(at point: CGPoint) -> UUID? {
+        let view = viewport
+        let hidden = board.hiddenIDs
+        let byID = Dictionary(board.items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        for link in (board.links ?? []).reversed() where !hidden.contains(link.child) {
+            guard let parent = byID[link.parent], let child = byID[link.child] else { continue }
+            let path = Path(MindShape.branch(from: view.toScreen(displayedFrame(parent)),
+                                             to: view.toScreen(displayedFrame(child)), scale: view.scale))
+            if path.strokedPath(StrokeStyle(lineWidth: 12, lineCap: .round)).contains(point) { return link.child }
+        }
+        return nil
+    }
+
+    private func deleteLink(_ child: UUID) {
+        chosenLink = nil
+        withAnimation(Self.settleSpring) { edit { $0.unlink([child]) } }
     }
 
     /// Fold buttons on items with branches, and a handle to pull a new branch out of the selection.
@@ -1712,6 +1751,10 @@ struct MoodboardView: View {
     private func handle(_ key: WorkspaceKey) -> Bool {
         switch key {
         case .delete:
+            if let chosenLink, board.parent(of: chosenLink) != nil {
+                deleteLink(chosenLink)
+                return true
+            }
             guard !selection.isEmpty else { return false }
             // On a mind map, the idea it hung from is chosen next, so deleting runs on smoothly.
             let next = selection.count == 1 ? selection.first.flatMap { board.parent(of: $0) } : nil
@@ -1719,6 +1762,7 @@ struct MoodboardView: View {
             if board.isMindMap, let next { selection = [next] }
         case .escape:
             if sketching { stopSketching(); return true }
+            if chosenLink != nil { chosenLink = nil; return true }
             guard !selection.isEmpty else { return false }
             selection = []
         case .copy, .cut:
