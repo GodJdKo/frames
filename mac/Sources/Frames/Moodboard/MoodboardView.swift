@@ -16,6 +16,10 @@ struct MoodboardView: View {
     /// Where the last right-click landed, for the menu of an empty spot.
     @State private var menuPoint: CGPoint?
     @State private var editing: Editing?
+    /// How far the text or note being written runs below its element, on screen.
+    @State private var editingOverflow: CGFloat = 0
+    /// The width of the bar above the selection, with its margin, to know whether it fits beside it.
+    @State private var selectionBarWidth: CGFloat = 0
     @State private var interaction: Interaction?
     @State private var marquee: CGRect?
     @State private var marqueeBase: Set<UUID> = []
@@ -728,6 +732,7 @@ struct MoodboardView: View {
                     .allowsHitTesting(false)
             }
         }
+        .onPreferenceChange(EditingOverflowKey.self) { editingOverflow = $0 }
     }
 
     /// Kept out of `body`, which is already long for the type checker.
@@ -911,15 +916,34 @@ struct MoodboardView: View {
     @ViewBuilder private var selectionBar: some View {
         let chosen = shownItems.filter { selection.contains($0.id) }
         if !chosen.isEmpty, size.width > 0 {
-            let box = viewport.toScreen(CanvasGeometry.union(chosen.map { displayedFrame($0) }))
-            // Clear of the rotate handle of a single element, and below it when there is no room above.
-            let lift: CGFloat = chosen.count == 1 ? 66 : 44
-            let y = box.minY - lift >= 44 ? box.minY - lift : min(box.maxY + 44, size.height - 70)
-            let x = min(max(box.midX, 220), max(size.width - 220, 220))
+            let frame = viewport.toScreen(CanvasGeometry.union(chosen.map { displayedFrame($0) }))
+            // While writing, the text shows its marks and grows past the element, or a note hangs below
+            // it: the bar keeps clear of all of it, never in front of what is being written.
+            let writing = chosen.count == 1 && (editing == .text(chosen[0].id) || editing == .note(chosen[0].id))
+            let box = writing ? CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height + editingOverflow) : frame
+            let spot = selectionBarSpot(box, single: chosen.count == 1, writing: writing)
             FloatingBar { selectionControls(chosen) }
-                .position(x: x, y: y)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { selectionBarWidth = $0 }
+                .position(x: spot.x, y: spot.y)
                 .transition(.opacity)
         }
+    }
+
+    /// Where the bar goes: above the selection, clear of a single element's rotate handle; below it
+    /// when there is no room above; beside it when it fills the height. Only when what is being
+    /// written fills the whole board does it sit at the top, over the text.
+    private func selectionBarSpot(_ box: CGRect, single: Bool, writing: Bool) -> CGPoint {
+        let lift: CGFloat = single ? 66 : 44
+        let x = min(max(box.midX, 220), max(size.width - 220, 220))
+        if box.minY - lift >= 44 { return CGPoint(x: x, y: box.minY - lift) }
+        // The bar is 32 high inside a 16 margin: its centre sits 44 below, so it starts 12 under the text.
+        if box.maxY + 44 <= size.height - 70 { return CGPoint(x: x, y: box.maxY + 44) }
+        guard writing else { return CGPoint(x: x, y: min(box.maxY + 44, size.height - 70)) }
+        let width = selectionBarWidth
+        let y = min(max(box.minY + 16, 44), size.height - 70)
+        if width > 0, box.maxX + width - 8 <= size.width { return CGPoint(x: box.maxX - 8 + width / 2, y: y) }
+        if width > 0, box.minX - width + 8 >= 0 { return CGPoint(x: box.minX + 8 - width / 2, y: y) }
+        return CGPoint(x: x, y: 44)
     }
 
     @ViewBuilder private func selectionControls(_ chosen: [CanvasItem]) -> some View {

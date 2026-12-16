@@ -1,6 +1,12 @@
 import SwiftUI
 import FramesCore
 
+/// How far, on screen, what is being written reaches below the bottom of its element.
+struct EditingOverflowKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
 enum TextMetrics {
     static func height(_ string: String, points: CGFloat, width: CGFloat) -> CGFloat {
         var measured = string.isEmpty ? " " : string
@@ -187,6 +193,15 @@ struct CanvasItemView: View {
                alignment: align == .center ? .top : align == .right ? .topTrailing : .topLeading)
         .fixedSize(horizontal: false, vertical: true)
         .padding(4 * scale)
+        .background {
+            // While writing, the marks show and the text can run past the bottom of the element:
+            // the board is told how far, so the bar above the selection keeps clear of it.
+            if editing == .text(item.id) {
+                GeometryReader { g in
+                    Color.clear.preference(key: EditingOverflowKey.self, value: max(g.size.height - screenSize.height, 0))
+                }
+            }
+        }
         .frame(width: width, alignment: .topLeading)
     }
 
@@ -248,6 +263,12 @@ struct CanvasItemView: View {
             .foregroundStyle(.secondary)
             .frame(width: max(screenSize.width, 140), alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
+            .background {
+                // The note being written hangs below the element: the bar above the selection keeps clear of it.
+                if isEditing {
+                    GeometryReader { g in Color.clear.preference(key: EditingOverflowKey.self, value: g.size.height + 6) }
+                }
+            }
         }
     }
 
