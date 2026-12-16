@@ -279,7 +279,10 @@ struct MoodboardView: View {
             onLink: board.isMindMap && editing == nil && !sketching ? { _, _ in } : nil)
         .frame(width: rect.width, height: rect.height, alignment: .topLeading)
         // Extends past the edges so the corner and rotate handles can be grabbed.
-        .contentShape(HandleArea(active: selection == [item.id], reach: board.isMindMap ? EdgeBand.outside : 0))
+        // While writing, the text with its marks, or the note, runs below the element: clicks there
+        // place the caret or pick words instead of falling through to the board and ending the editing.
+        .contentShape(HandleArea(active: selection == [item.id], reach: board.isMindMap ? EdgeBand.outside : 0,
+                                 below: isEditing ? editingOverflow : 0))
         .gesture(moveGesture(item), including: isEditing ? .subviews : .all)
         .contextMenu { menu(for: item) }
         .rotationEffect(.degrees(displayedRotation(item)))
@@ -1911,10 +1914,13 @@ private struct HandleArea: Shape {
     let active: Bool
     /// Room around the element for the band that pulls a string.
     var reach: CGFloat = 0
+    /// What is being written and runs past the bottom: the text with its marks, or the note.
+    var below: CGFloat = 0
 
     func path(in rect: CGRect) -> Path {
         let around = max(active ? 10 : 0, reach)
         var path = Path(rect.insetBy(dx: -around, dy: -around))
+        if below > 0 { path.addRect(CGRect(x: rect.minX, y: rect.maxY, width: max(rect.width, 140), height: below + 4)) }
         if active { path.addRect(CGRect(x: rect.midX - 14, y: rect.minY - 40, width: 28, height: 30)) }
         return path
     }
