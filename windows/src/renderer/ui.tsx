@@ -202,6 +202,7 @@ export function useContextMenu() {
   const [at, setAt] = useState<{ x: number; y: number; items: MenuItem[] }>()
   return {
     open: (e: React.MouseEvent, items: MenuItem[]) => { e.preventDefault(); e.stopPropagation(); setAt({ x: e.clientX, y: e.clientY, items }) },
+    openAt: (x: number, y: number, items: MenuItem[]) => setAt({ x, y, items }),
     element: at ? <Menu items={at.items} x={at.x} y={at.y} onClose={() => setAt(undefined)} /> : null,
   }
 }

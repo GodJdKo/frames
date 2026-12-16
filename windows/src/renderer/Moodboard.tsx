@@ -27,8 +27,9 @@ import {
 } from '../shared/mindmap'
 import { AreaContext } from './Areas'
 import { isActiveArea } from './areaState'
-import { noteDrops, noteLinkMenu } from './Notes'
-import type { NoteLink } from '../shared/notes'
+import { boardTextLinkChoices, noteDrops, noteLinkMenu, openLink } from './Notes'
+import { type NoteLink, addNote, linkURL, parseLink } from '../shared/notes'
+import { showNotes } from './areaState'
 import { pickFromScreen } from './colours'
 import { exportSection } from './exporting'
 import { assetItems } from './assetActions'
@@ -37,12 +38,12 @@ import { sendItems } from './transfer'
 import { BoardDragPayload, boardDrops } from './boardDrops'
 import { Stage, sizeText, usePending } from './pending'
 import { htmlToMarkdown, lookOf } from './richPaste'
-import { boardTextHTML, hasMarks } from '../shared/boardText'
+import { boardTextHTML, hasMarks, linkAround, linking, plainBoardText, unlinking, unlinkingTo } from '../shared/boardText'
 
 type Gesture =
   | { kind: 'pan'; start: Point; offset: Point }
   | { kind: 'marquee'; start: Point; base: Set<UUID> }
-  | { kind: 'move'; start: Point; ids: UUID[]; frames: Map<UUID, Rect>; moved: boolean; toggle?: UUID; delta?: Point; target?: UUID; toNote?: boolean; toBoard?: boolean }
+  | { kind: 'move'; start: Point; ids: UUID[]; frames: Map<UUID, Rect>; moved: boolean; toggle?: UUID; delta?: Point; target?: UUID; toNote?: boolean; toBoard?: boolean; blink?: string }
   | { kind: 'branch'; from: UUID; start: Point; moved: boolean; edge?: boolean }
   | { kind: 'resize'; id: UUID; corner: Corner; start: Point; frame: Rect }
   | { kind: 'rotate'; id: UUID }
@@ -382,13 +383,87 @@ export function MoodboardView({ project, section, board }: { project: Project; s
       let empty = false
       mutate(m => {
         const c = m.items.find(i => i.id === current.id)?.content
-        if (c && 'text' in c && !c.text._0.trim()) { removeItems(m, new Set([current.id])); empty = true }
+        if (c && 'text' in c && !c.text._0.trim()) {
+          removeItems(m, new Set([current.id])); empty = true
+          for (const i of m.items) if ('text' in i.content) i.content.text._0 = unlinkingTo(i.content.text._0, current.id)
+        }
       }, `text-${current.id}`)
       if (empty) setSel(new Set())
       else if (keepsLayout(board)) { glide(); mutate(m => settle(m, new Set([current.id])), `text-${current.id}`) }
     }
     endCoalescing()
   }
+  // MARK: Links in texts
+
+  /** The address of linked words under the pointer, even beneath the selection's frame. */
+  const linkUnder = (x: number, y: number) =>
+    document.elementsFromPoint(x, y).map(el => (el as HTMLElement).closest?.<HTMLElement>('[data-blink]')).find(Boolean)?.dataset.blink
+  /** Words chosen in the text being written, kept so the link button can use them. */
+  const picked = useRef<{ id: UUID; a: number; b: number } | undefined>(undefined)
+  useEffect(() => { if (picked.current && !sel.has(picked.current.id)) picked.current = undefined }, [sel])
+
+  const textOf = (id: UUID) => {
+    const c = latest.current.items.find(i => i.id === id)?.content
+    return c && 'text' in c ? c.text._0 : undefined
+  }
+  /** Turns the words into a link and shows the text with it. */
+  const linkWords = (id: UUID, a: number, b: number, url: string) => {
+    finishEditing()
+    mutate(m => { const i = m.items.find(x => x.id === id); if (i && 'text' in i.content) i.content.text._0 = linking(i.content.text._0, a, b, url) })
+    picked.current = undefined
+  }
+  const followBoardLink = (url: string) => {
+    const link = parseLink(url)
+    if (link) openLink(link, project.id)
+    else void window.studio.openExternal(url)
+  }
+  /** What the chosen words can lead to: a new note, a new text beside them, anything on this board, another section or a note. */
+  const showLinkMenu = (id: UUID, a: number, b: number, x: number, y: number) => {
+    const text = textOf(id)
+    if (text === undefined || a === b) { announce(tr('Select words, then press Ctrl+K to link them')); return }
+    const words = plainBoardText(text.slice(a, b)).trim()
+    const pick = (link: NoteLink) => linkWords(id, a, b, linkURL(link))
+    const current = getState().lib.projects.find(p => p.id === project.id) ?? project
+    menu.openAt(x, y, [
+      ...(linkAround(text, a, b) ? [{ label: tr('Remove Link'), icon: 'link', onClick: () => {
+        finishEditing()
+        mutate(m => { const i = m.items.find(x => x.id === id); if (i && 'text' in i.content) i.content.text._0 = unlinking(i.content.text._0, a, b) })
+      } }, divider] : []),
+      { label: tr('New Note'), icon: 'note', onClick: () => {
+        const title = (words || tr('link')).replace(/]/g, '').replace(/\n/g, ' ').slice(0, 60)
+        let noteID = ''
+        edit(l => { const p = l.projects.find(x => x.id === project.id); if (p) noteID = addNote(p, `# ${title}\n\n[${title}](${linkURL({ kind: 'element', section: section.id, element: id })})\n\n`) })
+        if (!noteID) return
+        linkWords(id, a, b, linkURL({ kind: 'note', note: noteID }))
+        showNotes(); setUI({ openNote: noteID })
+      } },
+      { label: tr('New Text Next to It'), icon: 'text', onClick: () => {
+        const source = latest.current.items.find(i => i.id === id)
+        if (!source) return
+        let item: CanvasItem
+        if (mind) item = makeNode()
+        else {
+          const width = 220
+          item = { id: uuid(), content: { text: { _0: '', _1: 'small' } }, frame: rect(rx(source.frame) + rw(source.frame) + 32, ry(source.frame), width, measureText('', textPoints.small, width)), note: '' }
+        }
+        linkWords(id, a, b, linkURL({ kind: 'element', section: section.id, element: item.id }))
+        glide()
+        mutate(m => { if (mind) addChild(m, item, id); else m.items.push(item) }, `text-${item.id}`)
+        setSel(new Set([item.id])); setEditing({ kind: 'text', id: item.id }); keepVisible(item.id)
+      } },
+      divider,
+      ...boardTextLinkChoices(current, section.id, id, pick),
+    ])
+  }
+  /** The link button above a text: links the words chosen in it, or starts writing so some can be chosen. */
+  const linkFromBar = (id: UUID, e: React.MouseEvent) => {
+    const p = picked.current
+    const r = e.currentTarget.getBoundingClientRect()
+    if (p && p.id === id && p.a !== p.b) { showLinkMenu(id, p.a, p.b, r.left, r.bottom + 6); return }
+    setSel(new Set([id])); setEditing({ kind: 'text', id })
+    announce(tr('Select words, then press Ctrl+K to link them'))
+  }
+
   const addText = (at: Point) => {
     finishEditing()
     if (mind) {
@@ -652,7 +727,8 @@ export function MoodboardView({ project, section, board }: { project: Project; s
       // An idea carries what hangs from it.
       const ids = [...(mind ? new Set([...grouped, ...descendants(board, grouped)]) : grouped)]
       // Shift or Ctrl on a selected item takes it out again, but only if it wasn't dragged.
-      gesture.current = { kind: 'move', start: cp, ids, frames: new Map(ids.map(i => [i, byId.get(i)!.frame])), moved: false, toggle: adding && sel.has(id) ? id : undefined }
+      gesture.current = { kind: 'move', start: cp, ids, frames: new Map(ids.map(i => [i, byId.get(i)!.frame])), moved: false, toggle: adding && sel.has(id) ? id : undefined,
+        blink: adding ? undefined : linkUnder(e.clientX, e.clientY) }
       return
     }
     if (e.altKey) { gesture.current = { kind: 'pan', start: p, offset: view.offset }; return }
@@ -798,6 +874,8 @@ export function MoodboardView({ project, section, board }: { project: Project; s
       }
       else if (g.moved) mutate(m => { for (const [id, v] of o) updateItem(m, id, i => { i.frame = v.frame }) })
       else if (g.toggle) { const next = new Set(sel); for (const id of expandGroups(board, new Set([g.toggle]))) next.delete(id); setSel(next) }
+      // A click on linked words follows the link.
+      else if (g.blink) followBoardLink(g.blink)
     } else if (g.kind === 'branch') {
       const target = dropTarget
       setPull(undefined); setDropTarget(undefined)
@@ -1024,6 +1102,7 @@ export function MoodboardView({ project, section, board }: { project: Project; s
             <MenuButton className="style-menu" title={tr('Text style')} items={() => styles.map(st => ({ label: tr(st.name), checked: firstText.textStyle === st.id, onClick: () => styleText(ids, st) }))}>
               {currentStyle ? tr(currentStyle.name) : tr('Style')}
             </MenuButton>
+            {texts.length === 1 && <IconButton name="link" title={tr('Link words to a note or another element (Ctrl+K)')} onClick={e => linkFromBar(texts[0].id, e)} />}
             <button className="icon-btn" title={tr('Font, styles and more')} aria-label={tr('Font, styles and more')}
               onClick={e => setBarPopover(barPopover?.kind === 'text' ? undefined : { kind: 'text', at: anchorOf(e) })}><Icon name="sliders" size={16} /></button>
           </>}
@@ -1106,6 +1185,9 @@ export function MoodboardView({ project, section, board }: { project: Project; s
               {node && 'text' in item.content && <i className="node-bg" />}
               {mind && !drawing && !(editing?.kind === 'text' && editing.id === item.id) && <i className="edge" data-edge={item.id} title={tr('Drag from the edge to link to another element')} />}
               <Content item={item} scale={view.scale} editing={editing?.kind === 'text' && editing.id === item.id} onDone={finishEditing}
+                onPick={(a, b) => { picked.current = { id: item.id, a, b } }}
+                onLinkMenu={(a, b, x, y) => showLinkMenu(item.id, a, b, x, y)}
+                onPasteLink={(a, b, url) => linkWords(item.id, a, b, url)}
                 node={!!node} onTab={node ? () => addMindChild(item.id) : undefined}
                 onText={text => mutate(m => {
                   const i = m.items.find(x => x.id === item.id)
@@ -1312,8 +1394,10 @@ function LiveStroke({ stroke, view, size }: { stroke?: Stroke; view: Viewport; s
   return <canvas ref={ref} width={Math.round(size[0] * dpr)} height={Math.round(size[1] * dpr)} style={{ width: size[0], height: size[1] }} />
 }
 
-function Content({ item, scale, editing, onText, onDone, node, onTab }: {
+function Content({ item, scale, editing, onText, onDone, node, onTab, onPick, onLinkMenu, onPasteLink }: {
   item: CanvasItem; scale: number; editing: boolean; onText: (t: string) => void; onDone: () => void; node?: boolean; onTab?: () => void
+  onPick?: (a: number, b: number) => void; onLinkMenu?: (a: number, b: number, x: number, y: number) => void
+  onPasteLink?: (a: number, b: number, url: string) => void
 }) {
   // Ends editing once, whether by a key or by focus moving away.
   const ended = useRef(false)
@@ -1345,7 +1429,20 @@ function Content({ item, scale, editing, onText, onDone, node, onTab }: {
   return editing
     ? <textarea className="text-edit" autoFocus style={style} value={text} placeholder={node ? tr('Idea') : tr('Write something')}
         onFocus={e => e.target.setSelectionRange(text.length, text.length)} onChange={e => onText(e.target.value)} onBlur={finish}
+        onSelect={e => onPick?.(e.currentTarget.selectionStart, e.currentTarget.selectionEnd)}
+        onContextMenu={e => {
+          // With words chosen, the menu offers what they can link to.
+          const t = e.currentTarget
+          if (!onLinkMenu || t.selectionStart === t.selectionEnd) return
+          e.preventDefault(); e.stopPropagation()
+          onLinkMenu(t.selectionStart, t.selectionEnd, e.clientX, e.clientY)
+        }}
         onPaste={e => {
+          // A link pasted over chosen words links them.
+          const t0 = e.currentTarget, copied = e.clipboardData.getData('text/plain').trim()
+          if (onPasteLink && t0.selectionStart !== t0.selectionEnd && /^(https?|frames):\/\/\S+$/.test(copied)) {
+            e.preventDefault(); onPasteLink(t0.selectionStart, t0.selectionEnd, copied); return
+          }
           // Text copied with its look keeps it, written as Markdown; Ctrl+Shift+V brings the words only.
           const html = e.clipboardData.getData('text/html'), markdown = html ? htmlToMarkdown(html) : ''
           if (!markdown || !hasMarks(markdown)) return
@@ -1358,6 +1455,11 @@ function Content({ item, scale, editing, onText, onDone, node, onTab }: {
           // Return starts a new line, as in any text; Escape or Ctrl+Return ends editing, Tab starts a branch.
           if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); finish(); e.currentTarget.blur() }
           else if (e.key === 'Tab' && onTab) { e.preventDefault(); onTab() }
+          else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k' && onLinkMenu) {
+            e.preventDefault()
+            const t = e.currentTarget, r = t.getBoundingClientRect()
+            onLinkMenu(t.selectionStart, t.selectionEnd, r.left, r.bottom + 4)
+          }
         }} />
     : hasMarks(text)
       ? <div className="text-item" style={style} dangerouslySetInnerHTML={{ __html: boardTextHTML(text) }} />

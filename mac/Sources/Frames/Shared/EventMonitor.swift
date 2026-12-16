@@ -26,6 +26,8 @@ struct WorkspaceEvents: NSViewRepresentable {
     var onMagnify: ((CGFloat, CGPoint) -> Void)?
     /// Where a right-click landed, just before its menu opens.
     var onRightClick: ((CGPoint) -> Void)?
+    /// A key pressed while writing in a text field of the workspace; true when it was used.
+    var onTextKey: ((NSEvent, NSTextView) -> Bool)?
 
     func makeNSView(context: Context) -> MonitorView { MonitorView() }
     func updateNSView(_ view: MonitorView, context: Context) { view.handlers = self }
@@ -77,6 +79,7 @@ struct WorkspaceEvents: NSViewRepresentable {
             }
             if event.type == .keyDown {
                 let responder = window.firstResponder
+                if let view = responder as? NSTextView, let onTextKey = handlers.onTextKey, onTextKey(event, view) { return true }
                 if responder is NSText || responder is NSTableView || SiteBrowser.hasFocus(responder) { return false }
                 guard let key = Self.key(for: event) else { return false }
                 return handlers.onKey(key)

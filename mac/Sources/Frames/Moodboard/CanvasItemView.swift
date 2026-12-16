@@ -387,7 +387,10 @@ struct ZoomedText: View {
         .allowsHitTesting(false)
     }
 
-    private var attributed: NSAttributedString {
+    private var attributed: NSAttributedString { Self.shown(text, item: item, points: points, color: color) }
+
+    /// The text as it is drawn, at its own size. Links are in the accent colour.
+    static func shown(_ text: String, item: CanvasItem, points: CGFloat, color: NSColor?) -> NSAttributedString {
         let result: NSMutableAttributedString = BoardText.hasMarks(text)
             ? NSMutableAttributedString(attributedString: BoardText.attributed(text, family: item.font, bold: item.bold == true,
                                                                                italic: item.italic == true, size: points))
@@ -401,6 +404,9 @@ struct ZoomedText: View {
         let all = NSRange(location: 0, length: result.length)
         result.addAttribute(.paragraphStyle, value: paragraph, range: all)
         result.addAttribute(.foregroundColor, value: color ?? NSColor.labelColor, range: all)
+        result.enumerateAttribute(BoardText.linkKey, in: all) { value, range, _ in
+            if value != nil { result.addAttribute(.foregroundColor, value: NSColor.controlAccentColor, range: range) }
+        }
         return result
     }
 }

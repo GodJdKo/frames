@@ -522,7 +522,19 @@ public struct Project: Codable, Identifiable, Equatable, Sendable {
         }
         selectedSectionID = sections[selected].id
         closedSectionIDs = nil
-        renewNotes(map)
+        let all = renewNotes(map)
+        // Links written in board texts follow too.
+        for i in sections.indices {
+            guard case .moodboard(var board) = sections[i].content,
+                  board.items.contains(where: { if case .text(let t, _) = $0.content { t.contains("\(NoteLink.scheme)://") } else { false } })
+            else { continue }
+            for j in board.items.indices {
+                if case .text(let t, let size) = board.items[j].content {
+                    board.items[j].content = .text(NoteMarkup.renaming(t, all), size)
+                }
+            }
+            sections[i].content = .moodboard(board)
+        }
     }
 
     /// Every stored file the project depends on: its sections' and the pictures in its notes.

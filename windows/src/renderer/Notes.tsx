@@ -75,7 +75,7 @@ export function noteLinkMenu(projectID: UUID, link: NoteLink): MenuItem {
       edit(l => { const p = l.projects.find(x => x.id === projectID); if (p) noteID = addNote(p, `# ${words}\n\n[${words}](${linkURL(link)})\n\n`) })
       showNotes(); setUI({ openNote: noteID })
     } },
-    { label: tr('Copy Link for Notes'), onClick: () => { copyText(linkURL(link)); announce(tr('Link copied: select words in a note and paste')) } },
+    { label: tr('Copy Link for Notes'), onClick: () => { copyText(linkURL(link)); announce(tr('Link copied: select words in a note or a text and paste')) } },
     ...(linked.length ? [divider, ...linked.map(n => ({ label: noteTitle(n) || tr('New Note'), onClick: () => { showNotes(); setUI({ openNote: n.id }) } }))] : []),
   ] }
 }
@@ -1012,5 +1012,29 @@ function linkChoices(project: Project, noteID: UUID, pick: (link: NoteLink, titl
     { label: tr('Notes'), disabled: true },
     { label: tr('Another Note'), icon: 'note', items: others.slice(0, 100).map(n => ({ label: noteTitle(n) || tr('New Note'), icon: 'note', onClick: () => pick({ kind: 'note', note: n.id }, noteTitle(n)) })) },
   )
+  return out
+}
+
+/** What words in a board text can link to: anything on the same board, the other sections and what is in them, and notes. */
+export function boardTextLinkChoices(project: Project, sectionID: UUID, itemID: UUID, pick: (link: NoteLink) => void): MenuItem[] {
+  const choice = (link: NoteLink): MenuItem[] => {
+    const t = linkTarget(project, link)
+    return t ? [{ label: displayTitle(t), icon: targetIcon[t.kind], onClick: () => pick(link) }] : []
+  }
+  const out: MenuItem[] = []
+  const own = project.sections.find(s => s.id === sectionID)
+  const here = own ? elementLinks(own).filter(l => l.kind !== 'element' || l.element !== itemID).slice(0, 150).flatMap(choice) : []
+  if (here.length) out.push({ label: tr('On This Board'), disabled: true }, ...here)
+  const others = project.sections.filter(s => s.id !== sectionID)
+  const notes = sortedNotes(project)
+  if (others.length || notes.length) out.push(divider)
+  for (const section of others) {
+    const children = elementLinks(section).slice(0, 150).flatMap(choice)
+    out.push({ label: section.name, icon: sectionIcon[kindOf(section)], items: [
+      { label: tr('The Whole Section'), icon: sectionIcon[kindOf(section)], onClick: () => pick({ kind: 'section', section: section.id }) },
+      ...(children.length ? [divider, ...children] : []),
+    ] })
+  }
+  if (notes.length) out.push({ label: tr('Notes'), icon: 'note', items: notes.slice(0, 100).map(n => ({ label: noteTitle(n) || tr('New Note'), icon: 'note', onClick: () => pick({ kind: 'note', note: n.id }) })) })
   return out
 }

@@ -343,6 +343,11 @@ export function renewIdentifiers(project: Project) {
     for (const n of project.notes) n.id = renew(n.id)
     for (const n of project.notes) n.text = renameIDs(n.text, map)
   }
+  // Links written in board texts follow too.
+  for (const s of project.sections) {
+    const mood = moodboardOf(s)
+    if (mood) for (const i of mood.items) if ('text' in i.content) i.content.text._0 = renameIDs(i.content.text._0, map)
+  }
 }
 
 /** Writes ids in note links again after they changed, as when a project is copied. */

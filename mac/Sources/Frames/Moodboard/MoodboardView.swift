@@ -53,6 +53,8 @@ struct MoodboardView: View {
     /// The bar above the selection: its colour and text settings panels.
     @State private var showsColours = false
     @State private var showsTextSettings = false
+    /// Words chosen in the text being written.
+    @State private var picked: PickedWords?
 
     private static let lift = Animation.spring(response: 0.28, dampingFraction: 0.72)
     private static let settleSpring = Animation.spring(response: 0.38, dampingFraction: 0.78)
@@ -124,7 +126,9 @@ struct MoodboardView: View {
             }
             store.reveal = nil
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSTextView.didChangeSelectionNotification), perform: noteSelection)
         .onChange(of: selection) { _, ids in
+            if let words = picked, !ids.contains(words.item) { picked = nil }
             store.boardSelection = BoardSelection(project: projectID, section: sectionID, ids: Array(ids))
             Peek.shared.follow(selectedAssets, store: store)
         }
@@ -457,6 +461,9 @@ struct MoodboardView: View {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
                         if pendingFrames == final { withTransaction(still) { pendingFrames = [:] } }
                     }
+                } else if onDoubleClick == nil, NSApp.currentEvent?.clickCount == 1,
+                          NSEvent.modifierFlags.isDisjoint(with: [.shift, .command]), followLink(at: value.location, in: item) {
+                    // A click on linked words follows the link.
                 } else if NSApp.currentEvent?.clickCount == 2, let onDoubleClick {
                     onDoubleClick()
                 } else if NSApp.currentEvent?.clickCount == 2 {
@@ -725,7 +732,7 @@ struct MoodboardView: View {
 
     /// Kept out of `body`, which is already long for the type checker.
     private var canvasEvents: WorkspaceEvents {
-        WorkspaceEvents(onKey: handle, onScroll: scroll, onMagnify: magnify, onRightClick: noteRightClick)
+        WorkspaceEvents(onKey: handle, onScroll: scroll, onMagnify: magnify, onRightClick: noteRightClick, onTextKey: textKey)
     }
 
     private func noteRightClick(_ point: CGPoint) { menuPoint = point }
@@ -965,6 +972,9 @@ struct MoodboardView: View {
             }
             .hoverHighlight()
             .help("Text style")
+            if texts.count == 1 {
+                BarButton(symbol: "link", help: "Link words to a note or another element (⌘K)") { linkFromBar(first) }
+            }
             BarButton(symbol: "slider.horizontal.3", help: "Font, styles and more") { showsTextSettings.toggle() }
                 .popover(isPresented: $showsTextSettings, arrowEdge: .top) {
                     TextSettingsPanel(
@@ -1214,7 +1224,7 @@ struct MoodboardView: View {
            let section = store.section(sectionID, in: projectID), case .moodboard(let now) = section.content,
            let item = now.items.first(where: { $0.id == id }), case .text(let string, _) = item.content,
            string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            edit(coalescing: "text-\(id)") { $0.remove([id]) }
+            edit(coalescing: "text-\(id)") { $0.remove([id]); $0.removeTextLinks(to: id) }
             selection.remove(id)
         } else if case .text(let id) = current, board.keepsLayout {
             // Writing may have widened the idea onto a neighbour.
@@ -1930,4 +1940,236 @@ private struct BranchShape: Shape {
     }
 
     func path(in rect: CGRect) -> Path { Path(MindShape.branch(from: from, to: to, scale: scale)) }
+}
+
+// MARK: Links in board texts
+
+/// Words chosen in a board text while it is being written, kept so the link button can use them.
+struct PickedWords {
+    var item: UUID
+    var range: NSRange
+    weak var view: NSTextView?
+}
+
+extension MoodboardView {
+    /// Remembers the words chosen in the text being written.
+    func noteSelection(_ notification: Notification) {
+        guard case .text(let id) = editing, let view = notification.object as? NSTextView, view.isFieldEditor,
+              view.window?.firstResponder === view else { return }
+        picked = PickedWords(item: id, range: view.selectedRange(), view: view)
+    }
+
+    /// Keys pressed while writing a text: ⌘K links the chosen words; pasting a link over them links them.
+    func textKey(_ event: NSEvent, _ view: NSTextView) -> Bool {
+        guard case .text(let id) = editing, view.isFieldEditor else { return false }
+        let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        let key = event.charactersIgnoringModifiers?.lowercased()
+        let range = view.selectedRange()
+        if flags == .command, key == "k" {
+            showLinkMenu(for: id, range: range, view: view)
+            return true
+        }
+        if flags == .command, key == "v", range.length > 0,
+           let copied = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines),
+           copied.range(of: #"^(https?|frames)://\S+$"#, options: .regularExpression) != nil {
+            link(id, range: range, to: copied)
+            return true
+        }
+        return false
+    }
+
+    /// The link button above a text: links the words chosen in it, or starts writing so some can be chosen.
+    func linkFromBar(_ item: CanvasItem) {
+        if let picked, picked.item == item.id, picked.range.length > 0 {
+            let live = picked.view.flatMap { $0.window?.firstResponder === $0 ? $0 : nil }
+            showLinkMenu(for: item.id, range: picked.range, view: live)
+        } else {
+            selection = [item.id]
+            editing = .text(item.id)
+            store.announce(String(localized: "Select words, then press ⌘K to link them"))
+        }
+    }
+
+    /// Follows the link under a click on a text that is not being written. Returns whether there was one.
+    func followLink(at location: CGPoint, in item: CanvasItem) -> Bool {
+        guard case .text(let text, let size) = item.content, BoardText.hasMarks(text) else { return false }
+        let frame = displayedFrame(item)
+        var point = viewport.toCanvas(location)
+        let degrees = displayedRotation(item)
+        if degrees != 0 {
+            // Back into the text's own upright frame.
+            let a = CGFloat(-degrees * .pi / 180)
+            let dx = point.x - frame.midX, dy = point.y - frame.midY
+            point = CGPoint(x: frame.midX + dx * cos(a) - dy * sin(a), y: frame.midY + dx * sin(a) + dy * cos(a))
+        }
+        let shown = ZoomedText.shown(text, item: item, points: item.textPoints ?? size.points, color: nil)
+        guard let address = BoardText.link(at: CGPoint(x: point.x - frame.minX - 4, y: point.y - frame.minY - 4),
+                                           in: shown, width: frame.width - 8),
+              let url = URL(string: address) else { return false }
+        if let link = NoteLink(url: url) {
+            Haptics.align()
+            NoteLinks.open(link, in: projectID, store: store)
+        } else {
+            NSWorkspace.shared.open(url)
+        }
+        return true
+    }
+
+    /// Turns the words into a link and shows the text with it.
+    func link(_ id: UUID, range: NSRange, to url: String) {
+        finishEditing()
+        edit { b in
+            b.update(id) { item in
+                guard case .text(let text, let size) = item.content else { return }
+                item.content = .text(BoardText.linking(text, range: range, to: url).text, size)
+            }
+        }
+        picked = nil
+    }
+
+    private func currentText(_ id: UUID) -> String? {
+        guard let section = store.section(sectionID, in: projectID), case .moodboard(let now) = section.content,
+              let item = now.items.first(where: { $0.id == id }), case .text(let text, _) = item.content else { return nil }
+        return text
+    }
+
+    /// What the chosen words can lead to: a new note, a new text beside them, anything on this
+    /// board, another section or something in it, or a note.
+    func showLinkMenu(for id: UUID, range: NSRange, view: NSTextView?) {
+        guard range.length > 0, let text = currentText(id),
+              let project = store.library.projects.first(where: { $0.id == projectID }) else {
+            store.announce(String(localized: "Select words, then press ⌘K to link them"))
+            return
+        }
+        let words = BoardText.plain((text as NSString).substring(with: NSIntersectionRange(range, NSRange(location: 0, length: (text as NSString).length))))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let menu = NSMenu()
+        if BoardText.link(around: range, in: text) != nil {
+            menu.addItem(ClosureItem(String(localized: "Remove Link"), symbol: "link.badge.plus") {
+                finishEditing()
+                edit { b in
+                    b.update(id) { item in
+                        guard case .text(let t, let size) = item.content else { return }
+                        item.content = .text(BoardText.unlinking(t, around: range), size)
+                    }
+                }
+            })
+            menu.addItem(.separator())
+        }
+        menu.addItem(ClosureItem(String(localized: "New Note"), symbol: "note.text") { linkToNewNote(id, range: range, words: words) })
+        menu.addItem(ClosureItem(String(localized: "New Text Next to It"), symbol: "text.badge.plus") { linkToNewText(id, range: range) })
+        let pick: (NoteLink) -> Void = { link(id, range: range, to: $0.url.absoluteString) }
+        let here = BoardLinkMenu.elements(of: board, in: sectionID, excluding: id, project: project, pick: pick)
+        if !here.isEmpty {
+            menu.addItem(BoardLinkMenu.header(String(localized: "On This Board")))
+            here.forEach(menu.addItem)
+        }
+        let others = project.sections.filter { $0.id != sectionID }
+        let notes = project.sortedNotes
+        if !others.isEmpty || !notes.isEmpty { menu.addItem(.separator()) }
+        for section in others {
+            let item = NSMenuItem(title: section.name, action: nil, keyEquivalent: "")
+            item.image = NSImage(systemSymbolName: section.kind.symbol, accessibilityDescription: nil)
+            let sub = NSMenu()
+            sub.addItem(ClosureItem(String(localized: "The Whole Section"), symbol: section.kind.symbol) { pick(.section(section.id)) })
+            let inside: [NSMenuItem] = {
+                if case .moodboard(let other) = section.content {
+                    return BoardLinkMenu.elements(of: other, in: section.id, excluding: nil, project: project, pick: pick)
+                }
+                return BoardLinkMenu.others(in: section, project: project, pick: pick)
+            }()
+            if !inside.isEmpty { sub.addItem(.separator()); inside.forEach(sub.addItem) }
+            item.submenu = sub
+            menu.addItem(item)
+        }
+        if !notes.isEmpty {
+            let item = NSMenuItem(title: String(localized: "Notes"), action: nil, keyEquivalent: "")
+            item.image = NSImage(systemSymbolName: "note.text", accessibilityDescription: nil)
+            let sub = NSMenu()
+            for note in notes.prefix(100) {
+                sub.addItem(ClosureItem(note.title.isEmpty ? String(localized: "New Note") : note.title, symbol: "note.text") { pick(.note(note.id)) })
+            }
+            item.submenu = sub
+            menu.addItem(item)
+        }
+        if let view {
+            let r = view.firstRect(forCharacterRange: range, actualRange: nil)
+            menu.popUp(positioning: nil, at: NSPoint(x: r.minX, y: r.minY - 4), in: nil)
+        } else {
+            menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        }
+    }
+
+    /// A note about the words, linking back to the text, and the words linked to it.
+    private func linkToNewNote(_ id: UUID, range: NSRange, words: String) {
+        let title = String((words.isEmpty ? String(localized: "link") : words).replacingOccurrences(of: "]", with: "")
+            .replacingOccurrences(of: "\n", with: " ").prefix(60))
+        let back = NoteLink.element(section: sectionID, element: id)
+        var note: UUID?
+        store.editNotes(in: projectID) { note = $0.addNote(text: "# \(title)\n\n[\(title)](\(back.url.absoluteString))\n\n") }
+        guard let note else { return }
+        link(id, range: range, to: NoteLink.note(note).url.absoluteString)
+        AreaStore.shared.showNotes()
+        store.openNote = note
+    }
+
+    /// A small text beside this one, the words linked to it, and writing starts in it.
+    private func linkToNewText(_ id: UUID, range: NSRange) {
+        guard let source = board.items.first(where: { $0.id == id }) else { return }
+        let new: CanvasItem
+        if board.isMindMap {
+            new = makeNode()
+        } else {
+            let width: CGFloat = 220
+            new = CanvasItem(content: .text("", .small),
+                             frame: CGRect(x: source.frame.maxX + 32, y: source.frame.minY, width: width,
+                                           height: TextMetrics.height("", points: TextSize.small.points, width: width)))
+        }
+        link(id, range: range, to: NoteLink.element(section: sectionID, element: new.id).url.absoluteString)
+        withAnimation(Self.settleSpring) {
+            edit(coalescing: "text-\(new.id)") { b in
+                if b.isMindMap { b.addChild(new, to: id) } else { b.items.append(new) }
+            }
+        }
+        selection = [new.id]
+        editing = .text(new.id)
+        keepVisible(new.id)
+    }
+}
+
+/// Menu items for linking to things on a board.
+@MainActor
+enum BoardLinkMenu {
+    static func header(_ title: String) -> NSMenuItem {
+        if #available(macOS 14, *) { return NSMenuItem.sectionHeader(title: title) }
+        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        item.isEnabled = false
+        return item
+    }
+
+    /// Named groups first, then elements, top of the pile first.
+    static func elements(of board: Moodboard, in section: UUID, excluding: UUID?, project: Project,
+                         pick: @escaping (NoteLink) -> Void) -> [NSMenuItem] {
+        var groups: [UUID] = []
+        for item in board.items { if let g = item.groupID, !groups.contains(g) { groups.append(g) } }
+        let links = groups.map { NoteLink.element(section: section, element: $0) }
+            + board.items.reversed().filter { $0.id != excluding }.map { NoteLink.element(section: section, element: $0.id) }
+        return items(for: Array(links.prefix(150)), project: project, pick: pick)
+    }
+
+    /// Frames of a storyboard, colours of a palette.
+    static func others(in section: BoardSection, project: Project, pick: @escaping (NoteLink) -> Void) -> [NSMenuItem] {
+        let ids: [UUID] = switch section.content {
+        case .storyboard(let board): board.frames.map(\.id)
+        case .palette(let palette): palette.categories.flatMap(\.colors).map(\.id)
+        case .moodboard: []
+        }
+        return items(for: ids.prefix(150).map { .element(section: section.id, element: $0) }, project: project, pick: pick)
+    }
+
+    private static func items(for links: [NoteLink], project: Project, pick: @escaping (NoteLink) -> Void) -> [NSMenuItem] {
+        links.compactMap { link in
+            project.target(of: link).map { target in ClosureItem(target.displayTitle, symbol: target.symbol) { pick(link) } }
+        }
+    }
 }

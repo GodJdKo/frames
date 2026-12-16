@@ -1,3 +1,4 @@
+import { boardTextHTML, linking, plainBoardText, unlinking, unlinkingTo } from '../src/shared/boardText'
 import { readFileSync, readdirSync } from 'node:fs'
 import { resolveLanguage, setLanguage, tr } from '../src/shared/i18n'
 import table from '../src/shared/translations.json'
@@ -443,5 +444,27 @@ describe('release notes', () => {
     expect(whatsNew("## What's new\n- One\n\n## Choose your download")).toBe('• One')
     expect(whatsNew([{ version: '1', note: '- Two' }])).toBe('• Two')
     expect(whatsNew(null)).toBe('')
+  })
+})
+
+describe('links in board texts', () => {
+  const id = '11111111-2222-3333-4444-555555555555'
+  const url = `frames://element/AAAAAAAA-0000-0000-0000-000000000000/${id}`
+  it('links the chosen words, leaving spaces outside', () => {
+    expect(linking('see the blue sky', 3, 13, url)).toBe(`see [the blue](${url}) sky`)
+  })
+  it('replaces a link the words touch', () => {
+    const once = linking('a red car', 2, 5, url)
+    expect(linking(once, 3, 5, 'https://x.y')).toBe('a [red](https://x.y) car')
+  })
+  it('removes links', () => {
+    const once = linking('a red car', 2, 5, url)
+    expect(unlinking(once, 4, 4)).toBe('a red car')
+    expect(unlinkingTo(once, id)).toBe('a red car')
+  })
+  it('shows the words only, with the address kept for a click', () => {
+    const once = linking('a red car', 2, 5, url)
+    expect(plainBoardText(once)).toBe('a red car')
+    expect(boardTextHTML(once)).toContain(`data-blink="${url}"`)
   })
 })

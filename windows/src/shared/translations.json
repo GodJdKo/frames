@@ -4498,5 +4498,35 @@
   "Eliminar el enlace",
   "Verbindung löschen",
   "Elimina il collegamento"
+ ],
+ "Select words, then press Ctrl+K to link them": [
+  "Sélectionnez des mots, puis appuyez sur Ctrl+K pour les lier",
+  "Selecciona palabras y pulsa Ctrl+K para enlazarlas",
+  "Wörter markieren, dann Strg+K drücken, um sie zu verlinken",
+  "Seleziona delle parole, poi premi Ctrl+K per collegarle"
+ ],
+ "New Text Next to It": [
+  "Nouveau texte à côté",
+  "Texto nuevo al lado",
+  "Neuer Text daneben",
+  "Nuovo testo accanto"
+ ],
+ "On This Board": [
+  "Sur ce plan de travail",
+  "En este tablero",
+  "Auf dieser Arbeitsfläche",
+  "Su questa tavola"
+ ],
+ "Link words to a note or another element (Ctrl+K)": [
+  "Lier des mots à une note ou à un autre élément (Ctrl+K)",
+  "Enlazar palabras a una nota o a otro elemento (Ctrl+K)",
+  "Wörter mit einer Notiz oder einem anderen Element verlinken (Strg+K)",
+  "Collega parole a una nota o a un altro elemento (Ctrl+K)"
+ ],
+ "Link copied: select words in a note or a text and paste": [
+  "Lien copié : sélectionnez des mots dans une note ou un texte et collez",
+  "Enlace copiado: selecciona palabras en una nota o un texto y pega",
+  "Link kopiert: Wörter in einer Notiz oder einem Text markieren und einfügen",
+  "Collegamento copiato: seleziona parole in una nota o in un testo e incolla"
  ]
 }
